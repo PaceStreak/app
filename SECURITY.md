@@ -12,7 +12,7 @@ travels with the code if this repository is forked or mirrored.
 
 ## Scope
 
-Once this exists, it is the surface every user touches while authenticated.
+This is the surface every user touches while authenticated.
 
 | In scope | Out of scope |
 | --- | --- |
