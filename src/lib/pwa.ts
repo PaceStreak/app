@@ -35,10 +35,15 @@ export function registerServiceWorker() {
   // Reload only when an update replaces a worker that was already in
   // charge. On a first visit the new worker claiming the page also fires
   // controllerchange, and reloading then wiped whatever the person (or their
-  // password manager) had just typed into the sign-in form.
-  const hadController = navigator.serviceWorker.controller !== null;
+  // password manager) had just typed into the sign-in form. Tracked per
+  // change, not once at load: a tab opened before any worker existed is
+  // claimed by the first one, and when it later taps "Update" the second
+  // change must reload it into the new version.
+  let controlled = navigator.serviceWorker.controller !== null;
   navigator.serviceWorker.addEventListener("controllerchange", () => {
-    if (reloaded || !hadController) return;
+    const replaced = controlled;
+    controlled = navigator.serviceWorker.controller !== null;
+    if (reloaded || !replaced) return;
     reloaded = true;
     window.location.reload();
   });
