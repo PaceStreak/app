@@ -15,10 +15,12 @@ const VERSION = "__VERSION__";
 const SHELL = `pacestreak-shell-${VERSION}`;
 const PRECACHE = __PRECACHE__;
 
+// No catch: if any file fails to download, install fails and this worker is
+// discarded. Swallowing the error let a half-empty cache install, and
+// activate then deleted the previous, complete one - the app no longer
+// opened offline. A failed install is simply retried at the next update check.
 self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(SHELL).then((cache) => cache.addAll(PRECACHE)).catch(() => undefined),
-  );
+  event.waitUntil(caches.open(SHELL).then((cache) => cache.addAll(PRECACHE)));
 });
 
 self.addEventListener("activate", (event) => {

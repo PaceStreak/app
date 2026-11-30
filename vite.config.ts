@@ -28,10 +28,22 @@ function pagesArtifacts(): Plugin {
     generateBundle(_options, bundle) {
       const assets = Object.keys(bundle)
         .filter((f) => !f.endsWith(".map") && f !== "index.html")
+        // Archivo's latin-ext and Vietnamese subsets carry unicode-range, so
+        // a browser only fetches them for text that needs them; precaching
+        // them cost every install ~120 KB that English text never uses. The
+        // worker still caches them on first use (cache-first for /assets/).
+        .filter((f) => !/-(latin-ext|vietnamese)-[^/]*\.woff2$/.test(f))
         .map((f) => `/${f}`);
+      // Every icon the manifest names - app, maskable and shortcut icons -
+      // so an installed app shows them with no signal.
+      const manifest = JSON.parse(readFileSync(resolve(__dirname, "public/manifest.webmanifest"), "utf8")) as {
+        icons: { src: string }[];
+        shortcuts?: { icons?: { src: string }[] }[];
+      };
+      const icons = [...manifest.icons, ...(manifest.shortcuts ?? []).flatMap((s) => s.icons ?? [])].map((i) => i.src);
       const version = Date.now().toString(36);
       const source = readFileSync(resolve(__dirname, "sw/sw.js"), "utf8")
-        .replace("__PRECACHE__", JSON.stringify(["/", ...assets, "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png"]))
+        .replace("__PRECACHE__", JSON.stringify([...new Set(["/", ...assets, "/manifest.webmanifest", ...icons])]))
         .replace("__VERSION__", version);
       this.emitFile({ type: "asset", fileName: "sw.js", source });
 
