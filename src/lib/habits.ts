@@ -126,3 +126,28 @@ export function markerFor(category: string | null | undefined): string {
       return "var(--marker-red)";
   }
 }
+
+/**
+ * The habits as the Habits screen groups them - each part of the day, then
+ * the ones being broken - in position order within a group. Reordering
+ * happens inside a group: moving a morning habit below an evening one would
+ * change nothing anyone sees.
+ */
+export function orderGroups(habits: Habit[]): { key: string; label: string; habits: Habit[] }[] {
+  const sorted = [...habits].sort((a, b) => a.position - b.position);
+  const doing = sorted.filter((h) => h.kind !== "quit");
+  return [
+    ...TIMES.map((t) => ({ key: t.value, label: t.label, habits: doing.filter((h) => h.time_of_day === t.value) })),
+    { key: "quit", label: "Breaking", habits: sorted.filter((h) => h.kind === "quit") },
+  ].filter((g) => g.habits.length > 0);
+}
+
+/** A copy of `list` with the item at `index` moved by `delta`, clamped to the ends. */
+export function moveItem<T>(list: readonly T[], index: number, delta: number): T[] {
+  const to = Math.max(0, Math.min(list.length - 1, index + delta));
+  const next = [...list];
+  if (index < 0 || index >= list.length || to === index) return next;
+  const [item] = next.splice(index, 1);
+  next.splice(to, 0, item);
+  return next;
+}

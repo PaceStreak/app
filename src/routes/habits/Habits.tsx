@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { AddHabit } from "../../components/HabitForm";
 import { HabitImport, IMPORT_HINT } from "../../components/HabitImport";
+import { HabitOrder } from "../../components/HabitOrder";
 import { HabitRoutines } from "../../components/HabitRoutines";
 import { HabitRow } from "../../components/HabitRow";
 import { Fire, Plus, Sparkle } from "../../components/phosphor";
@@ -27,6 +28,7 @@ export default function Habits() {
   const catalog = useHabitCatalog();
   const [adding, setAdding] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
+  const [ordering, setOrdering] = useState(false);
   const archived = useQuery({ queryKey: ["habits", "archived"], queryFn: () => api<Habit[]>("/habits?archived=true"), enabled: showArchived });
 
   if (habits.isError && !habits.data) return <ErrorState error={habits.error} onRetry={() => void habits.refetch()} />;
@@ -100,6 +102,11 @@ export default function Habits() {
       <button type="button" className="btn btn-secondary mt-6 w-full" onClick={() => setAdding(true)}>
         <Plus size={18} /> Add a habit
       </button>
+      {list.length > 1 && (
+        <button type="button" className="btn btn-secondary mt-2 w-full" onClick={() => setOrdering(true)}>
+          Reorder habits
+        </button>
+      )}
       <HabitImport />
       <p className="field-hint text-center">{IMPORT_HINT}</p>
       <button type="button" className="btn btn-ghost mt-2 w-full text-dim" onClick={() => setShowArchived(!showArchived)}>
@@ -119,6 +126,7 @@ export default function Habits() {
           {archived.data && !archived.data.some((h) => h.archived) && <li className="px-4 py-3 text-sm text-dim">Nothing archived.</li>}
         </ul>
       )}
+      <HabitOrder habits={list} open={ordering} onClose={() => setOrdering(false)} />
       {catalog.data && <AddHabit open={adding} onClose={() => setAdding(false)} />}
     </div>
   );

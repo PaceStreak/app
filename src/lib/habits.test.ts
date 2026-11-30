@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isDone, orderForToday, partOfDay, progressText, skillProjection, stepFor } from "./habits";
+import { isDone, moveItem, orderForToday, orderGroups, partOfDay, progressText, skillProjection, stepFor } from "./habits";
 import type { Habit } from "./types";
 
 const h = (over: Partial<Habit>) => ({ id: "x", kind: "check", daily_goal: null, unit: null, time_of_day: "anytime", position: 0, today: { amount: 0, done: false }, ...over }) as Habit;
@@ -40,5 +40,28 @@ describe("habit helpers", () => {
     expect(p.eta).toBe("2027-03-19"); // 5160 min left at 30 a day
     expect(skillProjection(100, null, days, "2026-09-28")).toBeNull();
     expect(skillProjection(0, 100, [], "2026-09-28")!.eta).toBeNull();
+  });
+});
+
+describe("reordering", () => {
+  it("moves one item up or down and stops at the ends", () => {
+    expect(moveItem(["a", "b", "c"], 1, -1)).toEqual(["b", "a", "c"]);
+    expect(moveItem(["a", "b", "c"], 1, 1)).toEqual(["a", "c", "b"]);
+    expect(moveItem(["a", "b", "c"], 0, -1)).toEqual(["a", "b", "c"]);
+    expect(moveItem(["a", "b", "c"], 2, 5)).toEqual(["a", "b", "c"]);
+  });
+
+  it("groups habits as the screen shows them, in position order", () => {
+    const groups = orderGroups([
+      h({ id: "e1", time_of_day: "evening", position: 2 }),
+      h({ id: "m2", time_of_day: "morning", position: 3 }),
+      h({ id: "q", kind: "quit", time_of_day: "morning", position: 0 }),
+      h({ id: "m1", time_of_day: "morning", position: 1 }),
+    ]);
+    expect(groups.map((g) => [g.key, g.habits.map((x) => x.id)])).toEqual([
+      ["morning", ["m1", "m2"]],
+      ["evening", ["e1"]],
+      ["quit", ["q"]],
+    ]);
   });
 });
