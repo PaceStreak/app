@@ -9,6 +9,7 @@ import { Section, Segmented } from "../../components/ui";
 import { api, errorText } from "../../lib/api";
 import { addDays, fmtMonthDay, localToday } from "../../lib/dates";
 import { queryClient } from "../../lib/queries";
+import { canDeletePause } from "../../lib/pauses";
 import { useMe } from "../../lib/session";
 import type { Pause, PauseReason, PauseState } from "../../lib/types";
 
@@ -20,7 +21,7 @@ const REASONS: { value: PauseReason; label: string }[] = [
   { value: "other", label: "Other" },
 ];
 
-// Mirrors app/training/pauses.py. The API is the authority; these only keep
+// Mirrors api/src/modules/training (PauseIn and the pause rules). The API is the authority; these only keep
 // the date pickers from offering days it would refuse.
 const BACKDATE_DAYS = 14;
 const LEAD_DAYS = 30;
@@ -70,6 +71,27 @@ export function PauseSection() {
     }
   };
 
+  // Undo outright: allowed before it starts or within a day of declaring it.
+  // Unlike ending, it is as if the pause never existed.
+  const remove = async (p: Pause) => {
+    const ok = await ask({
+      title: "Remove this pause?",
+      body: p.upcoming
+        ? "It hasn't started, so it is simply removed."
+        : "It is deleted as if you never declared it: its days go back to your allowance, and any week it was sheltering counts as a normal week again, which can break your streak. A pause can only be removed within a day of declaring it.",
+      confirm: "Remove pause",
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      await api(`/pauses/${p.id}`, { method: "DELETE" });
+      await refreshAll();
+      toast.success("Pause removed");
+    } catch (err) {
+      toast.error(errorText(err));
+    }
+  };
+
   return (
     <Section title="Pause">
       <div ref={ref} id="pause" className="scroll-mt-24">
@@ -89,7 +111,13 @@ export function PauseSection() {
               <Play size={16} /> {current.upcoming ? "Cancel" : "I'm back"}
             </button>
           </div>
-        ) : (
+        ) : null}
+        {current && !current.upcoming && canDeletePause(current) && (
+          <button type="button" className="btn btn-ghost btn-sm mt-2 text-danger" onClick={() => void remove(current)}>
+            Declared by mistake? Remove it
+          </button>
+        )}
+        {current ? null : (
           <button type="button" className="btn btn-secondary w-full" onClick={() => setOpen(true)}>
             <PauseIcon size={18} /> Pause my streak
           </button>
@@ -102,8 +130,15 @@ export function PauseSection() {
         {past.length > 0 && (
           <ul className="mt-3 space-y-1 text-sm text-dim">
             {past.map((p) => (
-              <li key={p.id}>
-                {REASONS.find((r) => r.value === p.reason)?.label}: {describe(p)}
+              <li key={p.id} className="flex items-center gap-2">
+                <span className="min-w-0 flex-1">
+                  {REASONS.find((r) => r.value === p.reason)?.label}: {describe(p)}
+                </span>
+                {canDeletePause(p) && (
+                  <button type="button" className="btn btn-ghost btn-sm text-danger" onClick={() => void remove(p)} aria-label={`Remove the pause ${describe(p)}`}>
+                    Remove
+                  </button>
+                )}
               </li>
             ))}
           </ul>
