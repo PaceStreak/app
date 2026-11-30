@@ -15,17 +15,26 @@ import {
   Target,
   UserCircle,
 } from "../../components/phosphor";
-import { List, PageHeader, RowLink } from "../../components/ui";
+import { Suspense, lazy, type ComponentType } from "react";
+import { List, Loading, PageHeader, RowLink } from "../../components/ui";
 import { useSession } from "../../lib/session";
-import { About, AppSection, Appearance } from "./AppSettings";
-import { Data } from "./Data";
-import { GearSettings } from "./GearSettings";
-import { GymSettings } from "./GymSettings";
-import { NotificationSettings } from "./NotificationSettings";
-import { Privacy } from "./Privacy";
-import { ProfileSettings } from "./ProfileSettings";
-import { Security } from "./Security";
-import { Training } from "./Training";
+
+// Each section is its own chunk: the list itself needs none of them, and one
+// section (Security, with its QR encoder) used to make every visit to
+// /settings download all eleven.
+const section = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) =>
+  lazy(() => load().then((m) => ({ default: m[name] })));
+const About = section(() => import("./AppSettings"), "About");
+const AppSection = section(() => import("./AppSettings"), "AppSection");
+const Appearance = section(() => import("./AppSettings"), "Appearance");
+const Data = section(() => import("./Data"), "Data");
+const GearSettings = section(() => import("./GearSettings"), "GearSettings");
+const GymSettings = section(() => import("./GymSettings"), "GymSettings");
+const NotificationSettings = section(() => import("./NotificationSettings"), "NotificationSettings");
+const Privacy = section(() => import("./Privacy"), "Privacy");
+const ProfileSettings = section(() => import("./ProfileSettings"), "ProfileSettings");
+const Security = section(() => import("./Security"), "Security");
+const Training = section(() => import("./Training"), "Training");
 
 const SECTIONS = {
   profile: { title: "Profile", icon: UserCircle, Component: ProfileSettings },
@@ -50,7 +59,9 @@ export default function Settings() {
     return (
       <div>
         <PageHeader title={current.title} back="/settings" />
-        <current.Component />
+        <Suspense fallback={<Loading />}>
+          <current.Component />
+        </Suspense>
       </div>
     );
   }
