@@ -56,9 +56,21 @@ export async function sendOrQueueWithResult<T = unknown>(
   }
 }
 
+/**
+ * Answers that will be the same however often the write is resent: a bad
+ * body, an entry that no longer exists, a conflict. Anything else (an expired
+ * session, a rate limit, a server error) may pass later, so the write stays.
+ */
+const PERMANENT = new Set([400, 404, 409, 410, 422]);
+
 let flushing = false;
 
-/** Send everything queued, oldest first. Stops at the first network failure. */
+/**
+ * Send everything queued, oldest first. Stops at the first failure that may
+ * pass later - no signal, a 401/403 because the session lapsed offline, a
+ * 429, a 5xx - and keeps that entry for the next try. Only a permanent
+ * refusal drops an entry, so a weigh-in is never lost to a server hiccup.
+ */
 export async function flushQueue(): Promise<number> {
   if (flushing) return 0;
   flushing = true;
@@ -68,10 +80,8 @@ export async function flushQueue(): Promise<number> {
       try {
         await api(r.path, { method: r.method, body: r.body });
       } catch (err) {
-        if (err instanceof NetworkError) break;
-        // Refused for good (validation, or the entry is gone): drop it
-        // rather than retry forever.
-        if (!(err instanceof ApiError)) break;
+        if (!(err instanceof ApiError && PERMANENT.has(err.status))) break;
+        // Refused for good: drop it rather than retry forever.
       }
       await (await db()).delete("requests", r.path);
       sent++;
