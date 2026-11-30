@@ -1,9 +1,10 @@
 /**
- * End-to-end tests: a real browser against a real API, Postgres and Redis.
+ * End-to-end tests: a real browser against the real API, the Workers app
+ * from PaceStreak/api under `wrangler dev` (local D1, Queues and R2).
  *
- * CI (.github/workflows/ci.yml) starts the API from PaceStreak/api with
- * Cloudflare's always-pass Turnstile test keys and console email; locally,
- * run `make dev` in api with the same two settings (see e2e/README.md).
+ * CI (.github/workflows/ci.yml) starts it with Cloudflare's always-pass
+ * Turnstile test keys, console email and IP_LIMITS_OFF=1; locally, run
+ * `pnpm dev` in api with the same settings (see e2e/README.md).
  * The production build is served here on :5173 (the one origin the API's
  * CORS allows), service worker included, so offline behaves as it does for
  * real users rather than as the dev server's one-module-per-request does.
@@ -32,6 +33,6 @@ export default defineConfig({
     url: "http://localhost:5173",
     reuseExistingServer: false,
     timeout: 180_000,
-    env: { PUBLIC_TURNSTILE_SITE_KEY: "1x00000000000000000000AA", PUBLIC_API_BASE_URL: process.env.E2E_API_ORIGIN ?? "http://localhost:8000" },
+    env: { PUBLIC_TURNSTILE_SITE_KEY: "1x00000000000000000000AA", PUBLIC_API_BASE_URL: process.env.E2E_API_ORIGIN ?? "http://localhost:8787" },
   },
 });

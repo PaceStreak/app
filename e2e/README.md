@@ -1,22 +1,32 @@
 # End-to-end tests
 
 A real browser (Playwright, phone-sized) against this app's production build
-and a real API, Postgres and Redis. CI runs them on every push
-(`.github/workflows/ci.yml`, job `e2e`).
+and the real API: the Workers app from `PaceStreak/api` under `wrangler dev`,
+with local D1, Queues and R2. CI runs them on every push
+(`.github/workflows/ci.yml`, job `e2e`) and starts the API the same way.
 
-Locally, start the API with Cloudflare's always-pass Turnstile test key and
-printed email, then run the tests:
+Locally, give the API Cloudflare's always-pass Turnstile secret, printed email
+and no per-IP minute limits in its gitignored `.dev.vars` (see
+`.dev.vars.example` in api; `IP_LIMITS_OFF` is refused outside development):
 
-```bash
-cd ../api && TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA \
-  RATE_LIMIT_SIGNUP=100/minute RATE_LIMIT_LOGIN=100/minute RATE_LIMIT_MFA_VERIFY=100/minute \
-  EMAIL_BACKEND=console docker compose up -d api
-cd ../app && npx playwright install chromium && npx playwright test
+```text
+MAILER=console
+TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
+IP_LIMITS_OFF=1
 ```
 
-Verification codes are read from `docker compose logs api` (or the file in
-`E2E_API_LOG`). Afterwards, `docker compose up -d api` in `api` restores your
-own `.env` settings.
+then start it with its output in a file, and run the tests:
+
+```bash
+cd ../api && pnpm install && pnpm wrangler d1 migrations apply pacestreak --local
+pnpm dev > /tmp/pacestreak-api.log 2>&1 &   # wrangler dev on :8787
+cd ../app && npx playwright install chromium
+E2E_API_LOG=/tmp/pacestreak-api.log npx playwright test
+```
+
+Verification codes are read from that log (`E2E_API_LOG`). The tests default
+to the API on `http://localhost:8787`; `E2E_API_ORIGIN` and `E2E_API` point
+them elsewhere. Restore your own `.dev.vars` afterwards.
 
 Each test makes its own throwaway account. Offline is simulated by failing
 every request to the API, because Playwright's `setOffline` also cuts the

@@ -1,17 +1,17 @@
 /** Accounts for end-to-end tests, made through the real API. */
-import { execSync } from "node:child_process";
 import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 
-export const API = process.env.E2E_API ?? "http://localhost:8000/v1";
+export const API = process.env.E2E_API ?? "http://localhost:8787/v1";
 export const PASSWORD = "e2e-password-long-enough";
 const TOKEN = "XXXX.DUMMY.TOKEN.XXXX";
 
-/** The API's log, where console email prints verification codes. */
+/** The API's log, where console email prints verification codes: the file
+ * `wrangler dev`'s output is written to (see e2e/README.md). */
 function apiLog(): string {
-  if (process.env.E2E_API_LOG) return readFileSync(process.env.E2E_API_LOG, "utf8");
-  return execSync("docker compose logs --since 10m api", { cwd: "../api", encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  if (!process.env.E2E_API_LOG) throw new Error("Set E2E_API_LOG to the file the API's `pnpm dev` output goes to");
+  return readFileSync(process.env.E2E_API_LOG, "utf8");
 }
 
 /** Where the API log ends now, so a later code can be told from an earlier one. */

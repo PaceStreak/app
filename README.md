@@ -111,14 +111,16 @@ CSV and ICS export, JSON import, GPX/FIT/CSV import, and the calendar feed.
 
 ```bash
 npm ci
-npm run dev      # http://localhost:5173, talks to the API on http://localhost:8000
+npm run dev      # http://localhost:5173, talks to the API on http://localhost:8787
 npm test         # vitest
 npx playwright test  # end-to-end, against a running API; see e2e/README.md
 npm run build    # typecheck + production build into dist/
 ```
 
-Start the API first (`make dev` in `PaceStreak/api`). "You're offline, or the
-server can't be reached" almost always means the API isn't on :8000.
+Start the API first (`pnpm dev` in `PaceStreak/api`, which runs `wrangler
+dev` with local D1, Queues and R2; its README has the one-time setup). "You're
+offline, or the server can't be reached" almost always means the API isn't on
+:8787.
 
 ## Deploying
 

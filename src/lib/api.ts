@@ -15,7 +15,7 @@ import { t } from "./i18n";
 
 export const API_BASE =
   import.meta.env.PUBLIC_API_BASE_URL ??
-  (import.meta.env.PROD ? "https://api.pacestreak.com" : "http://localhost:8000");
+  (import.meta.env.PROD ? "https://api.pacestreak.com" : "http://localhost:8787");
 
 const CSRF_KEY = "ps.csrf";
 
