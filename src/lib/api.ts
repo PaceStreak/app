@@ -1,7 +1,7 @@
 /**
  * The only way this app talks to api.pacestreak.com.
  *
- * Auth model (see api/app/auth/router.py):
+ * Auth model (see api/src/modules/auth/routes.ts and service.ts):
  * - The access token lives in memory only. It is never written to storage,
  *   so an XSS bug cannot lift a long-lived credential from localStorage.
  * - The refresh token is an httpOnly cookie on the API's /v1/auth path; this

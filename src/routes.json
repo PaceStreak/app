@@ -5,6 +5,6 @@
     "/exercises", "/routines", "/plans", "/body", "/food", "/journal", "/insights", "/search", "/trash", "/day", "/share", "/habits", "/feed", "/people", "/u", "/groups", "/coaching", "/buddies", "/challenges",
     "/leaderboards", "/notifications", "/you", "/settings", "/tools", "/admin",
     "/login", "/signup", "/forgot-password", "/recover", "/confirm-email", "/reset-password", "/verify-email",
-    "/welcome", "/unsubscribe", "/offline"
+    "/welcome", "/unsubscribe"
   ]
 }

@@ -4,7 +4,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "re
  * Cloudflare Turnstile: proves a form submission isn't a script, before it
  * reaches an endpoint that sends email (signup, forgot-password,
  * resend-verification) or checks a password/recovery code (login, recover).
- * See api/app/turnstile.py for why: a free SMTP tier empties its daily quota
+ * See api/src/lib/turnstile.ts for why: a free SMTP tier empties its daily quota
  * fast without this.
  *
  * Renders nothing when PUBLIC_TURNSTILE_SITE_KEY is unset, so local
