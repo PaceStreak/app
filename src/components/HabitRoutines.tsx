@@ -178,7 +178,7 @@ function RoutineRunner({ routine, steps, today, onClose }: { routine: HabitRouti
       </div>
       {finished ? (
         <div className="py-8 text-center">
-          <Check size={40} className="mx-auto text-accent" aria-hidden />
+          <Check size={40} className="mx-auto text-accent-text" aria-hidden />
           <p className="mt-3 text-lg font-semibold">Routine done</p>
           <button type="button" className="btn btn-primary mt-6 w-full" onClick={onClose}>
             Close

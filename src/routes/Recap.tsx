@@ -76,7 +76,7 @@ function RecapBody({ recap, today }: { recap: RecapData; today: string }) {
   return (
     <>
       <div className="card p-5">
-        <p className={`text-sm font-semibold ${recap.status === "kept" ? "text-accent" : "text-muted"}`}>{recap.verdict}</p>
+        <p className={`text-sm font-semibold ${recap.status === "kept" ? "text-accent-text" : "text-muted"}`}>{recap.verdict}</p>
         <p className="num mt-2 text-4xl font-semibold tracking-tight">
           {recap.days}
           <span className="text-lg font-normal text-dim"> of {plural(recap.target, "day")}</span>
@@ -116,14 +116,14 @@ function RecapBody({ recap, today }: { recap: RecapData; today: string }) {
           <ul className="card divide-y divide-line">
             {recap.records.map((r) => (
               <li key={`${r.label}-${r.day}`} className="flex items-center gap-3 px-4 py-3">
-                <Trophy size={18} className="text-accent" />
+                <Trophy size={18} className="text-accent-text" />
                 <span className="flex-1">{r.label}</span>
                 <span className="text-sm text-dim">{fmtMonthDay(r.day)}</span>
               </li>
             ))}
             {recap.badges.map((b) => (
               <li key={b.id} className="flex items-center gap-3 px-4 py-3">
-                <Medal size={18} className="text-accent" />
+                <Medal size={18} className="text-accent-text" />
                 <span className="flex-1">{b.title}</span>
                 {b.tier && <span className="text-sm text-dim capitalize">{b.tier}</span>}
               </li>
@@ -137,7 +137,7 @@ function RecapBody({ recap, today }: { recap: RecapData; today: string }) {
 
       <p className="mt-8 text-center text-sm text-dim">
         This week's target is {recap.this_week_target}.{" "}
-        <Link to="/log" className="text-accent">
+        <Link to="/log" className="text-accent-text">
           Log a session
         </Link>
       </p>

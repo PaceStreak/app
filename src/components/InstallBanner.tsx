@@ -57,7 +57,7 @@ export function InstallBanner() {
       className="fixed inset-x-3 bottom-[calc(84px+env(safe-area-inset-bottom))] z-30 mx-auto max-w-[520px] lg:inset-x-auto lg:right-6 lg:bottom-6 lg:w-[380px]"
     >
       <div className="card flex items-start gap-3 p-4 shadow-lg">
-        <DownloadSimple size={22} className="mt-0.5 shrink-0 text-accent" aria-hidden />
+        <DownloadSimple size={22} className="mt-0.5 shrink-0 text-accent-text" aria-hidden />
         <div className="min-w-0 flex-1">
           <p className="font-semibold">{copy.title}</p>
           <p className="text-sm text-muted">

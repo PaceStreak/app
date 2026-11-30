@@ -22,7 +22,7 @@ export function personName(p: Pick<Person, "display_name" | "handle">) {
 export function OfficialMark({ official }: { official?: boolean }) {
   if (!official) return null;
   return (
-    <SealCheck size={16} weight="fill" className="ml-1 inline-block shrink-0 align-[-2px] text-accent" aria-label="Official PaceStreak account" role="img" />
+    <SealCheck size={16} weight="fill" className="ml-1 inline-block shrink-0 align-[-2px] text-accent-text" aria-label="Official PaceStreak account" role="img" />
   );
 }
 
