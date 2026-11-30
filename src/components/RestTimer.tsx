@@ -82,7 +82,7 @@ export function RestBar({ timer }: { timer: ReturnType<typeof useRestTimer> }) {
           cy="18"
           r="15"
           fill="none"
-          stroke={done ? "var(--accent)" : "var(--accent-text)"}
+          stroke="var(--accent-text)"
           strokeWidth="4"
           strokeLinecap="round"
           strokeDasharray={94.2}
