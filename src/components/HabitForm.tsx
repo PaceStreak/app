@@ -36,7 +36,7 @@ export interface HabitDraft {
 /** Monday-first, matching days_mask's bit order. */
 const WEEKDAY_LETTERS = ["M", "T", "W", "T", "F", "S", "S"];
 const WEEKDAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-export const countDays = (mask: number | null) => (mask == null ? 7 : mask.toString(2).split("1").length - 1);
+const countDays = (mask: number | null) => (mask == null ? 7 : mask.toString(2).split("1").length - 1);
 
 /** "Mon, Wed, Fri" for a schedule, or null for any day. */
 export function scheduleLabel(mask: number | null | undefined): string | null {

@@ -49,7 +49,7 @@ export function registerServiceWorker() {
   });
 }
 
-export function applyUpdate() {
+function applyUpdate() {
   waiting?.postMessage("SKIP_WAITING");
 }
 

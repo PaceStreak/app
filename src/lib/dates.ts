@@ -2,7 +2,7 @@
 // own timezone (the API computes local_date the same way), and are only ever
 // turned into Date objects at noon UTC to dodge DST edges.
 
-export const DAY = 86_400_000;
+const DAY = 86_400_000;
 export const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 export const WEEKDAYS_LONG = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
@@ -10,7 +10,7 @@ export function parseDay(iso: string): Date {
   return new Date(`${iso}T12:00:00Z`);
 }
 
-export function isoDay(d: Date): string {
+function isoDay(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
 
@@ -62,11 +62,9 @@ export function browserTimezone(): string {
 
 const monthDay = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
 const fullDay = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
-const shortWeekday = new Intl.DateTimeFormat(undefined, { weekday: "short", timeZone: "UTC" });
 
 export const fmtMonthDay = (iso: string) => monthDay.format(parseDay(iso));
 export const fmtFullDay = (iso: string) => fullDay.format(parseDay(iso));
-export const fmtWeekday = (iso: string) => shortWeekday.format(parseDay(iso));
 
 const monthYear = new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric", timeZone: "UTC" });
 export const fmtMonthYear = (iso: string) => monthYear.format(parseDay(iso));

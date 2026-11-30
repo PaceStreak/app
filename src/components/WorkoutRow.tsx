@@ -12,7 +12,7 @@ export function workoutTitle(w: Workout, lib: LibraryIndex | null) {
   return lib?.discipline(w.discipline)?.name ?? w.discipline;
 }
 
-export function workoutSummary(w: Workout, lib: LibraryIndex | null, profile: Pick<Profile, "distance_unit">) {
+function workoutSummary(w: Workout, lib: LibraryIndex | null, profile: Pick<Profile, "distance_unit">) {
   const bits: string[] = [];
   const sets = workedSets(w);
   if (sets.length) {

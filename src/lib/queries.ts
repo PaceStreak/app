@@ -64,7 +64,7 @@ export async function warmOfflineCache() {
   );
 }
 
-export function useCachedQuery<T>(key: QueryKey, path: string, opts: { enabled?: boolean } = {}) {
+function useCachedQuery<T>(key: QueryKey, path: string, opts: { enabled?: boolean } = {}) {
   const storeKey = `q:${JSON.stringify(key)}`;
   const [seed, setSeed] = useState<T | undefined>(undefined);
   const [seeded, setSeeded] = useState(false);

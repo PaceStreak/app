@@ -80,7 +80,7 @@ export function requestOptions(o: Json): PublicKeyCredentialRequestOptions {
   };
 }
 
-export function registrationJson(cred: PublicKeyCredential): Json {
+function registrationJson(cred: PublicKeyCredential): Json {
   const r = cred.response as AuthenticatorAttestationResponse;
   return {
     id: cred.id,
@@ -96,7 +96,7 @@ export function registrationJson(cred: PublicKeyCredential): Json {
   };
 }
 
-export function assertionJson(cred: PublicKeyCredential): Json {
+function assertionJson(cred: PublicKeyCredential): Json {
   const r = cred.response as AuthenticatorAssertionResponse;
   return {
     id: cred.id,

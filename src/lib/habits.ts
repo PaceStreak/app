@@ -27,7 +27,7 @@ export function orderForToday(habits: Habit[], now: TimeOfDay): Habit[] {
 }
 
 /** Every habit being built is done today; habits being broken don't count. */
-export function allDoneToday(habits: Habit[]): boolean {
+function allDoneToday(habits: Habit[]): boolean {
   const doing = habits.filter((h) => h.kind !== "quit" && !h.archived);
   return doing.length > 1 && doing.every((h) => h.today.done);
 }

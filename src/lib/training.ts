@@ -75,7 +75,7 @@ export function volumeKg(w: Pick<Workout, "sets">): number {
   return workedSets(w).reduce((sum, s) => sum + (s.weight_kg && s.reps ? s.weight_kg * s.reps : 0), 0);
 }
 
-export function bestE1rm(sets: Pick<WorkoutSet, "weight_kg" | "reps" | "kind" | "completed">[]): number {
+function bestE1rm(sets: Pick<WorkoutSet, "weight_kg" | "reps" | "kind" | "completed">[]): number {
   return sets.reduce(
     (best, s) => (s.completed && s.kind !== "warmup" && s.weight_kg && s.reps ? Math.max(best, e1rm(s.weight_kg, s.reps)) : best),
     0,
@@ -367,7 +367,7 @@ export function muscleRecovery(workouts: Workout[], exercises: Map<string, Exerc
 }
 
 /** One edit apart (insert, delete, substitute or swap two neighbours). */
-export function nearly(a: string, b: string): boolean {
+function nearly(a: string, b: string): boolean {
   if (a === b) return true;
   if (Math.abs(a.length - b.length) > 1) return false;
   let i = 0;

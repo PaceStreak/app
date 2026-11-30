@@ -35,7 +35,7 @@ toast.error = (title: string, opts: Partial<Omit<Toast, "id" | "title">> = {}) =
 toast.celebrate = (title: string, opts: Partial<Omit<Toast, "id" | "title">> = {}) =>
   toast(title, { ...opts, kind: "celebrate", duration: 5500 });
 
-export function dismissToast(id: number) {
+function dismissToast(id: number) {
   toasts = toasts.filter((t) => t.id !== id);
   emit();
 }

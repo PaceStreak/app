@@ -14,7 +14,7 @@ const QUESTIONS = [
 ] as const;
 
 /** 1 (low) to 5 (good), with soreness turned the right way round. */
-export function readinessScore(r: Pick<ReadinessEntry, "sleep" | "energy" | "soreness">): number {
+function readinessScore(r: Pick<ReadinessEntry, "sleep" | "energy" | "soreness">): number {
   return Math.round(((r.sleep + r.energy + (6 - r.soreness)) / 3) * 10) / 10;
 }
 

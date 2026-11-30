@@ -82,7 +82,7 @@ export const prefs = {
 
 const media = typeof window !== "undefined" ? window.matchMedia("(prefers-color-scheme: light)") : null;
 
-export function resolvedTheme(): "dark" | "light" {
+function resolvedTheme(): "dark" | "light" {
   const t = prefs.theme();
   if (t !== "system") return t;
   return media?.matches ? "light" : "dark";

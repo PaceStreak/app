@@ -21,7 +21,7 @@ interface Command {
 }
 
 /** Screens reachable by `g` then a letter, and from the palette. */
-export const GO_KEYS: { key: string; to: string; label: string }[] = [
+const GO_KEYS: { key: string; to: string; label: string }[] = [
   { key: "t", to: "/", label: "Today" },
   { key: "h", to: "/habits", label: "Habits" },
   { key: "f", to: "/food", label: "Food" },

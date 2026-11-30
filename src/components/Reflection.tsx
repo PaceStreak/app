@@ -9,7 +9,7 @@ import { MagnifyingGlass, NotePencil } from "./phosphor";
 import { Sheet } from "./Sheet";
 import { toast } from "./toast";
 
-export function useReflections() {
+function useReflections() {
   return useQuery({ queryKey: ["reflections"], queryFn: () => api<Reflection[]>("/reflections") });
 }
 

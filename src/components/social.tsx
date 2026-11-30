@@ -89,7 +89,7 @@ export function FollowButton({ handle, rel, onChange }: { handle: string; rel: R
 }
 
 /** One line describing what happened, built from structured data only. */
-export function eventHeadline(e: FeedEvent, units: { weight: "kg" | "lb"; distance: "km" | "mi" }): { title: string; detail: string } {
+function eventHeadline(e: FeedEvent, units: { weight: "kg" | "lb"; distance: "km" | "mi" }): { title: string; detail: string } {
   const d = e.data as Record<string, unknown>;
   switch (e.kind) {
     case "workout": {
@@ -129,7 +129,7 @@ function EventIcon({ e }: { e: FeedEvent }) {
 
 /** The preset reactions, in the order they're offered. Emoji are text, so
  * nothing loads from anywhere. */
-export const REACTIONS: { id: Reaction; emoji: string; label: string }[] = [
+const REACTIONS: { id: Reaction; emoji: string; label: string }[] = [
   { id: "kudos", emoji: "👏", label: "Kudos" },
   { id: "fire", emoji: "🔥", label: "On fire" },
   { id: "strong", emoji: "💪", label: "Strong" },

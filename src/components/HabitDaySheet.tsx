@@ -132,12 +132,12 @@ export function HabitDaySheet({ habit, day, today, onClose }: { habit: Habit; da
   );
 }
 
-export function amountOn(habit: Habit, day: string, today: string): number {
+function amountOn(habit: Habit, day: string, today: string): number {
   if (day === today) return habit.today.amount;
   return habit.days?.find((d) => d.date === day)?.amount ?? habit.recent?.find((d) => d.date === day)?.amount ?? 0;
 }
 
-export function noteOn(habit: Habit, day: string): string {
+function noteOn(habit: Habit, day: string): string {
   return habit.days?.find((d) => d.date === day)?.note ?? habit.recent?.find((d) => d.date === day)?.note ?? "";
 }
 

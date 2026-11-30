@@ -48,7 +48,7 @@ const LEGS = new Set(["quads", "hamstrings", "glutes", "calves"]);
 const ENDURANCE_LEGS = new Set(["run", "ride", "row", "walk"]);
 
 /** Hard leg work in a session: working sets whose main muscles are legs. */
-export function legSets(w: Workout, exercises: Map<string, Exercise>): number {
+function legSets(w: Workout, exercises: Map<string, Exercise>): number {
   return w.sets.filter((s) => s.completed && s.kind !== "warmup" && (exercises.get(s.exercise_id)?.primary ?? []).some((m) => LEGS.has(m))).length;
 }
 
