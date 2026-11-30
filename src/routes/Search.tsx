@@ -1,32 +1,9 @@
-import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
 import { Link } from "react-router";
 import { MagnifyingGlass } from "../components/phosphor";
 import { Empty, ErrorState, Loading, PageHeader } from "../components/ui";
-import { api } from "../lib/api";
 import { fmtMonthDay } from "../lib/dates";
-import type { SearchResult } from "../lib/types";
-import { useDebounced } from "../lib/useDebounced";
-
-export const SEARCH_KIND: Record<SearchResult["kind"], string> = {
-  habit: "Habit",
-  habit_note: "Habit note",
-  workout: "Session",
-  journal: "Journal",
-  food: "Food",
-  recipe: "Recipe",
-};
-
-export function useSearch(q: string) {
-  const term = useDebounced(q.trim(), 200);
-  return useQuery({
-    queryKey: ["search", term],
-    queryFn: () => api<{ results: SearchResult[] }>(`/search?q=${encodeURIComponent(term)}`),
-    enabled: term.length >= 2,
-    staleTime: 30_000,
-    placeholderData: (previous) => previous,
-  });
-}
+import { SEARCH_KIND, useSearch } from "../lib/search";
 
 /** Search across habits, notes, sessions, the journal and food. The query
  * lives in the URL, so a search survives back navigation and can be linked. */

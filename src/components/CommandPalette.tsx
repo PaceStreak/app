@@ -7,8 +7,8 @@ import { errorText } from "../lib/api";
 import { localToday } from "../lib/dates";
 import { isDone, setHabitDay } from "../lib/habits";
 import { useHabits } from "../lib/queries";
+import { SEARCH_KIND, useSearch } from "../lib/search";
 import { useMe } from "../lib/session";
-import { SEARCH_KIND, useSearch } from "../routes/Search";
 import { useLog } from "../shell/LogContext";
 
 interface Command {
