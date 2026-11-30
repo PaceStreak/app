@@ -104,22 +104,110 @@ export default function Challenges() {
   );
 }
 
+const SCORING: Record<Challenge["kind"], string> = {
+  active_days: "Most distinct training days wins. One per day, however many sessions.",
+  weekly_target: "Weeks where each person hits their own target. Fair between a 3-day and a 6-day plan.",
+  plan_sessions: "Everyone follows the same plan; each person gets their own copy, and every planned session done counts.",
+};
+
+/**
+ * Join by code in two steps: look the code up first (GET
+ * /challenges/code/:code) and show what it is - title, dates, how it is
+ * scored - so nobody joins something they didn't mean to from a mistyped or
+ * forwarded code.
+ */
 function JoinSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const navigate = useNavigate();
   const [code, setCode] = useState("");
+  const [preview, setPreview] = useState<Challenge | null>(null);
+  const [busy, setBusy] = useState(false);
+  const close = () => {
+    setPreview(null);
+    setCode("");
+    onClose();
+  };
+  const lookUp = async () => {
+    setBusy(true);
+    try {
+      setPreview(await api<Challenge>(`/challenges/code/${encodeURIComponent(code)}`));
+    } catch (err) {
+      toast.error(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
   const join = async () => {
+    setBusy(true);
     try {
       const res = await api<{ id: string }>("/challenges/join", { body: { code } });
       await queryClient.invalidateQueries({ queryKey: ["challenges"] });
-      onClose();
+      close();
       navigate(`/challenges/${res.id}`);
     } catch (err) {
       toast.error(errorText(err));
+    } finally {
+      setBusy(false);
     }
   };
+  const finished = preview?.status === "finished";
+  const footer = !preview ? (
+    <button type="button" className="btn btn-primary w-full" disabled={code.length < 4 || busy} onClick={() => void lookUp()}>
+      {busy ? "Looking it up..." : "Look it up"}
+    </button>
+  ) : (
+    <>
+      <button type="button" className="btn btn-secondary flex-1" onClick={() => setPreview(null)}>
+        Another code
+      </button>
+      {preview.is_creator ? (
+        <button type="button" className="btn btn-primary flex-1" onClick={() => { close(); navigate(`/challenges/${preview.id}`); }}>
+          Open it
+        </button>
+      ) : (
+        <button type="button" className="btn btn-primary flex-1" disabled={finished || busy} onClick={() => void join()}>
+          Join
+        </button>
+      )}
+    </>
+  );
   return (
-    <Sheet open={open} onClose={onClose} title="Join a challenge" footer={<button type="button" className="btn btn-primary w-full" disabled={code.length < 4} onClick={join}>Join</button>}>
-      <input className="input num tracking-[0.2em] lowercase" placeholder="Code" value={code} onChange={(e) => setCode(e.target.value.toLowerCase().replace(/[^a-z0-9]/g, ""))} aria-label="Challenge code" autoCapitalize="none" />
+    <Sheet open={open} onClose={close} title="Join a challenge" footer={footer}>
+      {!preview ? (
+        <input
+          className="input num tracking-[0.2em] lowercase"
+          placeholder="Code"
+          value={code}
+          onChange={(e) => setCode(e.target.value.toLowerCase().replace(/[^a-z0-9]/g, ""))}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && code.length >= 4) void lookUp();
+          }}
+          aria-label="Challenge code"
+          autoCapitalize="none"
+        />
+      ) : (
+        <div className="space-y-3" aria-live="polite">
+          <div className="card p-4">
+            <p className="font-semibold">{preview.title}</p>
+            <p className="text-sm text-dim">
+              {fmtMonthDay(preview.starts_on)} to {fmtMonthDay(preview.ends_on)}
+              {" · "}
+              {preview.status === "upcoming" ? "not started yet" : preview.status === "live" ? "running now" : "finished"}
+            </p>
+            {preview.description && <p className="mt-2 text-sm text-muted">{preview.description}</p>}
+          </div>
+          <p className="text-sm text-muted">
+            {preview.kind === "plan_sessions" && preview.plan_name ? `The plan: ${preview.plan_name}. ` : ""}
+            {SCORING[preview.kind]}
+          </p>
+          {preview.is_creator ? (
+            <p className="text-sm text-dim">You made this challenge.</p>
+          ) : finished ? (
+            <p className="text-sm text-dim">This challenge has finished, so it can't be joined.</p>
+          ) : (
+            <p className="text-sm text-dim">Everyone in it sees your name and score on its leaderboard. Habits never appear there.</p>
+          )}
+        </div>
+      )}
     </Sheet>
   );
 }
