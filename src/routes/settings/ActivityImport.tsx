@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useConfirm } from "../../components/Confirm";
 import { CalendarBlank, Copy, FileArrowUp, Trash } from "../../components/phosphor";
 import { Sheet } from "../../components/Sheet";
@@ -9,7 +9,8 @@ import { api, errorText } from "../../lib/api";
 import { queryClient, useLibrary } from "../../lib/queries";
 import { useMe } from "../../lib/session";
 import { syncNow } from "../../lib/sync";
-import type { FileImportResult } from "../../lib/types";
+import { waitForImport } from "../../lib/importJob";
+import type { FileImportJob, FileImportResult } from "../../lib/types";
 
 const LIFTING_APPS: Record<string, string> = { strong: "Strong", hevy: "Hevy", fitnotes: "FitNotes" };
 
@@ -25,6 +26,10 @@ export function ActivityImport() {
   const [unit, setUnit] = useState<"kg" | "lb">(me?.profile.weight_unit === "lb" ? "lb" : "kg");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<FileImportResult | null>(null);
+  // Polling a queued import stops when this screen goes away; the inbox note
+  // says when it finishes.
+  const leaving = useRef<AbortController | null>(null);
+  useEffect(() => () => leaving.current?.abort(), []);
 
   const upload = async (file: File) => {
     setBusy(true);
@@ -33,7 +38,22 @@ export function ActivityImport() {
       form.append("file", file);
       if (discipline) form.append("discipline", discipline);
       form.append("unit", unit);
-      const res = await api<FileImportResult>("/workouts/import", { method: "POST", form });
+      let res = await api<FileImportResult>("/workouts/import", { method: "POST", form });
+      if (res.queued && res.job_id) {
+        toast.success("Importing in the background. This can take a minute.");
+        leaving.current?.abort();
+        leaving.current = new AbortController();
+        const job = await waitForImport(res.job_id, (id) => api<FileImportJob>(`/workouts/import/${encodeURIComponent(id)}`), { signal: leaving.current.signal });
+        if (!job) {
+          if (!leaving.current.signal.aborted) toast.success("Still importing. Your inbox will say when it's done.");
+          return;
+        }
+        if (job.status === "failed" || !job.result) {
+          toast.error(job.error ?? "That file could not be imported.");
+          return;
+        }
+        res = job.result;
+      }
       await syncNow();
       void queryClient.invalidateQueries();
       setResult(res);
@@ -70,7 +90,7 @@ export function ActivityImport() {
       </button>
       <input ref={fileRef} type="file" accept=".gpx,.fit,.csv,application/gpx+xml,text/csv" className="hidden" onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])} />
       <p className="field-hint">
-        Up to 15 MB. Uploading the same file twice is safe, and a session already logged here is skipped. <strong>From Strong, Hevy or FitNotes:</strong> export your workouts as CSV in that app and upload the file as it is; every set comes across, and exercises we don't have become your own custom exercises. Any other CSV needs a <code>date</code> column; <code>type</code>, <code>duration</code>, <code>distance</code> (km) and <code>title</code> are read if present. Imported sessions count for your streak but not for challenges or records.
+        Up to 15 MB; large files finish in the background and your inbox says when. Uploading the same file twice is safe, and a session already logged here is skipped. <strong>From Strong, Hevy or FitNotes:</strong> export your workouts as CSV in that app and upload the file as it is; every set comes across, and exercises we don't have become your own custom exercises. Any other CSV needs a <code>date</code> column; <code>type</code>, <code>duration</code>, <code>distance</code> (km) and <code>title</code> are read if present. Imported sessions count for your streak but not for challenges or records.
       </p>
       <Sheet open={result !== null} onClose={() => setResult(null)} title="Import finished">
         {result && (
