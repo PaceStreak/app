@@ -48,6 +48,7 @@ export default function Food() {
   const history = useQuery({ queryKey: ["nutrition-history"], queryFn: () => api<(Macros & { date: string })[]>("/nutrition/history?days=30") });
   const recent = useQuery({ queryKey: ["nutrition-recent"], queryFn: () => api<RecentFood[]>("/nutrition/recent") });
   const recipes = useQuery({ queryKey: ["recipes"], queryFn: () => api<Recipe[]>("/nutrition/recipes") });
+  const foods = useQuery({ queryKey: ["foods"], queryFn: () => api<SavedFood[]>("/nutrition/foods") });
   const burn = useQuery({ queryKey: ["expenditure"], queryFn: () => api<Expenditure>("/nutrition/expenditure"), staleTime: 10 * 60_000 });
   const [adding, setAdding] = useState<Meal | null>(null);
   // /food?barcode=… (from a shared photo): open the add sheet already looking it up.
@@ -62,6 +63,7 @@ export default function Food() {
     }
   }, [params, setParams]);
   const [recipeOpen, setRecipeOpen] = useState<Recipe | "new" | null>(null);
+  const [foodOpen, setFoodOpen] = useState<SavedFood | null>(null);
   const [targetOpen, setTargetOpen] = useState(false);
 
   const refresh = () => {
@@ -237,7 +239,29 @@ export default function Food() {
         )}
       </Section>
 
+      {foods.data && foods.data.length > 0 && (
+        <Section title="Saved foods">
+          <ul className="card max-h-80 divide-y divide-line overflow-y-auto">
+            {foods.data.map((f) => (
+              <li key={f.id}>
+                <button type="button" className="press flex w-full items-center gap-3 px-4 py-3 text-left" onClick={() => setFoodOpen(f)} aria-label={`Edit ${f.name}`}>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate">{f.name}</span>
+                    <span className="block truncate text-sm text-dim">
+                      {[f.brand, `per ${f.serving_label ?? "serving"}`, `${Math.round(f.protein_g)} g protein`].filter(Boolean).join(" · ")}
+                    </span>
+                  </span>
+                  <span className="num shrink-0">{Math.round(f.kcal)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+
       {burn.data && <BurnCard burn={burn.data} target={target ?? null} onApplied={refresh} />}
+
+      {foodOpen && <FoodSheet food={foodOpen} onClose={() => setFoodOpen(null)} onSaved={refresh} />}
 
       {recipeOpen && <RecipeSheet recipe={recipeOpen === "new" ? null : recipeOpen} onClose={() => setRecipeOpen(null)} onSaved={refresh} />}
       {adding && (
@@ -525,6 +549,72 @@ function BurnCard({ burn, target, onApplied }: { burn: Expenditure; target: Nutr
         )}
       </div>
     </Section>
+  );
+}
+
+/**
+ * Correct or delete a saved food. A change applies to what is logged from it
+ * from now on; meals already logged keep the numbers they were logged with.
+ * A delete goes to the trash, so Undo brings it back with its id intact.
+ */
+function FoodSheet({ food, onClose, onSaved }: { food: SavedFood; onClose: () => void; onSaved: () => void }) {
+  const [name, setName] = useState(food.name);
+  const [brand, setBrand] = useState(food.brand ?? "");
+  const [serving, setServing] = useState(food.serving_label ?? "");
+  const [form, setForm] = useState<Record<keyof Macros, string>>(
+    Object.fromEntries(MACROS.map((m) => [m.key, String(food[m.key])])) as Record<keyof Macros, string>,
+  );
+  const [busy, setBusy] = useState(false);
+  const kcal = parseNumber(form.kcal);
+  const valid = name.trim() !== "" && kcal != null && kcal >= 0;
+
+  const save = async () => {
+    setBusy(true);
+    try {
+      // PUT replaces the whole food, so the barcode goes back unchanged or it
+      // would be cleared.
+      await put(`/nutrition/foods/${food.id}`, {
+        name: name.trim(),
+        brand: brand.trim() || null,
+        barcode: food.barcode,
+        serving_label: serving.trim() || null,
+        ...Object.fromEntries(MACROS.map((m) => [m.key, parseNumber(form[m.key]) ?? 0])),
+      });
+      toast.success("Food saved");
+      onSaved();
+      onClose();
+    } catch (err) {
+      toast.error(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const remove = async () => {
+    if (await deleteWithUndo({ path: `/nutrition/foods/${food.id}`, label: food.name, refresh: ["foods", "nutrition-recent", "recipes"] })) onClose();
+  };
+
+  return (
+    <Sheet open onClose={onClose} title="Edit saved food">
+      <div className="space-y-4">
+        <Field label="Name" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} />
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Brand" value={brand} maxLength={120} onChange={(e) => setBrand(e.target.value)} />
+          <Field label="Serving" placeholder="serving" value={serving} maxLength={40} onChange={(e) => setServing(e.target.value)} />
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          {MACROS.map((m) => (
+            <Field key={m.key} label={m.label} inputMode="decimal" trailing={m.unit} value={form[m.key]} onChange={(e) => setForm({ ...form, [m.key]: e.target.value })} />
+          ))}
+        </div>
+        <p className="field-hint">Meals already logged, and recipes made with it, keep the numbers they were saved with.</p>
+        <button type="button" className="btn btn-primary w-full" disabled={busy || !valid} onClick={() => void save()}>
+          Save food
+        </button>
+        <button type="button" className="btn btn-ghost w-full text-danger" onClick={() => void remove()}>
+          Delete food
+        </button>
+      </div>
+    </Sheet>
   );
 }
 
