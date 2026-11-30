@@ -33,12 +33,14 @@ test("a backed-up body photo uploads through the API and renders on another devi
   expect(bytes.headers.get("cache-control")).toBe("private, no-store");
   expect((await fetch(`${API}/body-photos/${remote.id}`)).status).toBe(401);
 
-  // A second device has nothing locally until backup is on there too; then it downloads and shows the photo.
+  // Backup is an account setting: a second device finds it already on, with
+  // nothing to tap, and downloads and shows the photo.
   const other = await browser.newContext({ ...test.info().project.use });
   const second = await other.newPage();
   try {
     await signIn(second, email);
-    await backupOn(second);
+    await second.goto("/body");
+    await expect(second.getByRole("switch", { name: /back up to your account/i })).toBeChecked();
     await expectRendered(second, 1);
   } finally {
     await other.close();
