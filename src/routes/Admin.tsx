@@ -4,7 +4,7 @@ import { Navigate } from "react-router";
 import { CheckCircle, MagnifyingGlass, WarningCircle } from "../components/phosphor";
 import { Sheet } from "../components/Sheet";
 import { toast } from "../components/toast";
-import { Empty, ErrorState, Loading, PageHeader, Segmented } from "../components/ui";
+import { Empty, ErrorState, Loading, PageHeader, Segmented, Switch } from "../components/ui";
 import { api, errorText } from "../lib/api";
 import { useEmailEnabled } from "../lib/capabilities";
 import { ago } from "../lib/dates";
@@ -137,6 +137,8 @@ function Users({ admin }: { admin: boolean }) {
     }
   };
   const [officialFor, setOfficialFor] = useState<UserRow | null>(null);
+  const [mergeFrom, setMergeFrom] = useState<UserRow | null>(null);
+  const meId = useMe().user.id;
   return (
     <>
       <div className="relative">
@@ -171,6 +173,11 @@ function Users({ admin }: { admin: boolean }) {
                   <button type="button" className="btn btn-danger btn-sm" onClick={() => void patch(u.id, { is_active: !u.is_active })}>
                     {u.is_active ? "Deactivate" : "Reactivate"}
                   </button>
+                  {u.id !== meId && (
+                    <button type="button" className="btn btn-danger btn-sm" onClick={() => setMergeFrom(u)}>
+                      Merge into…
+                    </button>
+                  )}
                 </>
               )}
             </div>
@@ -178,6 +185,7 @@ function Users({ admin }: { admin: boolean }) {
         ))}
       </ul>
       <OfficialSheet user={officialFor} onClose={() => setOfficialFor(null)} onDone={() => void users.refetch()} />
+      <MergeSheet source={mergeFrom} onClose={() => setMergeFrom(null)} onDone={() => void users.refetch()} />
     </>
   );
 }
@@ -328,6 +336,110 @@ function OfficialSheet({ user, onClose, onDone }: { user: UserRow | null; onClos
           <input className="input" value={handle} autoCapitalize="none" spellCheck={false} maxLength={30} placeholder={user?.handle ?? ""} onChange={(e) => setHandle(e.target.value)} />
         </label>
       </div>
+    </Sheet>
+  );
+}
+
+/**
+ * POST /admin/users/:id/merge (api/src/modules/admin/service.ts and
+ * merge.ts): moves everything the source owns into the destination, then
+ * deletes the source. Destructive and permanent, so the sheet spells out
+ * what happens and the API wants the source's email typed back.
+ */
+function MergeSheet({ source, onClose, onDone }: { source: UserRow | null; onClose: () => void; onDone: () => void }) {
+  const [q, setQ] = useState("");
+  const [into, setInto] = useState<UserRow | null>(null);
+  const [keepSourceProfile, setKeepSourceProfile] = useState(false);
+  const [typed, setTyped] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [lastId, setLastId] = useState<string | null>(null);
+  if ((source?.id ?? null) !== lastId) {
+    setLastId(source?.id ?? null);
+    setQ("");
+    setInto(null);
+    setKeepSourceProfile(false);
+    setTyped("");
+  }
+  const found = useQuery({
+    queryKey: ["admin-users", q],
+    queryFn: () => api<UserRow[]>(`/admin/users?q=${encodeURIComponent(q)}`),
+    enabled: source !== null && into === null && q.trim().length >= 2,
+  });
+  const matches = typed.trim().toLowerCase() === (source?.email ?? "").toLowerCase();
+  const submit = async () => {
+    if (!source || !into) return;
+    setBusy(true);
+    try {
+      await api(`/admin/users/${source.id}/merge`, { body: { into: into.id, confirm_email: typed.trim(), keep_source_profile: keepSourceProfile } });
+      toast.success("Merge started", { body: "It runs in the background; the audit log shows when it has finished." });
+      onDone();
+      onClose();
+    } catch (err) {
+      toast.error(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const label = (u: UserRow) => `${u.email}${u.handle ? ` (@${u.handle})` : ""}`;
+  return (
+    <Sheet
+      open={source !== null}
+      onClose={onClose}
+      title="Merge accounts"
+      footer={
+        <button type="button" className="btn btn-danger flex-1" disabled={busy || !into || !matches} onClick={() => void submit()}>
+          {busy ? "Starting…" : "Merge and delete the source"}
+        </button>
+      }
+    >
+      {source && (
+        <div className="space-y-4">
+          <p className="text-sm">
+            Merging <strong>{label(source)}</strong> away{into ? <> into <strong>{label(into)}</strong></> : ""}.
+          </p>
+          {into ? (
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setInto(null)}>
+              Pick a different account
+            </button>
+          ) : (
+            <div>
+              <label className="field-label" htmlFor="merge-into">
+                Merge into
+              </label>
+              <input id="merge-into" className="input" placeholder="Email or handle" value={q} autoCapitalize="none" spellCheck={false} onChange={(e) => setQ(e.target.value)} />
+              <ul className="card mt-2 divide-y divide-line">
+                {(found.data ?? [])
+                  .filter((u) => u.id !== source.id)
+                  .map((u) => (
+                    <li key={u.id}>
+                      <button type="button" className="press w-full px-4 py-2.5 text-left text-sm" onClick={() => setInto(u)}>
+                        {label(u)}
+                      </button>
+                    </li>
+                  ))}
+              </ul>
+            </div>
+          )}
+          <ul className="list-disc space-y-1 pl-5 text-sm text-muted">
+            <li>Everything the source owns moves to the destination: training, habits, food, body, journal, social and groups.</li>
+            <li>Where both accounts hold the same thing (both follow the same person, say), the destination's copy wins and the source's is dropped.</li>
+            <li>The source is signed out everywhere and frozen now. Its password, passkeys and recovery codes are not moved, then the account is deleted.</li>
+            <li>It runs in the background in slices; the audit log records what moved. It cannot be undone.</li>
+          </ul>
+          <div className="card">
+            <Switch
+              checked={keepSourceProfile}
+              onChange={setKeepSourceProfile}
+              label="Keep the source's profile"
+              description={keepSourceProfile ? "The source's profile and stats replace the destination's; the destination keeps its sign-in." : "The destination keeps its own profile."}
+            />
+          </div>
+          <label className="block">
+            <span className="field-label">Type the source's email to confirm</span>
+            <input className="input" value={typed} autoCapitalize="none" spellCheck={false} placeholder={source.email} onChange={(e) => setTyped(e.target.value)} />
+          </label>
+        </div>
+      )}
     </Sheet>
   );
 }
