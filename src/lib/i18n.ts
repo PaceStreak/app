@@ -17,7 +17,9 @@
  * password reset, email confirmation, unsubscribe), the shared loading and
  * error states, and the API client's own error messages - everything a new
  * person sees before their first session. i18n.guard.test.ts keeps those
- * files free of hard-coded text. Migrate the rest as screens are touched.
+ * files free of hard-coded text. Everything else - roughly 1,900 strings
+ * (counted November 2026: JSX text, visible props and toast/confirm copy) -
+ * is still hard-coded. Migrate it as screens are touched, not in one sweep.
  *
  * Sentences with links or emphasis inside use tags in the message
  * ("agree to the <terms>terms</terms>") and `rich()` from i18n-rich.tsx,

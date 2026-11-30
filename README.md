@@ -40,7 +40,7 @@ the extra hostname.
 | Hostname | `app.pacestreak.com`, attached as a Pages custom domain |
 | Depends on | [`PaceStreak/api`](https://github.com/PaceStreak/api) at `api.pacestreak.com` |
 | Hosting | Cloudflare Pages, Git-connected, like every other site here |
-| Tests | ~120 Vitest tests, including the outbox and parking against a real IndexedDB; Playwright end-to-end tests against the real API in `e2e/` (see [e2e/README.md](./e2e/README.md)) |
+| Tests | ~160 Vitest tests, including the outbox, the body-write queue and parking against a real IndexedDB; Playwright end-to-end tests against the real API in `e2e/` (see [e2e/README.md](./e2e/README.md)) |
 | Bot check | Cloudflare Turnstile on sign-up, sign-in and recovery (the one CSP exception) |
 
 ## Constraints already settled
