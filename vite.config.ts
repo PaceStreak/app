@@ -53,6 +53,12 @@ function pagesArtifacts(): Plugin {
         // /index.html with a 308 to /, and applies that to rewrite targets
         // too, so every deep link (a reload, a shared URL) landed on Today.
         .flatMap((p) => [`${p} / 200`, `${p}/* / 200`]);
+      // The manifest's share target POSTs to /share-target, which only the
+      // service worker answers. If none is running yet (the very first
+      // launch, or the browser evicted it), the POST reaches Pages, which
+      // has nothing there: a 303 lands the person on /share, which explains,
+      // instead of a 404. The shared file itself cannot be kept that way.
+      rules.unshift("/share-target /share?error=no-worker 303");
       this.emitFile({
         type: "asset",
         fileName: "_redirects",

@@ -103,7 +103,14 @@ export default function Share() {
     return (
       <div>
         <PageHeader title="Share" back="/" />
-        <Empty title={params.get("error") ? "That share didn't come through" : "Nothing was shared"} body="Share a photo or text to PaceStreak from another app, and it shows up here to file." />
+        <Empty
+          title={params.get("error") ? "That share didn't come through" : "Nothing was shared"}
+          body={
+            params.get("error") === "no-worker"
+              ? "PaceStreak was still setting itself up on this device. Now that it's open, share it again."
+              : "Share a photo or text to PaceStreak from another app, and it shows up here to file."
+          }
+        />
       </div>
     );
   }
