@@ -130,16 +130,39 @@ function strip(w: Workout) {
   return body;
 }
 
-let pushing = false;
-export async function push(): Promise<void> {
-  if (pushing) {
+/** The push in flight, so settlePush can wait for it. */
+let current: Promise<void> | null = null;
+
+export function push(): Promise<void> {
+  if (current) {
     // A save landed while a push was in flight: go again once it finishes,
     // rather than leaving it for the next periodic sync.
     pushAgain = true;
-    return;
+    return Promise.resolve();
   }
-  if (!isAuthenticated() || !navigator.onLine) return;
-  pushing = true;
+  if (!isAuthenticated() || !navigator.onLine) return Promise.resolve();
+  current = pushOnce().finally(() => {
+    current = null;
+  });
+  return current;
+}
+
+/**
+ * Cancel any scheduled push and wait out the one in flight, including the
+ * follow-up it schedules. The tests call it between cases: the retry one
+ * case schedules must not fire inside the next case and send that case's
+ * writes (or its own stale ones) to the wrong mock.
+ */
+export async function settlePush(): Promise<void> {
+  for (;;) {
+    clearTimeout(pushTimer);
+    pushAgain = false;
+    if (!current) return;
+    await current;
+  }
+}
+
+async function pushOnce(): Promise<void> {
   pushAgain = false;
   set({ syncing: true });
   try {
@@ -196,7 +219,6 @@ export async function push(): Promise<void> {
     set({ lastError: err instanceof NetworkError ? null : err instanceof ApiError ? err.message : "Sync failed" });
     if (!(err instanceof ApiError && err.status < 500)) schedulePush(15_000);
   } finally {
-    pushing = false;
     set({ syncing: false });
     await refreshPending();
     if (pushAgain) {

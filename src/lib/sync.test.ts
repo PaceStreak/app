@@ -13,7 +13,7 @@
  *    it applies deletions from other devices.
  */
 import * as fakeIndexedDB from "fake-indexeddb";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const net = vi.hoisted(() => ({
   batch: vi.fn(),
@@ -50,7 +50,7 @@ vi.mock("./api", () => {
 });
 
 import { db, kvSet } from "./db";
-import { deleteWorkout, discardFailed, pull, push, saveWorkout, subscribeSync } from "./sync";
+import { deleteWorkout, discardFailed, pull, push, saveWorkout, settlePush, subscribeSync } from "./sync";
 import type { Workout } from "./types";
 
 function workout(id: string, extra: Partial<Workout> = {}): Workout {
@@ -86,6 +86,16 @@ function acceptAll() {
 async function outbox() {
   return (await db()).getAll("outbox");
 }
+
+// Each case ends with no push scheduled or in flight. Without this, the
+// follow-up push a case schedules (saveWorkout, or a push finding more to
+// send) could fire after the next case's beforeEach had reset the mocks but
+// before it cleared the outbox, and land in that case's call log: the
+// in-flight test below then saw the stray push's ['a'] where it expected
+// ['b'], about one full run in four.
+afterEach(async () => {
+  await settlePush();
+});
 
 beforeEach(async () => {
   net.batch.mockReset();
@@ -124,11 +134,11 @@ describe("saving", () => {
 
 describe("an edit made while a push is in flight", () => {
   it("is not dropped when the older push succeeds", async () => {
-    let release: () => void = () => undefined;
+    const releases: (() => void)[] = [];
     net.batch.mockImplementation(
       (body: { ops: { id: string; workout?: Workout }[] }) =>
         new Promise((resolve) => {
-          release = () => resolve({ results: body.ops.map((o) => ({ id: o.id, ok: true, workout: o.workout })), outcome: null });
+          releases.push(() => resolve({ results: body.ops.map((o) => ({ id: o.id, ok: true, workout: o.workout })), outcome: null }));
         }),
     );
     await saveWorkout(workout("a", { title: "old" }));
@@ -137,11 +147,16 @@ describe("an edit made while a push is in flight", () => {
     // A newer edit lands while the first request is still out.
     await new Promise((r) => setTimeout(r, 5));
     await saveWorkout(workout("a", { title: "new" }));
-    release();
+    releases[0]();
     await inFlight;
     const ops = await outbox();
     expect(ops).toHaveLength(1);
     expect(ops[0].workout?.title).toBe("new");
+    // And the newer edit goes up next.
+    await vi.waitFor(() => expect(net.batch).toHaveBeenCalledTimes(2), { timeout: 2000 });
+    expect(net.batch.mock.calls[1][0].ops[0].workout.title).toBe("new");
+    releases[1]();
+    await vi.waitFor(async () => expect(await outbox()).toHaveLength(0));
   });
 });
 
