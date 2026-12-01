@@ -52,3 +52,48 @@ test("with no on-device storage a save says it failed instead of sticking", asyn
   await expect(page.getByText(/couldn't save this session/i)).toBeVisible();
   await expect(save).toBeEnabled();
 });
+
+test("a sheet that unmounts on close gives focus back to what opened it", async ({ page }) => {
+  const { email, token } = await newAccount("focus");
+  const res = await fetch(`${API}/habits`, { method: "POST", headers: auth(token), body: JSON.stringify({ name: "Water", kind: "count", daily_goal: 6, unit: "glasses" }) });
+  expect(res.ok).toBe(true);
+  await signIn(page, email);
+
+  const cell = page.locator('button.board-day[data-today="true"]');
+  await expect(cell).toBeVisible();
+  const dialog = page.getByRole("dialog");
+
+  // Escape.
+  await cell.focus();
+  await page.keyboard.press("Enter");
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(cell).toBeFocused();
+
+  // The close button.
+  await page.keyboard.press("Enter");
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(cell).toBeFocused();
+
+  // A sheet that stays mounted, and the confirm sheet, do the same (the
+  // browser restores focus itself there; kept as a guard).
+  await page.getByRole("link", { name: /^Water/ }).first().click();
+  const edit = page.getByRole("button", { name: "Edit habit" });
+  await edit.focus();
+  await page.keyboard.press("Enter");
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(edit).toBeFocused();
+
+  const remove = page.getByRole("button", { name: "Delete", exact: true });
+  await remove.focus();
+  await page.keyboard.press("Enter");
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(remove).toBeFocused();
+});
