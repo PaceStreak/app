@@ -12,6 +12,7 @@ import { emailOn } from "../../lib/capabilities";
 import { ago, timeAgo } from "../../lib/dates";
 import { useMe, useSession } from "../../lib/session";
 import { PasskeySection } from "./PasskeySection";
+import { t } from "../../lib/i18n";
 
 interface SessionRow {
   id: string;
@@ -41,10 +42,10 @@ interface TrustedDevice {
 }
 
 function device(agent: string | null) {
-  if (!agent) return "Unknown device";
-  const b = /Edg\//.test(agent) ? "Edge" : /Firefox\//.test(agent) ? "Firefox" : /Chrome\//.test(agent) ? "Chrome" : /Safari\//.test(agent) ? "Safari" : "Browser";
+  if (!agent) return t("settings.security.unknownDevice");
+  const b = /Edg\//.test(agent) ? "Edge" : /Firefox\//.test(agent) ? "Firefox" : /Chrome\//.test(agent) ? "Chrome" : /Safari\//.test(agent) ? "Safari" : t("settings.security.browser");
   const o = /iPhone|iPad/.test(agent) ? "iOS" : /Android/.test(agent) ? "Android" : /Mac OS X/.test(agent) ? "macOS" : /Windows/.test(agent) ? "Windows" : /Linux/.test(agent) ? "Linux" : "";
-  return o ? `${b} on ${o}` : b;
+  return o ? t("settings.security.deviceOn", { browser: b, os: o }) : b;
 }
 
 /** A QR code drawn as SVG rects: no data: URL, no canvas, nothing the CSP has to allow. */
@@ -57,7 +58,7 @@ function QR({ text }: { text: string }) {
     return { size: n, cells: out };
   }, [text]);
   return (
-    <svg viewBox={`-2 -2 ${size + 4} ${size + 4}`} className="mx-auto size-52 rounded-md bg-white p-1" role="img" aria-label="QR code for your authenticator app" shapeRendering="crispEdges">
+    <svg viewBox={`-2 -2 ${size + 4} ${size + 4}`} className="mx-auto size-52 rounded-md bg-white p-1" role="img" aria-label={t("settings.security.qr")} shapeRendering="crispEdges">
       <path d={cells.map(([x, y]) => `M${x} ${y}h1v1h-1z`).join("")} fill="#111" />
     </svg>
   );
@@ -68,20 +69,18 @@ function NewCodes({ codes, lead, onDone }: { codes: string[]; lead: string; onDo
   return (
     <div>
       <p className="text-muted">{lead}</p>
-      <ul className="num mt-4 grid grid-cols-2 gap-2 rounded-md bg-surface-2 p-4 font-mono text-sm" aria-label="Recovery codes">
+      <ul className="num mt-4 grid grid-cols-2 gap-2 rounded-md bg-surface-2 p-4 font-mono text-sm" aria-label={t("settings.security.codesList")}>
         {codes.map((c) => (
           <li key={c}>{c}</li>
         ))}
       </ul>
       <div className="mt-4 flex gap-2">
-        <button type="button" className="btn btn-secondary flex-1" onClick={() => void navigator.clipboard?.writeText(codes.join("\n")).then(() => toast.success("Copied"))}>Copy</button>
-        <button type="button" className="btn btn-primary flex-1" onClick={onDone}>I've saved them</button>
+        <button type="button" className="btn btn-secondary flex-1" onClick={() => void navigator.clipboard?.writeText(codes.join("\n")).then(() => toast.success(t("settings.security.copied")))}>{t("settings.security.copy")}</button>
+        <button type="button" className="btn btn-primary flex-1" onClick={onDone}>{t("settings.security.saved")}</button>
       </div>
     </div>
   );
 }
-
-const NEW_SET = "Your old codes no longer work. Each of these works once; this is the only time they're shown.";
 
 /** One line in place of a list while it loads, or when there is nothing to list. */
 function ListNote({ loading, children }: { loading: boolean; children: string }) {
@@ -94,13 +93,13 @@ export function Security() {
   const navigate = useNavigate();
   const { reloadMe, signOut } = useSession();
   const [confirmSheet, ask] = useConfirm();
-  const sessions = useQuery({ queryKey: ["sessions"], queryFn: () => api<SessionRow[]>("/auth/sessions") });
-  const events = useQuery({ queryKey: ["security-events"], queryFn: () => api<{ id: string; label: string; user_agent: string | null; created_at: string }[]>("/me/security-events") });
-  const twofa = useQuery({ queryKey: ["2fa"], queryFn: () => api<TwoFactor>("/auth/2fa") });
+  const sessions = useQuery({ queryKey: ["sessions"], queryFn: (): Promise<SessionRow[]> => api("/auth/sessions") });
+  const events = useQuery({ queryKey: ["security-events"], queryFn: (): Promise<{ id: string; label: string; user_agent: string | null; created_at: string }[]> => api("/me/security-events") });
+  const twofa = useQuery({ queryKey: ["2fa"], queryFn: (): Promise<TwoFactor> => api("/auth/2fa") });
   const emailCodesShown = Boolean(twofa.data?.email_available);
   const trusted = useQuery({
     queryKey: ["trusted-devices"],
-    queryFn: () => api<TrustedDevice[]>("/auth/trusted-devices"),
+    queryFn: (): Promise<TrustedDevice[]> => api("/auth/trusted-devices"),
     enabled: emailCodesShown,
   });
   const [emailCodes, setEmailCodes] = useState<{ enabled: boolean; password: string } | null>(null);
@@ -120,7 +119,7 @@ export function Security() {
       setEmailChange(null);
       if (!mail) {
         await reloadMe();
-        toast.success("Email address updated", { body: `Sign in with ${newEmail} from now on.` });
+        toast.success(t("settings.security.emailUpdated"), { body: t("settings.security.emailUpdatedBody", { email: newEmail }) });
         return;
       }
       navigate(`/confirm-email?email=${encodeURIComponent(newEmail)}`);
@@ -135,7 +134,7 @@ export function Security() {
       const tokens = await api<{ access_token: string; expires_in: number; csrf_token?: string }>("/auth/change-password", { body: { current_password: pw.current, new_password: pw.next } });
       setTokens(tokens);
       setPw(null);
-      toast.success("Password changed", { body: "Every other device was signed out." });
+      toast.success(t("settings.security.passwordChanged"), { body: t("settings.security.passwordChangedBody") });
       void sessions.refetch();
     } catch (err) {
       toast.error(errorText(err));
@@ -166,7 +165,7 @@ export function Security() {
     try {
       await api("/auth/2fa/disable", { body: disable });
       setDisable(null);
-      toast("Authenticator app is off");
+      toast(t("settings.security.totpOff"));
       void twofa.refetch();
     } catch (err) {
       toast.error(errorText(err));
@@ -203,8 +202,8 @@ export function Security() {
     try {
       await api("/auth/2fa/email", { body: emailCodes });
       setEmailCodes(null);
-      toast.success(emailCodes.enabled ? "Email codes are on" : "Email codes are off", {
-        body: emailCodes.enabled ? "New devices need a code from your inbox to sign in." : "Your password alone signs you in.",
+      toast.success(emailCodes.enabled ? t("settings.security.emailCodesOn") : t("settings.security.emailCodesOff"), {
+        body: emailCodes.enabled ? t("settings.security.emailCodesOnBody") : t("settings.security.emailCodesOffBody"),
       });
       void twofa.refetch();
       void trusted.refetch();
@@ -230,7 +229,7 @@ export function Security() {
   };
 
   const everywhere = async () => {
-    if (!(await ask({ title: "Sign out everywhere?", body: "Every device, including this one.", confirm: "Sign out everywhere", danger: true }))) return;
+    if (!(await ask({ title: t("settings.security.everywhereAsk"), body: t("settings.security.everywhereAskBody"), confirm: t("settings.security.everywhere"), danger: true }))) return;
     await signOut(true);
   };
 
@@ -249,15 +248,15 @@ export function Security() {
                 )
               }
             >
-              Resend
+              {t("settings.security.resend")}
             </button>
           }
         >
-          Confirm {me.user.email} to unlock social features.
+          {t("settings.security.unverified", { email: me.user.email })}
         </Banner>
       )}
 
-      <Section title="Email address" className="mt-4">
+      <Section title={t("settings.security.email")} className="mt-4">
         {emailChange ? (
           <form
             className="card space-y-4 p-4"
@@ -266,23 +265,23 @@ export function Security() {
               void startEmailChange();
             }}
           >
-            <Field label="New email address" type="email" autoComplete="email" required value={emailChange.email} onChange={(e) => setEmailChange({ ...emailChange, email: e.target.value })} />
-            <Field label="Your password" type="password" autoComplete="current-password" required value={emailChange.password} onChange={(e) => setEmailChange({ ...emailChange, password: e.target.value })} hint={mail ? "Nothing changes until you confirm the code we send to the new address. Your old address will be told." : "Your password confirms it's you. You sign in with the new address straight away."} />
+            <Field label={t("settings.security.newEmail")} type="email" autoComplete="email" required value={emailChange.email} onChange={(e) => setEmailChange({ ...emailChange, email: e.target.value })} />
+            <Field label={t("settings.yourPassword")} type="password" autoComplete="current-password" required value={emailChange.password} onChange={(e) => setEmailChange({ ...emailChange, password: e.target.value })} hint={mail ? t("settings.security.emailHintMail") : t("settings.security.emailHint")} />
             <div className="flex gap-2">
-              <button type="button" className="btn btn-secondary flex-1" onClick={() => setEmailChange(null)}>Cancel</button>
-              <button className="btn btn-primary flex-1" disabled={!emailChange.email.includes("@") || !emailChange.password}>{mail ? "Send code" : "Change email"}</button>
+              <button type="button" className="btn btn-secondary flex-1" onClick={() => setEmailChange(null)}>{t("settings.cancel")}</button>
+              <button className="btn btn-primary flex-1" disabled={!emailChange.email.includes("@") || !emailChange.password}>{mail ? t("settings.security.sendCode") : t("settings.security.changeEmail")}</button>
             </div>
           </form>
         ) : (
           <div className="card flex items-center gap-3 p-4">
             <EnvelopeSimple size={22} className="text-dim" aria-hidden />
             <span className="min-w-0 flex-1 truncate">{me.user.email}</span>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEmailChange({ email: "", password: "" })}>Change</button>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEmailChange({ email: "", password: "" })}>{t("settings.security.change")}</button>
           </div>
         )}
       </Section>
 
-      <Section title="Password">
+      <Section title={t("common.password")}>
         {pw ? (
           <form
             className="card space-y-4 p-4"
@@ -291,49 +290,49 @@ export function Security() {
               void changePassword();
             }}
           >
-            <Field label="Current password" type="password" autoComplete="current-password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} />
-            <Field label="New password" type="password" autoComplete="new-password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} hint="At least 16 characters. Every other device is signed out." />
+            <Field label={t("settings.security.currentPassword")} type="password" autoComplete="current-password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} />
+            <Field label={t("settings.security.newPassword")} type="password" autoComplete="new-password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} hint={t("settings.security.newPasswordHint")} />
             <div className="flex gap-2">
-              <button type="button" className="btn btn-secondary flex-1" onClick={() => setPw(null)}>Cancel</button>
-              <button className="btn btn-primary flex-1" disabled={pw.next.length < 16 || !pw.current}>Change</button>
+              <button type="button" className="btn btn-secondary flex-1" onClick={() => setPw(null)}>{t("settings.cancel")}</button>
+              <button className="btn btn-primary flex-1" disabled={pw.next.length < 16 || !pw.current}>{t("settings.security.change")}</button>
             </div>
           </form>
         ) : (
-          <button type="button" className="btn btn-secondary w-full" onClick={() => setPw({ current: "", next: "" })}>Change password</button>
+          <button type="button" className="btn btn-secondary w-full" onClick={() => setPw({ current: "", next: "" })}>{t("settings.security.changePassword")}</button>
         )}
       </Section>
 
       {emailCodesShown && twofa.data && (
-        <Section title="Email codes at sign-in">
+        <Section title={t("settings.security.emailCodes")}>
           <div className="card">
             <Switch
               checked={Boolean(twofa.data.email_codes)}
               onChange={(v) => setEmailCodes({ enabled: v, password: "" })}
-              label="Email me a code when I sign in"
+              label={t("settings.security.emailCodesLabel")}
               description={
                 twofa.data.enabled
-                  ? "Not used while your authenticator app is on: it asks instead."
-                  : "After your password, a 6-digit code from your inbox. Trusted devices skip it for 30 days."
+                  ? t("settings.security.emailCodesTotp")
+                  : t("settings.security.emailCodesBody")
               }
             />
           </div>
           {(trusted.data ?? []).length > 0 && (
             <>
-              <ul className="card mt-3 divide-y divide-line" aria-label="Trusted devices">
+              <ul className="card mt-3 divide-y divide-line" aria-label={t("settings.security.trusted")}>
                 {(trusted.data ?? []).map((d) => (
                   <li key={d.id} className="flex items-center gap-3 px-4 py-3">
                     <DeviceMobile size={20} className="text-dim" aria-hidden />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium">
-                        {device(d.user_agent)} {d.current && <span className="chip chip-accent ml-1 h-5 px-1.5 text-[0.7rem]">This device</span>}
+                        {device(d.user_agent)} {d.current && <span className="chip chip-accent ml-1 h-5 px-1.5 text-[0.7rem]">{t("settings.security.thisDevice")}</span>}
                       </span>
-                      <span className="block text-sm text-dim">Trusted {ago(d.created_at)}</span>
+                      <span className="block text-sm text-dim">{t("settings.security.trustedAgo", { ago: ago(d.created_at) })}</span>
                     </span>
-                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => void forget(d)}>Forget</button>
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => void forget(d)}>{t("settings.security.forget")}</button>
                   </li>
                 ))}
               </ul>
-              <button type="button" className="btn btn-ghost btn-sm mt-2" onClick={() => void forget()}>Forget every trusted device</button>
+              <button type="button" className="btn btn-ghost btn-sm mt-2" onClick={() => void forget()}>{t("settings.security.forgetAll")}</button>
             </>
           )}
         </Section>
@@ -341,49 +340,49 @@ export function Security() {
 
       {/* Recovery codes stand in for a lost password without email, and for the emailed sign-in code with it. */}
       {!twofa.data?.enabled && twofa.data && (!mail || twofa.data.email_codes_active) && (
-        <Section title="Recovery codes">
+        <Section title={t("settings.security.codesList")}>
           <div className="card flex items-center gap-3 p-4">
             <ShieldCheck size={24} className="text-dim" aria-hidden />
             <div className="flex-1">
-              <p className="font-semibold">{twofa.data.recovery_codes_remaining > 0 ? `${twofa.data.recovery_codes_remaining} left` : "None yet"}</p>
-              <p className="text-sm text-dim">{mail ? "No access to your inbox? One of these signs you in instead of the emailed code." : "Forgot your password? One of these sets a new one, from the sign-in page."}</p>
+              <p className="font-semibold">{twofa.data.recovery_codes_remaining > 0 ? t("settings.security.codesLeft", { n: String(twofa.data.recovery_codes_remaining) }) : t("settings.security.noneYet")}</p>
+              <p className="text-sm text-dim">{mail ? t("settings.security.codesBodyMail") : t("settings.security.codesBody")}</p>
             </div>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setAccountCodes({ password: "", code: "" })}>{twofa.data.recovery_codes_remaining > 0 ? "New codes" : "Make codes"}</button>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setAccountCodes({ password: "", code: "" })}>{twofa.data.recovery_codes_remaining > 0 ? t("settings.security.newCodesButton") : t("settings.security.makeCodes")}</button>
           </div>
           {twofa.data.recovery_codes_remaining > 0 && twofa.data.recovery_codes_remaining <= 3 && (
-            <p className="field-hint text-flame-text" role="status">Running low on recovery codes. Make a new set before you need one.</p>
+            <p className="field-hint text-flame-text" role="status">{t("settings.security.lowCodes")}</p>
           )}
         </Section>
       )}
 
-      <Section title="Authenticator app">
+      <Section title={t("settings.security.totp")}>
         <div className="card flex items-center gap-3 p-4">
           <ShieldCheck size={24} weight={twofa.data?.enabled ? "fill" : "regular"} className={twofa.data?.enabled ? "text-accent-text" : "text-dim"} aria-hidden />
           <div className="flex-1">
-            <p className="font-semibold">{twofa.data?.enabled ? "On" : "Off"}</p>
-            <p className="text-sm text-dim">{twofa.data?.enabled ? `${twofa.data.recovery_codes_remaining} recovery codes left` : "Optional. A code from an app such as 1Password or Google Authenticator, in place of the emailed one."}</p>
+            <p className="font-semibold">{twofa.data?.enabled ? t("settings.security.on") : t("settings.security.off")}</p>
+            <p className="text-sm text-dim">{twofa.data?.enabled ? t("settings.security.totpCodesLeft", { n: String(twofa.data.recovery_codes_remaining) }) : t("settings.security.totpBody")}</p>
           </div>
           {twofa.data?.enabled ? (
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setDisable({ password: "", code: "" })}>Turn off</button>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setDisable({ password: "", code: "" })}>{t("settings.turnOff")}</button>
           ) : (
-            <button type="button" className="btn btn-primary btn-sm" onClick={startSetup}>Set up</button>
+            <button type="button" className="btn btn-primary btn-sm" onClick={startSetup}>{t("settings.security.setUp")}</button>
           )}
         </div>
         {twofa.data?.enabled && (
           <>
             {twofa.data.recovery_codes_remaining <= 3 && (
-              <p className="field-hint text-flame-text" role="status">Running low on recovery codes. Make a new set before you need one.</p>
+              <p className="field-hint text-flame-text" role="status">{t("settings.security.lowCodes")}</p>
             )}
-            <button type="button" className="btn btn-ghost btn-sm mt-2" onClick={() => setRegen({ code: "" })}>New recovery codes</button>
+            <button type="button" className="btn btn-ghost btn-sm mt-2" onClick={() => setRegen({ code: "" })}>{t("settings.security.newCodes")}</button>
           </>
         )}
       </Section>
 
       <PasskeySection />
 
-      <Section title="Where you're signed in" action={<button type="button" className="text-sm font-semibold text-danger" onClick={everywhere}>Sign out everywhere</button>}>
+      <Section title={t("settings.security.sessions")} action={<button type="button" className="text-sm font-semibold text-danger" onClick={everywhere}>{t("settings.security.everywhere")}</button>}>
         {!sessions.data?.length ? (
-          <ListNote loading={sessions.isPending}>No other sessions.</ListNote>
+          <ListNote loading={sessions.isPending}>{t("settings.security.noSessions")}</ListNote>
         ) : (
         <ul className="card divide-y divide-line">
           {sessions.data.map((s) => (
@@ -391,23 +390,23 @@ export function Security() {
               <DeviceMobile size={20} className="text-dim" aria-hidden />
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-medium">
-                  {device(s.user_agent)} {s.current && <span className="chip chip-accent ml-1 h-5 px-1.5 text-[0.7rem]">This device</span>}
+                  {device(s.user_agent)} {s.current && <span className="chip chip-accent ml-1 h-5 px-1.5 text-[0.7rem]">{t("settings.security.thisDevice")}</span>}
                 </span>
                 <span className="block text-sm text-dim">
-                  {s.last_used_at ? `Active ${ago(s.last_used_at)}` : `Signed in ${ago(s.created_at)}`}
+                  {s.last_used_at ? t("settings.security.active", { ago: ago(s.last_used_at) }) : t("settings.security.signedIn", { ago: ago(s.created_at) })}
                   {s.ip_address ? ` · ${s.ip_address}` : ""}
                 </span>
               </span>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => void revoke(s)}>Sign out</button>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => void revoke(s)}>{t("settings.signOut.button")}</button>
             </li>
           ))}
         </ul>
         )}
       </Section>
 
-      <Section title="Recent security activity">
+      <Section title={t("settings.security.events")}>
         {!events.data?.length ? (
-          <ListNote loading={events.isPending}>Nothing yet.</ListNote>
+          <ListNote loading={events.isPending}>{t("settings.security.noEvents")}</ListNote>
         ) : (
         <ul className="card divide-y divide-line">
           {events.data.slice(0, 20).map((e) => (
@@ -421,13 +420,13 @@ export function Security() {
           ))}
         </ul>
         )}
-        <p className="field-hint">Something here you didn't do? Change your password and sign out everywhere.</p>
+        <p className="field-hint">{t("settings.security.eventsHint")}</p>
       </Section>
 
-      <Sheet open={setup !== null} onClose={() => setSetup(null)} title={setup?.codes ? "Save your recovery codes" : "Set up two-factor"}>
+      <Sheet open={setup !== null} onClose={() => setSetup(null)} title={setup?.codes ? t("settings.security.saveCodes") : t("settings.security.setupTitle")}>
         {setup &&
           (setup.codes ? (
-            <NewCodes codes={setup.codes} lead="Each works once if you lose your phone. This is the only time they're shown." onDone={() => setSetup(null)} />
+            <NewCodes codes={setup.codes} lead={t("settings.security.setupLead")} onDone={() => setSetup(null)} />
           ) : (
             <form
               className="space-y-4"
@@ -436,17 +435,17 @@ export function Security() {
                 void confirmSetup();
               }}
             >
-              <p className="text-muted">Scan this with your authenticator app, then enter the code it shows.</p>
+              <p className="text-muted">{t("settings.security.scan")}</p>
               <QR text={setup.uri} />
               <p className="num text-center font-mono text-sm break-all text-dim">{setup.secret}</p>
-              <Field label="Code from the app" inputMode="numeric" autoComplete="one-time-code" value={setup.code} onChange={(e) => setSetup({ ...setup, code: e.target.value.replace(/\D/g, "") })} />
-              <Field label="Your password" type="password" autoComplete="current-password" value={setup.password} onChange={(e) => setSetup({ ...setup, password: e.target.value })} hint="Asked so a stolen session can't lock you out of your own account." />
-              <button className="btn btn-primary w-full" disabled={setup.code.length < 6 || !setup.password}>Turn on</button>
+              <Field label={t("settings.security.codeFromTheApp")} inputMode="numeric" autoComplete="one-time-code" value={setup.code} onChange={(e) => setSetup({ ...setup, code: e.target.value.replace(/\D/g, "") })} />
+              <Field label={t("settings.yourPassword")} type="password" autoComplete="current-password" value={setup.password} onChange={(e) => setSetup({ ...setup, password: e.target.value })} hint={t("settings.security.setupPasswordHint")} />
+              <button className="btn btn-primary w-full" disabled={setup.code.length < 6 || !setup.password}>{t("settings.turnOn")}</button>
             </form>
           ))}
       </Sheet>
 
-      <Sheet open={emailCodes !== null} onClose={() => setEmailCodes(null)} title={emailCodes?.enabled ? "Turn on email codes" : "Turn off email codes"}>
+      <Sheet open={emailCodes !== null} onClose={() => setEmailCodes(null)} title={emailCodes?.enabled ? t("settings.security.emailCodesOnTitle") : t("settings.security.emailCodesOffTitle")}>
         {emailCodes && (
           <form
             className="space-y-4"
@@ -457,18 +456,18 @@ export function Security() {
           >
             <p className="text-muted">
               {emailCodes.enabled
-                ? "Signing in on a new device will need a code from your inbox."
-                : "Your password alone will sign you in. Every trusted device is forgotten either way."}
+                ? t("settings.security.emailCodesOnSheet")
+                : t("settings.security.emailCodesOffSheet")}
             </p>
-            <Field label="Your password" type="password" autoComplete="current-password" value={emailCodes.password} onChange={(e) => setEmailCodes({ ...emailCodes, password: e.target.value })} />
+            <Field label={t("settings.yourPassword")} type="password" autoComplete="current-password" value={emailCodes.password} onChange={(e) => setEmailCodes({ ...emailCodes, password: e.target.value })} />
             <button className={emailCodes.enabled ? "btn btn-primary w-full" : "btn btn-danger w-full"} disabled={!emailCodes.password}>
-              {emailCodes.enabled ? "Turn on" : "Turn off"}
+              {emailCodes.enabled ? t("settings.turnOn") : t("settings.turnOff")}
             </button>
           </form>
         )}
       </Sheet>
 
-      <Sheet open={disable !== null} onClose={() => setDisable(null)} title="Turn off the authenticator app">
+      <Sheet open={disable !== null} onClose={() => setDisable(null)} title={t("settings.security.totpOffTitle")}>
         {disable && (
           <form
             className="space-y-4"
@@ -477,17 +476,17 @@ export function Security() {
               void turnOff();
             }}
           >
-            <p className="text-muted">Your password and a code from the app, so a stolen session can't turn it off.</p>
-            <Field label="Your password" type="password" autoComplete="current-password" value={disable.password} onChange={(e) => setDisable({ ...disable, password: e.target.value })} />
-            <Field label="Code from your authenticator app" inputMode="numeric" autoComplete="one-time-code" value={disable.code} onChange={(e) => setDisable({ ...disable, code: e.target.value.replace(/\D/g, "") })} />
-            <button className="btn btn-danger w-full" disabled={!disable.password || disable.code.length < 6}>Turn off</button>
+            <p className="text-muted">{t("settings.security.totpOffBody")}</p>
+            <Field label={t("settings.yourPassword")} type="password" autoComplete="current-password" value={disable.password} onChange={(e) => setDisable({ ...disable, password: e.target.value })} />
+            <Field label={t("settings.security.codeFromApp")} inputMode="numeric" autoComplete="one-time-code" value={disable.code} onChange={(e) => setDisable({ ...disable, code: e.target.value.replace(/\D/g, "") })} />
+            <button className="btn btn-danger w-full" disabled={!disable.password || disable.code.length < 6}>{t("settings.turnOff")}</button>
           </form>
         )}
       </Sheet>
-      <Sheet open={regen !== null} onClose={() => setRegen(null)} title={regen?.codes ? "Your new recovery codes" : "New recovery codes"}>
+      <Sheet open={regen !== null} onClose={() => setRegen(null)} title={regen?.codes ? t("settings.security.yourNewCodes") : t("settings.security.newCodes")}>
         {regen &&
           (regen.codes ? (
-            <NewCodes codes={regen.codes} lead={NEW_SET} onDone={() => setRegen(null)} />
+            <NewCodes codes={regen.codes} lead={t("settings.security.newSet")} onDone={() => setRegen(null)} />
           ) : (
             <form
               className="space-y-4"
@@ -496,16 +495,16 @@ export function Security() {
                 void regenerate();
               }}
             >
-              <p className="text-muted">Every current recovery code stops working and ten new ones replace them.</p>
-              <Field label="Code from your authenticator app" inputMode="numeric" autoComplete="one-time-code" value={regen.code} onChange={(e) => setRegen({ ...regen, code: e.target.value.replace(/\D/g, "") })} />
-              <button className="btn btn-primary w-full" disabled={regen.code.length < 6}>Make new codes</button>
+              <p className="text-muted">{t("settings.security.regenBody")}</p>
+              <Field label={t("settings.security.codeFromApp")} inputMode="numeric" autoComplete="one-time-code" value={regen.code} onChange={(e) => setRegen({ ...regen, code: e.target.value.replace(/\D/g, "") })} />
+              <button className="btn btn-primary w-full" disabled={regen.code.length < 6}>{t("settings.security.makeNewCodes")}</button>
             </form>
           ))}
       </Sheet>
-      <Sheet open={accountCodes !== null} onClose={() => setAccountCodes(null)} title={accountCodes?.codes ? "Your new recovery codes" : "New recovery codes"}>
+      <Sheet open={accountCodes !== null} onClose={() => setAccountCodes(null)} title={accountCodes?.codes ? t("settings.security.yourNewCodes") : t("settings.security.newCodes")}>
         {accountCodes &&
           (accountCodes.codes ? (
-            <NewCodes codes={accountCodes.codes} lead={NEW_SET} onDone={() => setAccountCodes(null)} />
+            <NewCodes codes={accountCodes.codes} lead={t("settings.security.newSet")} onDone={() => setAccountCodes(null)} />
           ) : (
             <form
               className="space-y-4"
@@ -514,9 +513,9 @@ export function Security() {
                 void makeAccountCodes();
               }}
             >
-              <p className="text-muted">Every current recovery code stops working and ten new ones replace them.</p>
-              <Field label="Your password" type="password" autoComplete="current-password" value={accountCodes.password} onChange={(e) => setAccountCodes({ ...accountCodes, password: e.target.value })} />
-              <button className="btn btn-primary w-full" disabled={!accountCodes.password}>Make new codes</button>
+              <p className="text-muted">{t("settings.security.regenBody")}</p>
+              <Field label={t("settings.yourPassword")} type="password" autoComplete="current-password" value={accountCodes.password} onChange={(e) => setAccountCodes({ ...accountCodes, password: e.target.value })} />
+              <button className="btn btn-primary w-full" disabled={!accountCodes.password}>{t("settings.security.makeNewCodes")}</button>
             </form>
           ))}
       </Sheet>

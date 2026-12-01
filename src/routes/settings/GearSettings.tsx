@@ -10,6 +10,7 @@ import { queryClient, useGear, useLibrary } from "../../lib/queries";
 import { useMe } from "../../lib/session";
 import type { Gear } from "../../lib/types";
 import { distance, fromMetres, toMetres } from "../../lib/units";
+import { t } from "../../lib/i18n";
 
 const ICON = { shoes: Sneaker, bike: Bicycle, other: Package } as const;
 
@@ -55,7 +56,7 @@ export function GearSettings() {
   const retire = async (g: Gear, retired: boolean) => {
     try {
       await api(`/gear/${g.id}`, { method: "PATCH", body: { retired } });
-      toast.success(retired ? `${g.name} retired` : `${g.name} is back in use`);
+      toast.success(retired ? t("settings.gear.retired", { name: g.name }) : t("settings.gear.unretired", { name: g.name }));
       setDraft(null);
       await refresh();
     } catch (err) {
@@ -64,7 +65,7 @@ export function GearSettings() {
   };
 
   const remove = async (g: Gear) => {
-    if (!(await ask({ title: `Delete ${g.name}?`, body: "Sessions that used it stay exactly as they are; they just won't name it any more. Retiring keeps the history instead.", confirm: "Delete", danger: true }))) return;
+    if (!(await ask({ title: t("settings.gear.deleteAsk", { name: g.name }), body: t("settings.gear.deleteAskBody"), confirm: t("settings.delete"), danger: true }))) return;
     try {
       await api(`/gear/${g.id}`, { method: "DELETE" });
       setDraft(null);
@@ -78,11 +79,11 @@ export function GearSettings() {
 
   return (
     <div>
-      <p className="text-muted">Track how far your shoes and bikes have gone, from the sessions you log with them. Only you can see this.</p>
+      <p className="text-muted">{t("settings.gear.intro")}</p>
       {active.length === 0 && retired.length === 0 ? (
-        <Empty icon={<Sneaker size={26} />} title="No gear yet" body="Add a pair of shoes and runs will count toward them automatically." />
+        <Empty icon={<Sneaker size={26} />} title={t("settings.gear.empty")} body={t("settings.gear.emptyBody")} />
       ) : (
-        <Section title="In use">
+        <Section title={t("settings.gear.inUse")}>
           <ul className="card divide-y divide-line">
             {active.map((g) => (
               <GearRow key={g.id} g={g} du={du} onOpen={() => edit(g)} />
@@ -91,10 +92,10 @@ export function GearSettings() {
         </Section>
       )}
       <button type="button" className="btn btn-secondary mt-4 w-full" onClick={() => edit()}>
-        <Plus size={18} /> Add gear
+        <Plus size={18} /> {t("settings.gear.add")}
       </button>
       {retired.length > 0 && (
-        <Section title="Retired">
+        <Section title={t("settings.gear.retiredSection")}>
           <ul className="card divide-y divide-line">
             {retired.map((g) => (
               <GearRow key={g.id} g={g} du={du} onOpen={() => edit(g)} />
@@ -120,10 +121,10 @@ function GearRow({ g, du, onOpen }: { g: Gear; du: "km" | "mi"; onOpen: () => vo
         <span className="min-w-0 flex-1">
           <span className="block truncate font-medium">{g.name}</span>
           <span className="block text-sm text-dim">
-            {g.sessions} session{g.sessions === 1 ? "" : "s"}
-            {g.last_used ? ` · last ${fmtMonthDay(g.last_used)}` : ""}
-            {due && !g.retired && <span className="font-semibold text-flame-text"> · due for replacement</span>}
-            {near && !g.retired && <span className="text-flame-text"> · nearly due</span>}
+            {t("settings.gear.sessions", { count: g.sessions, n: String(g.sessions) })}
+            {g.last_used ? t("settings.gear.lastUsed", { date: fmtMonthDay(g.last_used) }) : ""}
+            {due && !g.retired && <span className="font-semibold text-flame-text">{t("settings.gear.due")}</span>}
+            {near && !g.retired && <span className="text-flame-text">{t("settings.gear.nearlyDue")}</span>}
           </span>
           {g.worn != null && !g.retired && (
             <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-surface-3" aria-hidden>
@@ -133,7 +134,7 @@ function GearRow({ g, du, onOpen }: { g: Gear; du: "km" | "mi"; onOpen: () => vo
         </span>
         <span className="num shrink-0 text-right">
           <span className="block font-semibold">{distance(g.distance_m, du)}</span>
-          {g.limit_km != null && <span className="block text-xs text-dim">of {distance(g.limit_km * 1000, du)}</span>}
+          {g.limit_km != null && <span className="block text-xs text-dim">{t("settings.gear.of", { distance: distance(g.limit_km * 1000, du) })}</span>}
         </span>
       </button>
     </li>
@@ -162,22 +163,22 @@ function GearSheet({
     <Sheet
       open={draft !== null}
       onClose={() => setDraft(null)}
-      title={draft?.id ? "Edit gear" : "Add gear"}
+      title={draft?.id ? t("settings.gear.edit") : t("settings.gear.add")}
       footer={
         draft && (
           <>
             {existing && (
-              <button type="button" className="btn btn-danger btn-icon" aria-label={`Delete ${existing.name}`} onClick={() => onDelete(existing)}>
+              <button type="button" className="btn btn-danger btn-icon" aria-label={t("settings.gear.deleteLabel", { name: existing.name })} onClick={() => onDelete(existing)}>
                 <Trash size={18} />
               </button>
             )}
             {existing && (
               <button type="button" className="btn btn-secondary" onClick={() => onRetire(existing, !existing.retired)}>
-                {existing.retired ? "Un-retire" : "Retire"}
+                {existing.retired ? t("settings.gear.unretire") : t("settings.gear.retire")}
               </button>
             )}
             <button type="button" className="btn btn-primary flex-1" disabled={!draft.name.trim()} onClick={onSave}>
-              Save
+              {t("settings.save")}
             </button>
           </>
         )
@@ -186,22 +187,22 @@ function GearSheet({
       {draft && (
         <div className="space-y-4">
           <Segmented
-            label="Kind"
+            label={t("settings.gear.kind")}
             value={draft.kind}
             onChange={(kind) => setDraft({ ...draft, kind })}
             options={[
-              { value: "shoes", label: "Shoes" },
-              { value: "bike", label: "Bike" },
-              { value: "other", label: "Other" },
+              { value: "shoes", label: t("settings.gear.shoes") },
+              { value: "bike", label: t("settings.gear.bike") },
+              { value: "other", label: t("settings.gear.other") },
             ]}
           />
-          <Field label="Name" required maxLength={60} placeholder="e.g. Trail shoes" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+          <Field label={t("settings.gear.name")} required maxLength={60} placeholder={t("settings.gear.namePlaceholder")} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
           <div className="grid grid-cols-2 gap-3">
-            <Field label={`Replace at (${du})`} inputMode="decimal" value={draft.limit} onChange={(e) => setDraft({ ...draft, limit: e.target.value })} hint="Optional reminder." />
-            <Field label={`Already done (${du})`} inputMode="decimal" value={draft.initial} onChange={(e) => setDraft({ ...draft, initial: e.target.value })} hint="Before you added it." />
+            <Field label={t("settings.gear.limit", { unit: du })} inputMode="decimal" value={draft.limit} onChange={(e) => setDraft({ ...draft, limit: e.target.value })} hint={t("settings.gear.limitHint")} />
+            <Field label={t("settings.gear.initial", { unit: du })} inputMode="decimal" value={draft.initial} onChange={(e) => setDraft({ ...draft, initial: e.target.value })} hint={t("settings.gear.initialHint")} />
           </div>
           <fieldset>
-            <legend className="field-label">Use by default for</legend>
+            <legend className="field-label">{t("settings.gear.defaultFor")}</legend>
             <div className="flex flex-wrap gap-1.5">
               {(lib?.lib.disciplines ?? []).map((d) => {
                 const on = draft.default_for.includes(d.id);
@@ -212,9 +213,9 @@ function GearSheet({
                 );
               })}
             </div>
-            <p className="field-hint">New sessions of these pick this gear. One default per discipline; choosing one here moves it from other gear.</p>
+            <p className="field-hint">{t("settings.gear.defaultForHint")}</p>
           </fieldset>
-          <Field label="Note" maxLength={200} value={draft.note} onChange={(e) => setDraft({ ...draft, note: e.target.value })} />
+          <Field label={t("settings.gear.note")} maxLength={200} value={draft.note} onChange={(e) => setDraft({ ...draft, note: e.target.value })} />
         </div>
       )}
     </Sheet>

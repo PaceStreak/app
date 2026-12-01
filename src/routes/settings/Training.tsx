@@ -12,52 +12,53 @@ import { useMe } from "../../lib/session";
 import type { Chain } from "../../lib/types";
 import { PauseSection } from "./PauseSection";
 import { useProfilePatch } from "./useProfilePatch";
+import { t } from "../../lib/i18n";
 
 export function Training() {
   const me = useMe();
   const save = useProfilePatch();
   const lib = useLibrary();
-  const chains = useQuery({ queryKey: ["chains"], queryFn: () => api<{ chains: Chain[] }>("/chains") });
+  const chains = useQuery({ queryKey: ["chains"], queryFn: (): Promise<{ chains: Chain[] }> => api("/chains") });
   const [editing, setEditing] = useState<Chain | "new" | null>(null);
   const days = me.profile.training_days ?? 0;
 
   return (
     <div>
-      <Section title="Streaks" className="mt-0">
-        <p className="mb-3 text-sm text-dim">Your first streak is your main one. Changing a target applies from this week on; past weeks keep the target they were judged by.</p>
+      <Section title={t("settings.training.streaks")} className="mt-0">
+        <p className="mb-3 text-sm text-dim">{t("settings.training.streaksIntro")}</p>
         <div className="card divide-y divide-line overflow-hidden">
           {(chains.data?.chains ?? []).map((c, i) => (
             <button key={c.id} type="button" className="press flex w-full items-center gap-3 px-4 py-3.5 text-left hover:bg-surface-2/60" onClick={() => setEditing(c)}>
               <span className="min-w-0 flex-1">
                 <span className="block font-semibold">
                   {c.name}
-                  {i === 0 && <span className="chip ml-2 h-5 px-1.5 text-[0.7rem]">Main</span>}
+                  {i === 0 && <span className="chip ml-2 h-5 px-1.5 text-[0.7rem]">{t("settings.training.main")}</span>}
                 </span>
                 <span className="block truncate text-sm text-dim">
-                  {c.target} days a week · {c.disciplines.length ? c.disciplines.map((d) => lib?.discipline(d)?.name ?? d).join(", ") : "Everything"}
+                  {t("settings.training.summary", { target: String(c.target), counts: c.disciplines.length ? c.disciplines.map((d) => lib?.discipline(d)?.name ?? d).join(", ") : t("settings.training.everything") })}
                 </span>
               </span>
-              <span className="num text-sm text-muted">{c.current} wk</span>
+              <span className="num text-sm text-muted">{t("settings.training.weeks", { n: String(c.current) })}</span>
             </button>
           ))}
         </div>
         <button type="button" className="btn btn-secondary mt-3 w-full" onClick={() => setEditing("new")}>
-          <Plus size={18} /> Add a streak
+          <Plus size={18} /> {t("settings.training.add")}
         </button>
       </Section>
 
-      <Section title="Whole-life streak">
+      <Section title={t("settings.training.life")}>
         <div id="life">
           <p className="text-sm text-muted">
-            An extra streak across everything: a day counts with any training or any habit done. Your training streak and each habit's own streak stay as they are.
+            {t("settings.training.lifeIntro")}
           </p>
-          <p className="field-label mt-4">Days a week to keep it</p>
+          <p className="field-label mt-4">{t("settings.training.lifeDays")}</p>
           <div className="grid grid-cols-8 gap-1.5">
-            <button type="button" aria-pressed={!me.profile.life_target} className={`chip h-10 justify-center px-0 text-xs ${!me.profile.life_target ? "chip-accent" : ""}`} onClick={() => void save({ life_target: null }, "Whole-life streak off")}>
-              Off
+            <button type="button" aria-pressed={!me.profile.life_target} className={`chip h-10 justify-center px-0 text-xs ${!me.profile.life_target ? "chip-accent" : ""}`} onClick={() => void save({ life_target: null }, t("settings.training.lifeOff"))}>
+              {t("settings.training.off")}
             </button>
             {[1, 2, 3, 4, 5, 6, 7].map((n) => (
-              <button key={n} type="button" aria-pressed={me.profile.life_target === n} className={`chip num h-10 justify-center px-0 ${me.profile.life_target === n ? "chip-accent" : ""}`} onClick={() => void save({ life_target: n }, "Saved")}>
+              <button key={n} type="button" aria-pressed={me.profile.life_target === n} className={`chip num h-10 justify-center px-0 ${me.profile.life_target === n ? "chip-accent" : ""}`} onClick={() => void save({ life_target: n }, t("settings.saved"))}>
                 {n}
               </button>
             ))}
@@ -67,10 +68,10 @@ export function Training() {
 
       <PauseSection />
 
-      <Section title="Week">
-        <p className="field-label">Weeks start on</p>
-        <Segmented label="Week starts on" value={me.profile.week_starts_on} onChange={(v) => void save({ week_starts_on: v }, "Saved")} options={[{ value: 0, label: "Monday" }, { value: 6, label: "Sunday" }, { value: 5, label: "Saturday" }]} />
-        <p className="field-label mt-5">Planned training days (optional)</p>
+      <Section title={t("settings.training.week")}>
+        <p className="field-label">{t("settings.training.weeksStart")}</p>
+        <Segmented label={t("settings.training.weekStarts")} value={me.profile.week_starts_on} onChange={(v) => void save({ week_starts_on: v }, t("settings.saved"))} options={[{ value: 0, label: t("settings.day.mon") }, { value: 6, label: t("settings.day.sun") }, { value: 5, label: t("settings.day.sat") }]} />
+        <p className="field-label mt-5">{t("settings.training.planned")}</p>
         <div className="grid grid-cols-7 gap-1.5">
           {WEEKDAYS.map((d, i) => {
             const on = (days & (1 << i)) !== 0;
@@ -81,31 +82,31 @@ export function Training() {
             );
           })}
         </div>
-        <p className="field-hint">Used to time reminders and to mark the other days as planned rest on your grid. The streak always counts against your weekly target, whichever days you train.</p>
+        <p className="field-hint">{t("settings.training.plannedHint")}</p>
       </Section>
 
-      <Section title="Heart rate">
-        <MaxHrField value={me.profile.max_hr ?? null} birthYear={me.profile.birth_year} onSave={(v) => void save({ max_hr: v }, "Saved")} />
+      <Section title={t("settings.training.heartRate")}>
+        <MaxHrField value={me.profile.max_hr ?? null} birthYear={me.profile.birth_year} onSave={(v) => void save({ max_hr: v }, t("settings.saved"))} />
       </Section>
 
-      <Section title="Units">
+      <Section title={t("settings.training.units")}>
         <div className="grid grid-cols-2 gap-3">
-          <Segmented label="Weight" value={me.profile.weight_unit} onChange={(v) => void save({ weight_unit: v })} options={[{ value: "kg", label: "kg" }, { value: "lb", label: "lb" }]} />
-          <Segmented label="Distance" value={me.profile.distance_unit} onChange={(v) => void save({ distance_unit: v })} options={[{ value: "km", label: "km" }, { value: "mi", label: "mi" }]} />
+          <Segmented label={t("settings.training.weight")} value={me.profile.weight_unit} onChange={(v) => void save({ weight_unit: v })} options={[{ value: "kg", label: "kg" }, { value: "lb", label: "lb" }]} />
+          <Segmented label={t("settings.training.distance")} value={me.profile.distance_unit} onChange={(v) => void save({ distance_unit: v })} options={[{ value: "km", label: "km" }, { value: "mi", label: "mi" }]} />
         </div>
-        <p className="field-hint">Everything is stored in kg and metres, so switching never changes your history or your records.</p>
+        <p className="field-hint">{t("settings.training.unitsHint")}</p>
       </Section>
 
-      <Section title="Timezone">
+      <Section title={t("settings.training.timezone")}>
         <p className="text-[0.95rem]">{me.profile.timezone}</p>
         <button
           type="button"
           className="btn btn-secondary btn-sm mt-2"
-          onClick={() => void save({ timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }, "Timezone updated")}
+          onClick={() => void save({ timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }, t("settings.training.timezoneUpdated"))}
         >
-          Use this device's timezone
+          {t("settings.training.useDeviceTimezone")}
         </button>
-        <p className="field-hint">Decides which day a session counts for. Past sessions keep the day they were logged on.</p>
+        <p className="field-hint">{t("settings.training.timezoneHint")}</p>
       </Section>
 
       <ChainSheet chain={editing} onClose={() => setEditing(null)} onSaved={() => void chains.refetch()} isOnly={(chains.data?.chains.length ?? 0) <= 1} />
@@ -137,7 +138,7 @@ function ChainSheet({ chain, onClose, onSaved, isOnly }: { chain: Chain | "new" 
     try {
       const requirements = reqs.map((r) => ({ ...r, disciplines: r.disciplines.filter((d) => !disciplines.length || disciplines.includes(d)) }));
       if (existing) await api(`/chains/${existing.id}`, { method: "PATCH", body: { name, target, disciplines, requirements } });
-      else await api("/chains", { body: { name: name || "New streak", target, disciplines, requirements } });
+      else await api("/chains", { body: { name: name || t("settings.training.new"), target, disciplines, requirements } });
       await queryClient.invalidateQueries({ queryKey: ["stats"] });
       onSaved();
       onClose();
@@ -160,36 +161,36 @@ function ChainSheet({ chain, onClose, onSaved, isOnly }: { chain: Chain | "new" 
     <Sheet
       open={chain !== null}
       onClose={onClose}
-      title={existing ? "Edit streak" : "New streak"}
+      title={existing ? t("settings.training.edit") : t("settings.training.new")}
       footer={
         <>
           {existing && !isOnly && (
-            <button type="button" className="btn btn-danger btn-icon" aria-label="Archive streak" onClick={remove}>
+            <button type="button" className="btn btn-danger btn-icon" aria-label={t("settings.training.archive")} onClick={remove}>
               <Trash size={18} />
             </button>
           )}
-          <button type="button" className="btn btn-primary flex-1" disabled={!reqsValid} onClick={submit}>Save</button>
+          <button type="button" className="btn btn-primary flex-1" disabled={!reqsValid} onClick={submit}>{t("settings.save")}</button>
         </>
       }
     >
       <div className="space-y-5">
-        <input className="input" placeholder="Name, e.g. Running" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} aria-label="Streak name" />
+        <input className="input" placeholder={t("settings.training.namePlaceholder")} value={name} maxLength={40} onChange={(e) => setName(e.target.value)} aria-label={t("settings.training.name")} />
         <div className="flex items-center justify-between rounded-md bg-surface-2 p-4">
           <div>
             <p className="num text-3xl font-semibold">{target}</p>
-            <p className="text-sm text-dim">days a week</p>
+            <p className="text-sm text-dim">{t("settings.training.daysAWeek")}</p>
           </div>
           <div className="flex gap-2">
-            <button type="button" className="btn btn-secondary btn-icon" aria-label="Fewer" onClick={() => setTarget(Math.max(1, target - 1))}>
+            <button type="button" className="btn btn-secondary btn-icon" aria-label={t("settings.training.fewer")} onClick={() => setTarget(Math.max(1, target - 1))}>
               <Minus size={18} />
             </button>
-            <button type="button" className="btn btn-secondary btn-icon" aria-label="More" onClick={() => setTarget(Math.min(7, target + 1))}>
+            <button type="button" className="btn btn-secondary btn-icon" aria-label={t("settings.training.more")} onClick={() => setTarget(Math.min(7, target + 1))}>
               <Plus size={18} />
             </button>
           </div>
         </div>
         <div>
-          <p className="field-label">Counts</p>
+          <p className="field-label">{t("settings.training.counts")}</p>
           <div className="grid grid-cols-3 gap-2">
             {lib?.lib.disciplines.map((d) => {
               const on = disciplines.includes(d.id);
@@ -200,29 +201,29 @@ function ChainSheet({ chain, onClose, onSaved, isOnly }: { chain: Chain | "new" 
               );
             })}
           </div>
-          <p className="field-hint">{disciplines.length ? "Only these count toward this streak." : "Nothing picked: everything counts."}</p>
+          <p className="field-hint">{disciplines.length ? t("settings.training.onlyThese") : t("settings.training.nothingPicked")}</p>
         </div>
         <fieldset>
-          <legend className="field-label">Must include (optional)</legend>
-          <p className="mb-3 text-sm text-dim">For a balanced week, e.g. at least 2 of your days are runs and 1 is strength. Applies from this week on.</p>
+          <legend className="field-label">{t("settings.training.mustInclude")}</legend>
+          <p className="mb-3 text-sm text-dim">{t("settings.training.mustIncludeHint")}</p>
           <ul className="space-y-3">
             {reqs.map((r, i) => (
               <li key={i} className="rounded-md bg-surface-2 p-3">
                 <div className="flex items-center gap-2">
-                  <span className="text-sm text-muted">At least</span>
-                  <button type="button" className="btn btn-secondary btn-icon btn-sm" aria-label="Fewer days" onClick={() => setReqs(reqs.map((x, j) => (j === i ? { ...x, days: Math.max(1, x.days - 1) } : x)))}>
+                  <span className="text-sm text-muted">{t("settings.training.atLeast")}</span>
+                  <button type="button" className="btn btn-secondary btn-icon btn-sm" aria-label={t("settings.training.fewerDays")} onClick={() => setReqs(reqs.map((x, j) => (j === i ? { ...x, days: Math.max(1, x.days - 1) } : x)))}>
                     <Minus size={14} />
                   </button>
                   <span className="num w-5 text-center font-semibold" aria-live="polite">{r.days}</span>
-                  <button type="button" className="btn btn-secondary btn-icon btn-sm" aria-label="More days" onClick={() => setReqs(reqs.map((x, j) => (j === i ? { ...x, days: Math.min(7, x.days + 1) } : x)))}>
+                  <button type="button" className="btn btn-secondary btn-icon btn-sm" aria-label={t("settings.training.moreDays")} onClick={() => setReqs(reqs.map((x, j) => (j === i ? { ...x, days: Math.min(7, x.days + 1) } : x)))}>
                     <Plus size={14} />
                   </button>
-                  <span className="flex-1 text-sm text-muted">{r.days === 1 ? "day of" : "days of"}</span>
-                  <button type="button" className="btn btn-ghost btn-icon btn-sm" aria-label="Remove requirement" onClick={() => setReqs(reqs.filter((_, j) => j !== i))}>
+                  <span className="flex-1 text-sm text-muted">{t("settings.training.daysOf", { count: r.days })}</span>
+                  <button type="button" className="btn btn-ghost btn-icon btn-sm" aria-label={t("settings.training.removeRequirement")} onClick={() => setReqs(reqs.filter((_, j) => j !== i))}>
                     <X size={16} />
                   </button>
                 </div>
-                <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Disciplines for this requirement">
+                <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label={t("settings.training.requirementDisciplines")}>
                   {countable.map((d) => {
                     const on = r.disciplines.includes(d.id);
                     return (
@@ -237,12 +238,12 @@ function ChainSheet({ chain, onClose, onSaved, isOnly }: { chain: Chain | "new" 
           </ul>
           {reqs.length < 3 && (
             <button type="button" className="btn btn-ghost btn-sm mt-2" onClick={() => setReqs([...reqs, { disciplines: [], days: 1 }])}>
-              <Plus size={14} /> Add a requirement
+              <Plus size={14} /> {t("settings.training.addRequirement")}
             </button>
           )}
           {required > target && (
             <p className="field-error" role="alert">
-              These add up to {required} days, more than your target of {target}. Raise the target or ask for fewer days.
+              {t("settings.training.tooMany", { required, target })}
             </p>
           )}
         </fieldset>
@@ -260,14 +261,14 @@ function MaxHrField({ value, birthYear, onSave }: { value: number | null; birthY
   const valid = text === "" || (Number.isInteger(n) && n >= 100 && n <= 230);
   return (
     <div>
-      <label className="field-label" htmlFor="max-hr">Max heart rate (bpm)</label>
+      <label className="field-label" htmlFor="max-hr">{t("settings.training.maxHr")}</label>
       <div className="flex gap-2">
-        <input id="max-hr" className="input num flex-1" inputMode="numeric" placeholder={estimate ? `About ${estimate}, estimated from age` : "e.g. 185"} value={text} onChange={(e) => setText(e.target.value.replace(/[^\d]/g, ""))} />
+        <input id="max-hr" className="input num flex-1" inputMode="numeric" placeholder={estimate ? t("settings.training.maxHrEstimate", { estimate: String(estimate) }) : t("settings.training.maxHrPlaceholder")} value={text} onChange={(e) => setText(e.target.value.replace(/[^\d]/g, ""))} />
         <button type="button" className="btn btn-secondary" disabled={!valid || text === (value ? String(value) : "")} onClick={() => onSave(text ? n : null)}>
-          Save
+          {t("settings.save")}
         </button>
       </div>
-      <p className="field-hint">Used for time in heart-rate zones on imported sessions. Leave it blank to use an estimate from your age.</p>
+      <p className="field-hint">{t("settings.training.maxHrHint")}</p>
     </div>
   );
 }

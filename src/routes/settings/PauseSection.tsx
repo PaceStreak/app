@@ -12,13 +12,14 @@ import { queryClient } from "../../lib/queries";
 import { canDeletePause } from "../../lib/pauses";
 import { useMe } from "../../lib/session";
 import type { Pause, PauseReason, PauseState } from "../../lib/types";
+import { t } from "../../lib/i18n";
 
-const REASONS: { value: PauseReason; label: string }[] = [
-  { value: "injury", label: "Injury" },
-  { value: "illness", label: "Illness" },
-  { value: "travel", label: "Travel" },
-  { value: "life", label: "Life" },
-  { value: "other", label: "Other" },
+const reasons = (): { value: PauseReason; label: string }[] => [
+  { value: "injury", label: t("settings.pause.injury") },
+  { value: "illness", label: t("settings.pause.illness") },
+  { value: "travel", label: t("settings.pause.travel") },
+  { value: "life", label: t("settings.pause.life") },
+  { value: "other", label: t("settings.pause.other") },
 ];
 
 // Mirrors api/src/modules/training (PauseIn and the pause rules). The API is the authority; these only keep
@@ -37,9 +38,9 @@ async function refreshAll() {
 
 function describe(p: Pause) {
   const from = fmtMonthDay(p.starts_on);
-  if (p.upcoming) return `Planned from ${from}${p.ends_on ? ` to ${fmtMonthDay(p.ends_on)}` : ""}`;
-  if (p.active) return `Since ${from}${p.ends_on ? `, until ${fmtMonthDay(p.ends_on)}` : ", until you're back"}`;
-  return `${from} to ${fmtMonthDay(p.effective_end)}`;
+  if (p.upcoming) return p.ends_on ? t("settings.pause.plannedTo", { from, to: fmtMonthDay(p.ends_on) }) : t("settings.pause.planned", { from });
+  if (p.active) return p.ends_on ? t("settings.pause.sinceUntil", { from, to: fmtMonthDay(p.ends_on) }) : t("settings.pause.sinceOpen", { from });
+  return t("settings.pause.range", { from, to: fmtMonthDay(p.effective_end) });
 }
 
 export function PauseSection() {
@@ -47,7 +48,7 @@ export function PauseSection() {
   const today = localToday(me.profile.timezone);
   const location = useLocation();
   const ref = useRef<HTMLDivElement>(null);
-  const state = useQuery({ queryKey: ["pauses"], queryFn: () => api<PauseState>("/pauses") });
+  const state = useQuery({ queryKey: ["pauses"], queryFn: (): Promise<PauseState> => api("/pauses") });
   const [open, setOpen] = useState(false);
   const [confirmSheet, ask] = useConfirm();
 
@@ -61,11 +62,11 @@ export function PauseSection() {
 
   const end = async (p: Pause) => {
     const starting = p.upcoming;
-    if (!(await ask({ title: starting ? "Cancel this pause?" : "End the pause?", body: starting ? "It hasn't started, so it is simply removed." : "Today counts again from now. Weeks it already covered stay covered.", confirm: starting ? "Cancel pause" : "I'm back" }))) return;
+    if (!(await ask({ title: starting ? t("settings.pause.cancelAsk") : t("settings.pause.endAsk"), body: starting ? t("settings.pause.notStarted") : t("settings.pause.endAskBody"), confirm: starting ? t("settings.pause.cancelConfirm") : t("settings.pause.back") }))) return;
     try {
       await api(`/pauses/${p.id}/end`, { method: "POST" });
       await refreshAll();
-      toast.success(starting ? "Pause cancelled" : "Welcome back", { body: starting ? undefined : "Start with something easy." });
+      toast.success(starting ? t("settings.pause.cancelled") : t("settings.pause.welcomeBack"), { body: starting ? undefined : t("settings.pause.welcomeBackBody") });
     } catch (err) {
       toast.error(errorText(err));
     }
@@ -75,56 +76,56 @@ export function PauseSection() {
   // Unlike ending, it is as if the pause never existed.
   const remove = async (p: Pause) => {
     const ok = await ask({
-      title: "Remove this pause?",
+      title: t("settings.pause.removeAsk"),
       body: p.upcoming
-        ? "It hasn't started, so it is simply removed."
-        : "It is deleted as if you never declared it: its days go back to your allowance, and any week it was sheltering counts as a normal week again, which can break your streak. A pause can only be removed within a day of declaring it.",
-      confirm: "Remove pause",
+        ? t("settings.pause.notStarted")
+        : t("settings.pause.removeAskBody"),
+      confirm: t("settings.pause.removeConfirm"),
       danger: true,
     });
     if (!ok) return;
     try {
       await api(`/pauses/${p.id}`, { method: "DELETE" });
       await refreshAll();
-      toast.success("Pause removed");
+      toast.success(t("settings.pause.removed"));
     } catch (err) {
       toast.error(errorText(err));
     }
   };
 
   return (
-    <Section title="Pause">
+    <Section title={t("settings.pause.title")}>
       <div ref={ref} id="pause" className="scroll-mt-24">
         <p className="mb-3 text-sm text-dim">
-          Injured, ill, or life got in the way? A pause shelters any week it covers for four days or more: it won't break your streak, and reminders stop. Paused weeks don't add to the streak or earn XP.
+          {t("settings.pause.intro")}
         </p>
         {current ? (
           <div className="card flex items-center gap-3 p-4">
             <PauseIcon size={22} className="shrink-0 text-dim" />
             <div className="min-w-0 flex-1">
-              <p className="font-semibold">{current.upcoming ? "Pause planned" : "Streak paused"}</p>
+              <p className="font-semibold">{current.upcoming ? t("settings.pause.plannedTitle") : t("settings.pause.paused")}</p>
               <p className="text-sm text-dim">
-                {REASONS.find((r) => r.value === current.reason)?.label} · {describe(current)}
+                {reasons().find((r) => r.value === current.reason)?.label} · {describe(current)}
               </p>
             </div>
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => void end(current)}>
-              <Play size={16} /> {current.upcoming ? "Cancel" : "I'm back"}
+              <Play size={16} /> {current.upcoming ? t("settings.cancel") : t("settings.pause.back")}
             </button>
           </div>
         ) : null}
         {current && !current.upcoming && canDeletePause(current) && (
           <button type="button" className="btn btn-ghost btn-sm mt-2 text-danger" onClick={() => void remove(current)}>
-            Declared by mistake? Remove it
+            {t("settings.pause.mistake")}
           </button>
         )}
         {current ? null : (
           <button type="button" className="btn btn-secondary w-full" onClick={() => setOpen(true)}>
-            <PauseIcon size={18} /> Pause my streak
+            <PauseIcon size={18} /> {t("settings.pause.start")}
           </button>
         )}
         {state.data && (
           <p className="field-hint">
-            {state.data.budget.days_used} of {state.data.budget.days_allowed} pause days used in the last year.
+            {t("settings.pause.budget", { used: String(state.data.budget.days_used), allowed: String(state.data.budget.days_allowed) })}
           </p>
         )}
         {past.length > 0 && (
@@ -132,11 +133,11 @@ export function PauseSection() {
             {past.map((p) => (
               <li key={p.id} className="flex items-center gap-2">
                 <span className="min-w-0 flex-1">
-                  {REASONS.find((r) => r.value === p.reason)?.label}: {describe(p)}
+                  {reasons().find((r) => r.value === p.reason)?.label}: {describe(p)}
                 </span>
                 {canDeletePause(p) && (
-                  <button type="button" className="btn btn-ghost btn-sm text-danger" onClick={() => void remove(p)} aria-label={`Remove the pause ${describe(p)}`}>
-                    Remove
+                  <button type="button" className="btn btn-ghost btn-sm text-danger" onClick={() => void remove(p)} aria-label={t("settings.pause.removeLabel", { pause: describe(p) })}>
+                    {t("settings.pause.remove")}
                   </button>
                 )}
               </li>
@@ -165,7 +166,7 @@ function PauseSheet({ open, today, onClose }: { open: boolean; today: string; on
         body: { starts_on: start, ends_on: openEnded ? null : end, reason, note: note.trim() || null },
       });
       await refreshAll();
-      toast.success("Streak paused", { body: "Rest up. Log anything you do; it still counts." });
+      toast.success(t("settings.pause.paused"), { body: t("settings.pause.pausedBody") });
       onClose();
     } catch (err) {
       toast.error(errorText(err));
@@ -178,43 +179,43 @@ function PauseSheet({ open, today, onClose }: { open: boolean; today: string; on
     <Sheet
       open={open}
       onClose={onClose}
-      title="Pause your streak"
+      title={t("settings.pause.sheetTitle")}
       footer={
         <button type="button" className="btn btn-primary flex-1" disabled={saving} onClick={() => void submit()}>
-          {saving ? "Pausing…" : "Pause"}
+          {saving ? t("settings.pause.pausing") : t("settings.pause.title")}
         </button>
       }
     >
       <div className="space-y-5">
         <div>
-          <p className="field-label">Why</p>
-          <Segmented label="Reason" value={reason} onChange={setReason} options={REASONS} />
+          <p className="field-label">{t("settings.pause.why")}</p>
+          <Segmented label={t("settings.pause.reason")} value={reason} onChange={setReason} options={reasons()} />
         </div>
         <label className="block">
-          <span className="field-label">From</span>
+          <span className="field-label">{t("settings.pause.from")}</span>
           <input className="input" type="date" value={start} min={addDays(today, -BACKDATE_DAYS)} max={addDays(today, LEAD_DAYS)} onChange={(e) => setStart(e.target.value)} />
         </label>
         <div>
-          <p className="field-label">Until</p>
+          <p className="field-label">{t("settings.pause.until")}</p>
           <Segmented
-            label="Until"
+            label={t("settings.pause.until")}
             value={openEnded ? "open" : "date"}
             onChange={(v) => setOpenEnded(v === "open")}
             options={[
-              { value: "open", label: "I'm back" },
-              { value: "date", label: "A date" },
+              { value: "open", label: t("settings.pause.back") },
+              { value: "date", label: t("settings.pause.aDate") },
             ]}
           />
           {!openEnded && (
-            <input className="input mt-3" type="date" aria-label="Last day of the pause" value={end} min={start} max={addDays(start, MAX_DAYS - 1)} onChange={(e) => setEnd(e.target.value)} />
+            <input className="input mt-3" type="date" aria-label={t("settings.pause.lastDay")} value={end} min={start} max={addDays(start, MAX_DAYS - 1)} onChange={(e) => setEnd(e.target.value)} />
           )}
           <p className="field-hint">
-            {openEnded ? `Runs until you end it, for at most ${MAX_DAYS / 7} weeks.` : "The last day of the pause. You can end it early."}
+            {openEnded ? t("settings.pause.openHint", { weeks: MAX_DAYS / 7 }) : t("settings.pause.dateHint")}
           </p>
         </div>
         <label className="block">
-          <span className="field-label">Note (only you see this)</span>
-          <input className="input" maxLength={280} value={note} placeholder="e.g. Sprained ankle" onChange={(e) => setNote(e.target.value)} />
+          <span className="field-label">{t("settings.pause.note")}</span>
+          <input className="input" maxLength={280} value={note} placeholder={t("settings.pause.notePlaceholder")} onChange={(e) => setNote(e.target.value)} />
         </label>
       </div>
     </Sheet>

@@ -12,22 +12,6 @@ import { describe, expect, it } from "vitest";
  * off when it is migrated. The list only ever shrinks.
  */
 const NOT_YET = new Set([
-  // settings (src/locales/en/settings.ts)
-  "src/routes/Admin.tsx",
-  "src/routes/settings/ActivityImport.tsx",
-  "src/routes/settings/AppSettings.tsx",
-  "src/routes/settings/Data.tsx",
-  "src/routes/settings/GearSettings.tsx",
-  "src/routes/settings/GymSettings.tsx",
-  "src/routes/settings/NotificationSettings.tsx",
-  "src/routes/settings/PasskeySection.tsx",
-  "src/routes/settings/PauseSection.tsx",
-  "src/routes/settings/Privacy.tsx",
-  "src/routes/settings/ProfileSettings.tsx",
-  "src/routes/settings/Security.tsx",
-  "src/routes/settings/Settings.tsx",
-  "src/routes/settings/Training.tsx",
-
   // social (src/locales/en/social.ts)
   "src/components/Encourage.tsx",
   "src/components/social.tsx",
