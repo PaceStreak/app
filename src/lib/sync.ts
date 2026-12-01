@@ -339,6 +339,40 @@ export function resumeSync(): boolean {
   return true;
 }
 
+/**
+ * Call `attempt` until it resolves true: when the connection comes back,
+ * when the page is shown again, and every `everyMs`. One attempt at a time;
+ * a throw counts as "not yet". Returns a function that stops it.
+ */
+export function retryUntil(attempt: () => Promise<boolean>, everyMs = 30_000): () => void {
+  let busy = false;
+  let done = false;
+  const run = async () => {
+    if (busy || done) return;
+    busy = true;
+    try {
+      if (await attempt()) stop();
+    } catch {
+      /* still unreachable */
+    } finally {
+      busy = false;
+    }
+  };
+  const onVisible = () => {
+    if (document.visibilityState === "visible") void run();
+  };
+  const timer = setInterval(() => void run(), everyMs);
+  window.addEventListener("online", run);
+  document.addEventListener("visibilitychange", onVisible);
+  function stop() {
+    done = true;
+    clearInterval(timer);
+    window.removeEventListener("online", run);
+    document.removeEventListener("visibilitychange", onVisible);
+  }
+  return stop;
+}
+
 let started = false;
 /** Wire the triggers once, after sign-in. */
 export function startSync() {

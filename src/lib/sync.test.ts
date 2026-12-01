@@ -50,7 +50,7 @@ vi.mock("./api", () => {
 });
 
 import { db, kvSet } from "./db";
-import { deleteWorkout, discardFailed, finalPush, pull, push, resumeSync, saveWorkout, settlePush, subscribeSync, syncNow } from "./sync";
+import { deleteWorkout, discardFailed, finalPush, pull, push, resumeSync, retryUntil, saveWorkout, settlePush, subscribeSync, syncNow } from "./sync";
 import type { Workout } from "./types";
 
 function workout(id: string, extra: Partial<Workout> = {}): Workout {
@@ -359,3 +359,28 @@ describe("signing out", () => {
     expect(await outbox()).toHaveLength(0);
   });
 });
+
+describe("an offline start", () => {
+  it("keeps trying while the browser says it's online, and stops once it gets through", async () => {
+    // A phone on wifi with no internet, or an API outage: no "online" event
+    // ever comes. Being shown again, or time passing, retries.
+    let reachable = false;
+    const attempt = vi.fn(async () => {
+      if (!reachable) throw new Error("unreachable");
+      return true;
+    });
+    const stop = retryUntil(attempt, 20);
+    document.dispatchEvent(new Event("visibilitychange"));
+    await vi.waitFor(() => expect(attempt).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(attempt.mock.calls.length).toBeGreaterThan(1));
+    reachable = true;
+    const calls = attempt.mock.calls.length;
+    await vi.waitFor(() => expect(attempt.mock.calls.length).toBeGreaterThan(calls));
+    const final = attempt.mock.calls.length;
+    await new Promise((r) => setTimeout(r, 80));
+    window.dispatchEvent(new Event("online"));
+    expect(attempt).toHaveBeenCalledTimes(final);
+    stop();
+  });
+});
+
