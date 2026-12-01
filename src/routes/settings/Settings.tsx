@@ -1,4 +1,5 @@
 import { useConfirm } from "../../components/Confirm";
+import { loadChunk } from "../../lib/chunks";
 import { unsentCount } from "../../lib/db";
 import { Link, useParams } from "react-router";
 import {
@@ -25,7 +26,7 @@ import { rich } from "../../lib/i18n-rich";
 // section (Security, with its QR encoder) used to make every visit to
 // /settings download all eleven.
 const section = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) =>
-  lazy(() => load().then((m) => ({ default: m[name] })));
+  lazy(() => loadChunk(load).then((m) => ({ default: m[name] })));
 const About = section(() => import("./AppSettings"), "About");
 const AppSection = section(() => import("./AppSettings"), "AppSection");
 const Appearance = section(() => import("./AppSettings"), "Appearance");

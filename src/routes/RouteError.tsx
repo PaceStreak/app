@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useRouteError } from "react-router";
 import { WarningCircle } from "../components/phosphor";
+import { isChunkError } from "../lib/chunks";
 import { reportError } from "../lib/errors";
 import { t } from "../lib/i18n";
 
@@ -8,9 +9,13 @@ import { t } from "../lib/i18n";
  * crash is reported (anonymously) so it can be fixed. */
 export default function RouteError() {
   const error = useRouteError();
-  useEffect(() => reportError(error, "route"), [error]);
-  // A new deploy can make an old tab's lazy chunk vanish; a reload fixes it.
-  const stale = error instanceof Error && /Failed to fetch dynamically imported module|Importing a module script failed/.test(error.message);
+  // A new deploy can make an old tab's lazy chunk vanish. The loaders already
+  // reloaded once (lib/chunks.ts), so reaching here means that didn't help,
+  // which is worth a report, unless the phone is simply offline.
+  const stale = isChunkError(error);
+  useEffect(() => {
+    if (!(stale && !navigator.onLine)) reportError(error, "route");
+  }, [error, stale]);
   return (
     <main className="mx-auto flex min-h-[100dvh] max-w-[420px] flex-col items-center justify-center px-6 text-center">
       <WarningCircle size={40} className="text-flame-text" aria-hidden />

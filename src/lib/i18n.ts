@@ -28,6 +28,7 @@
 
 import { core, type EnglishCatalog } from "../locales/en";
 import type { Message, Plural } from "../locales/types";
+import { loadChunk } from "./chunks";
 
 export type MessageKey = keyof EnglishCatalog;
 type Catalog = Partial<Record<MessageKey, Message>>;
@@ -49,7 +50,7 @@ const readyListeners = new Set<() => void>();
  * (offline before the service worker cached it) can be retried.
  */
 export function loadMessages(): Promise<void> {
-  loading ??= import("../locales/en/areas").then(
+  loading ??= loadChunk(() => import("../locales/en/areas")).then(
     (m) => {
       Object.assign(en, m.default);
       loaded = true;

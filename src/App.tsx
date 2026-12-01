@@ -8,12 +8,14 @@ import { Splash } from "./shell/Splash";
 import { queryClient } from "./lib/queries";
 import { useEmailCapability } from "./lib/capabilities";
 import { SessionProvider, useSession } from "./lib/session";
+import { loadChunk } from "./lib/chunks";
 import Today from "./routes/Today";
+import RouteError from "./routes/RouteError";
 import { loadMessages, messagesLoaded, onMessagesLoaded, t } from "./lib/i18n";
 import { ErrorState } from "./components/ui";
 
 const page = (load: Parameters<typeof lazy>[0]) => {
-  const Component = lazy(load);
+  const Component = lazy(() => loadChunk(load));
   return (
     <Suspense fallback={<RouteFallback />}>
       <Component />
@@ -100,7 +102,8 @@ function EmailOnly({ otherwise, children }: { otherwise: string; children: React
   return on ? <>{children}</> : <Navigate to={otherwise} replace />;
 }
 
-const routeError = page(() => import("./routes/RouteError"));
+// Bundled, not lazy: it is what shows when a lazy chunk fails to load.
+const routeError = <RouteError />;
 
 const router = createBrowserRouter([
   {
