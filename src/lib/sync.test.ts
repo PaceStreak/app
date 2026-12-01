@@ -215,6 +215,25 @@ describe("rejections", () => {
     expect(states.at(-1)?.lastError).toBeNull();
   });
 
+  it("one write the API can't accept at all doesn't hold back the rest", async () => {
+    // A value out of the API's range (2,000 km; 49 hours) fails validation of
+    // the whole request, 422, before any op is looked at. Sent as is, every
+    // later push carried it and failed the same way, for good.
+    const { ApiError } = await import("./api");
+    net.batch.mockImplementation(async (body: { ops: { id: string; workout?: Workout }[] }) => {
+      if (body.ops.some((o) => o.id === "bad")) throw new ApiError(422, "distance_m: Input should be less than or equal to 1000000");
+      return { results: body.ops.map((o) => ({ id: o.id, ok: true, workout: { ...o.workout, id: o.id, seq: 1 } })), outcome: null };
+    });
+    for (const id of ["a", "bad", "b", "c"]) await saveWorkout(workout(id, id === "bad" ? { distance_m: 2_000_000 } : {}));
+    await settlePush();
+    await push();
+    await settlePush();
+    const left = await outbox();
+    expect(left.map((o) => o.id)).toEqual(["bad"]);
+    expect(left[0].error).toBe("distance_m: Input should be less than or equal to 1000000");
+    expect((await (await db()).get("workouts", "bad"))?._error).toBe("distance_m: Input should be less than or equal to 1000000");
+  });
+
   it("discarding a never-synced write removes the local copy", async () => {
     net.batch.mockResolvedValue({ results: [{ id: "a", ok: false, detail: "nope" }], outcome: null });
     await saveWorkout(workout("a"));

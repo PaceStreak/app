@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { API, auth, newAccount, signIn } from "./helpers";
+import { API, auth, logRun, newAccount, serverWorkouts, signIn } from "./helpers";
 
 /** A run on the server, as another device would have logged it. */
 async function serverRun(token: string, km: number) {
@@ -96,4 +96,12 @@ test("a sheet that unmounts on close gives focus back to what opened it", async 
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toBeHidden();
   await expect(remove).toBeFocused();
+});
+
+test("a session with a value out of the API's range doesn't hold back the ones after it", async ({ page }) => {
+  const { email, token } = await newAccount("range");
+  await signIn(page, email);
+  await logRun(page, "2000"); // 2,000 km: over the API's 1,000 km
+  await logRun(page, "5");
+  await expect.poll(async () => (await serverWorkouts(token)).map((w) => w.distance_m), { timeout: 20_000 }).toEqual([5000]);
 });
