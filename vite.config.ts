@@ -94,5 +94,6 @@ export default defineConfig({
     },
   },
   server: { port: 5173, strictPort: true },
-  test: { environment: "node" },
+  // The setup file loads the whole English catalog, as signed-in screens wait for.
+  test: { environment: "node", setupFiles: ["src/test-setup.ts"] },
 } as never);

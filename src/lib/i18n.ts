@@ -26,15 +26,51 @@
  * so a translation can move the link to wherever its grammar needs it.
  */
 
-import { en } from "../locales/en";
+import { core, type EnglishCatalog } from "../locales/en";
 import type { Message, Plural } from "../locales/types";
 
-export type MessageKey = keyof typeof en;
+export type MessageKey = keyof EnglishCatalog;
 type Catalog = Partial<Record<MessageKey, Message>>;
+
+// English starts with the core messages; loadMessages() adds the rest.
+const en: Catalog = { ...core };
 
 // Additional languages register here: `de: () => import("../locales/de")`.
 // Loaded lazily so a language nobody uses costs nothing to download.
 const catalogs: Record<string, Catalog> = { en };
+
+let loading: Promise<void> | null = null;
+let loaded = false;
+const readyListeners = new Set<() => void>();
+
+/**
+ * Load the rest of the English catalog (everything outside `core`). Started
+ * at boot; signed-in screens wait for it (`messagesLoaded`). A failed load
+ * (offline before the service worker cached it) can be retried.
+ */
+export function loadMessages(): Promise<void> {
+  loading ??= import("../locales/en/areas").then(
+    (m) => {
+      Object.assign(en, m.default);
+      loaded = true;
+      readyListeners.forEach((l) => l());
+    },
+    (err: unknown) => {
+      loading = null;
+      throw err;
+    },
+  );
+  return loading;
+}
+
+export function messagesLoaded(): boolean {
+  return loaded;
+}
+
+export function onMessagesLoaded(fn: () => void): () => void {
+  readyListeners.add(fn);
+  return () => void readyListeners.delete(fn);
+}
 
 export const SUPPORTED = Object.keys(catalogs);
 
@@ -73,6 +109,8 @@ function interpolate(text: string, vars: Record<string, string | number>) {
 /** A message in the active language, falling back to English per key. */
 export function t(key: MessageKey, vars: Record<string, string | number> = {}): string {
   const message = catalogs[locale]?.[key] ?? en[key];
+  // Only before loadMessages() finishes, which the screens that need it wait for.
+  if (message === undefined) return "";
   if (typeof message === "string") return interpolate(message, vars);
   const count = typeof vars.count === "number" ? vars.count : 0;
   const form = (message as Plural)[plurals.select(count) as keyof Plural] ?? message.other;

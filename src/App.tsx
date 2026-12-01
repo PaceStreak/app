@@ -1,6 +1,6 @@
 import { IconContext } from "@phosphor-icons/react";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { Suspense, lazy, type ReactNode } from "react";
+import { Suspense, lazy, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Navigate, Outlet, RouterProvider, createBrowserRouter, useLocation } from "react-router";
 import { Toaster } from "./components/toast";
 import { Shell } from "./shell/Shell";
@@ -9,7 +9,8 @@ import { queryClient } from "./lib/queries";
 import { useEmailCapability } from "./lib/capabilities";
 import { SessionProvider, useSession } from "./lib/session";
 import Today from "./routes/Today";
-import { t } from "./lib/i18n";
+import { loadMessages, messagesLoaded, onMessagesLoaded, t } from "./lib/i18n";
+import { ErrorState } from "./components/ui";
 
 const page = (load: Parameters<typeof lazy>[0]) => {
   const Component = lazy(load);
@@ -30,14 +31,50 @@ function RouteFallback() {
   );
 }
 
+/**
+ * The catalog beyond `core`, which every signed-in screen needs. main.tsx
+ * starts loading it at boot, alongside the session; this waits for it and
+ * offers a retry if it couldn't load (offline before the service worker had
+ * cached it).
+ */
+function useMessages() {
+  const ready = useSyncExternalStore(onMessagesLoaded, messagesLoaded);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (ready) return;
+    let live = true;
+    loadMessages().catch(() => {
+      if (live) setFailed(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, [ready, attempt]);
+  const retry = () => {
+    setFailed(false);
+    setAttempt((n) => n + 1);
+  };
+  return { ready, failed, retry };
+}
+
 /** Signed in and onboarded; otherwise off to login or welcome. */
 function RequireSession({ onboarding = false, children }: { onboarding?: boolean; children: ReactNode }) {
   const { status, me } = useSession();
   const location = useLocation();
+  const messages = useMessages();
   if (status === "loading") return <Splash />;
   if (status === "anon") {
     const next = location.pathname + location.search;
     return <Navigate to={`/login${next !== "/" ? `?next=${encodeURIComponent(next)}` : ""}`} replace />;
+  }
+  if (!messages.ready) {
+    if (!messages.failed) return <Splash />;
+    return (
+      <main className="mx-auto max-w-md px-4 pt-16">
+        <ErrorState error={new Error(t("errors.offline"))} onRetry={messages.retry} />
+      </main>
+    );
   }
   if (!onboarding && me?.needs_onboarding) return <Navigate to="/welcome" replace />;
   return <>{children}</>;

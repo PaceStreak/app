@@ -140,4 +140,21 @@ export default {
   "terms.accept": "I agree",
   "terms.busy": "Saving…",
   "terms.export": "Export my data first",
+
+  // Shown before the rest of the catalog has loaded: the splash, the error
+  // screen, shared error states and messages from code the sign-in screens use.
+  "app.error.updatedTitle": "PaceStreak was updated",
+  "app.error.title": "Something broke on this screen",
+  "app.error.updatedBody": "Reload to get the new version. Nothing you logged is lost.",
+  "app.error.body": "It's been reported. Your logged sessions are safe on this device. Try again, or go back to Today.",
+  "app.error.reload": "Reload",
+  "app.sync.rejected": "Rejected by the server",
+  "app.sync.failed": "Sync failed",
+  "ui.error.offlineTitle": "You're offline",
+  "ui.error.title": "Couldn't load this",
+  "ui.error.offlineBody": "This needs a connection. Your logging still works offline.",
+  "ui.tryAgain": "Try again",
+  "app.passkey.notCreated": "No passkey was created",
+  "app.passkey.notChosen": "No passkey was chosen",
+  "shell.splash": "Loading PaceStreak",
 } satisfies Record<string, Message>;

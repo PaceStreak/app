@@ -30,7 +30,8 @@ describe("rich", () => {
   });
 });
 
-import { PARTS } from "../locales/en";
+import { core } from "../locales/en";
+import { AREAS } from "../locales/en/areas";
 import { CATALOGS } from "./i18n";
 
 // Guards any future translation: once a second catalog is added, these check
@@ -41,7 +42,7 @@ describe("catalogs", () => {
   });
   it("gives every English key one home: no area file overrides another's", () => {
     const seen = new Map<string, string>();
-    for (const [area, part] of Object.entries(PARTS)) {
+    for (const [area, part] of Object.entries({ core, ...AREAS })) {
       for (const key of Object.keys(part)) {
         expect(seen.get(key), `${key} is in both ${seen.get(key)} and ${area}`).toBeUndefined();
         seen.set(key, area);

@@ -502,7 +502,6 @@ export default {
   "search.emptyBody": "Nothing you've logged mentions \"{query}\".",
 
   // Shell
-  "shell.splash": "Loading PaceStreak",
   "shell.main": "Main",
   "shell.skip": "Skip to content",
   "shell.searchCommands": "Search and commands",

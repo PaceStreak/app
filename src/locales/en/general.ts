@@ -10,10 +10,6 @@ export default {
   "ui.close": "Close",
   "ui.dismiss": "Dismiss",
   "ui.notNow": "Not now",
-  "ui.tryAgain": "Try again",
-  "ui.error.offlineTitle": "You're offline",
-  "ui.error.title": "Couldn't load this",
-  "ui.error.offlineBody": "This needs a connection. Your logging still works offline.",
 
   // The install offer
   "ui.install.region": "Install the app",
@@ -32,11 +28,6 @@ export default {
   "app.notFound.title": "Nothing lives here",
   "app.notFound.body": "The link may be old, or the page moved.",
   "app.notFound.back": "Back to today",
-  "app.error.updatedTitle": "PaceStreak was updated",
-  "app.error.title": "Something broke on this screen",
-  "app.error.updatedBody": "Reload to get the new version. Nothing you logged is lost.",
-  "app.error.body": "It's been reported. Your logged sessions are safe on this device. Try again, or go back to Today.",
-  "app.error.reload": "Reload",
 
   // Share images
   "share.image.saved": "Image saved",
@@ -381,10 +372,6 @@ export default {
   "app.update.body": "Update now, or it loads next time you open the app.",
   "app.update.action": "Update",
   "app.barcode.unsupported": "This browser can't read barcodes",
-  "app.passkey.notCreated": "No passkey was created",
-  "app.passkey.notChosen": "No passkey was chosen",
-  "app.sync.rejected": "Rejected by the server",
-  "app.sync.failed": "Sync failed",
 
   // Coach cards on Today (src/lib/coach.ts)
   "coach.review": "Review",
