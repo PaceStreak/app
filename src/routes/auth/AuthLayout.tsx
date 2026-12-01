@@ -4,7 +4,8 @@ import { Link } from "react-router";
 import { Check, Eye, EyeSlash } from "../../components/phosphor";
 import { t } from "../../lib/i18n";
 
-const POINTS = [t("auth.panel.p1"), t("auth.panel.p2"), t("auth.panel.p3"), t("auth.panel.p4")];
+// Keys, not text: a t() call at module scope would freeze the language at import.
+const POINTS = ["auth.panel.p1", "auth.panel.p2", "auth.panel.p3", "auth.panel.p4"] as const;
 
 export function AuthLayout({ title, subtitle, children, footer }: { title: string; subtitle?: ReactNode; children?: ReactNode; footer?: ReactNode }) {
   return (
@@ -31,7 +32,7 @@ export function AuthLayout({ title, subtitle, children, footer }: { title: strin
             <span className="text-flame">.</span>
           </p>
           <ul className="mt-8 space-y-4">
-            {POINTS.map((p) => (
+            {POINTS.map((key) => t(key)).map((p) => (
               <li key={p} className="flex gap-3 text-[1.02rem] text-muted">
                 <Check size={20} weight="bold" className="mt-0.5 shrink-0 text-accent-text" />
                 {p}
