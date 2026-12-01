@@ -7,7 +7,7 @@ import { Shell } from "./shell/Shell";
 import { Splash } from "./shell/Splash";
 import { queryClient } from "./lib/queries";
 import { useEmailCapability } from "./lib/capabilities";
-import { SessionProvider, useSession } from "./lib/session";
+import { SessionProvider, safeNext, useSession } from "./lib/session";
 import { loadChunk } from "./lib/chunks";
 import Today from "./routes/Today";
 import RouteError from "./routes/RouteError";
@@ -88,9 +88,8 @@ function PublicOnly({ children }: { children: ReactNode }) {
   if (status === "loading") return <Splash />;
   if (status === "ready") {
     // Signing in flips the session to ready before Login's own navigate runs, so honour ?next= here too.
-    const next = new URLSearchParams(location.search).get("next");
-    const safe = next?.startsWith("/") && !next.startsWith("//") ? next : "/";
-    return <Navigate to={me?.needs_onboarding ? "/welcome" : safe} replace />;
+    const next = safeNext(new URLSearchParams(location.search).get("next"));
+    return <Navigate to={me?.needs_onboarding ? "/welcome" : next} replace />;
   }
   return <>{children}</>;
 }

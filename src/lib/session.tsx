@@ -154,6 +154,21 @@ export function useSession() {
   return value;
 }
 
+/**
+ * Where `?next=` may send someone after sign-in: a path on this app, else
+ * "/". Starting with "/" is not enough: browsers read "/\\host" (and "/\t/host")
+ * as "//host", another site.
+ */
+export function safeNext(next: string | null | undefined): string {
+  if (!next?.startsWith("/")) return "/";
+  try {
+    const base = "https://app.invalid";
+    return new URL(next, base).origin === base ? next : "/";
+  } catch {
+    return "/";
+  }
+}
+
 /** The signed-in person. Only call inside the authenticated shell. */
 export function useMe(): Me {
   const { me } = useSession();
