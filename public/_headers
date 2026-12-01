@@ -1,5 +1,6 @@
 # no-transform on pages stops the edge injecting a Web Analytics beacon the
-# CSP then blocks (a console error on every page). /assets/* overrides it.
+# CSP then blocks (a console error on every page). /assets/* and /sw.js
+# replace it below.
 /*
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
@@ -10,10 +11,14 @@
   Cache-Control: no-cache, no-transform
 
 # Content-hashed by Vite: a changed file gets a new URL, so these can never
-# serve stale bytes.
+# serve stale bytes. Pages joins headers from every matching rule, so "! "
+# detaches the /* rule's no-cache first; without it these were served
+# "no-cache, no-transform, public, max-age=31536000, immutable".
 /assets/*
-  Cache-Control: public, max-age=31536000, immutable
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable, no-transform
 
 # Must revalidate every time or an old worker keeps serving an old shell.
 /sw.js
-  Cache-Control: no-cache
+  ! Cache-Control
+  Cache-Control: no-cache, no-transform
