@@ -171,12 +171,26 @@ export async function finalPush(ms = 5000): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   await Promise.race([work, new Promise((r) => (timer = setTimeout(r, ms)))]);
   clearTimeout(timer);
-  halt.abort();
-  clearTimeout(pushTimer);
-  pushAgain = false;
+  haltSync();
   // An aborted request fails at once; wait for each to let go of the store.
   await Promise.allSettled([work, current, pulling]);
 }
+
+/**
+ * Stop syncing until the next sign-in, sending nothing more. Sign-out does
+ * it after its last push; a session that ended on its own (expired, revoked
+ * from another device, signed out in another tab) does it straight away.
+ * Otherwise the next person's sign-in made this page authenticated again
+ * before it had set the previous person's outbox and queued writes aside,
+ * and the periodic sync firing in that gap sent them to the wrong account.
+ */
+export function haltSync() {
+  halt.abort();
+  clearTimeout(pushTimer);
+  pushAgain = false;
+}
+
+if (typeof window !== "undefined") window.addEventListener("ps:signed-out", haltSync);
 
 /**
  * Cancel any scheduled push and wait out the one in flight, including the
@@ -315,7 +329,7 @@ async function pullOnce(): Promise<void> {
 export async function syncNow() {
   await push();
   await pull();
-  await flushQueue();
+  if (!halt.signal.aborted) await flushQueue(halt.signal);
 }
 
 /** Lift the sign-out halt. True if sync had been halted. */
