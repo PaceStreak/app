@@ -147,6 +147,7 @@ export default {
   "progress.chain.status.repaired": "repaired",
   "progress.chain.status.missed": "missed",
   "progress.chain.status.open": "in progress",
+  "progress.chain.status.paused": "paused",
   "progress.chain.repaired": "Week repaired",
   "progress.chain.training": "Training chain",
   "progress.chain.target": { one: "{count} day a week", other: "{count} days a week" },

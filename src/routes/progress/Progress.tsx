@@ -229,9 +229,10 @@ const STATUS_LABEL: Record<string, MessageKey> = {
   repaired: "progress.chain.status.repaired",
   missed: "progress.chain.status.missed",
   open: "progress.chain.status.open",
+  paused: "progress.chain.status.paused",
 };
-// An unknown status reads as the old map's missing entry did: "undefined".
-const statusLabel = (status: string) => (STATUS_LABEL[status] ? t(STATUS_LABEL[status]) : String(undefined));
+// A status this build doesn't know yet (a newer API) shows as it was sent.
+const statusLabel = (status: string) => (STATUS_LABEL[status] ? t(STATUS_LABEL[status]) : status);
 
 function ChainCard({ chain, repairAvailable }: { chain: Chain; repairAvailable: boolean }) {
   const lib = useLibrary();
