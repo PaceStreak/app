@@ -63,7 +63,7 @@ export function PageHeader({
       )}
       <div className="min-w-0 flex-1 pt-1.5">
         <h1 className="text-[1.65rem] leading-tight font-semibold tracking-[-0.02em] text-balance lg:text-[2rem]">{title}</h1>
-        {subtitle && <p className="mt-1 text-[0.95rem] text-muted">{subtitle}</p>}
+        {subtitle && <p className="mt-1 text-[0.95rem] text-muted wrap-anywhere">{subtitle}</p>}
       </div>
       {action && <div className="shrink-0 pt-1">{action}</div>}
     </header>

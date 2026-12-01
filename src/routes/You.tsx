@@ -41,7 +41,7 @@ export default function You() {
         <Avatar name={personName({ display_name: me.profile.display_name, handle: me.profile.handle ?? "" })} hue={me.profile.avatar_hue} size={64} />
         <div className="min-w-0">
           <h1 className="truncate text-2xl font-semibold tracking-tight">{name}</h1>
-          <p className="text-muted">@{me.profile.handle} · {t("you.publicProfile")}</p>
+          <p className="text-muted wrap-anywhere">@{me.profile.handle} · {t("you.publicProfile")}</p>
         </div>
       </Link>
 
