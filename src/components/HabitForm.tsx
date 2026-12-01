@@ -119,7 +119,9 @@ export function HabitFields({ draft, onChange, categories, editing }: { draft: H
               key={n}
               type="button"
               aria-pressed={draft.weekly_target === n}
-              disabled={n > countDays(draft.days_mask)}
+              // A habit being broken has no schedule (its days are hidden and
+              // dropped on save), so one picked before switching kind can't cap it.
+              disabled={draft.kind !== "quit" && n > countDays(draft.days_mask)}
               className={`chip num h-10 justify-center px-0 ${draft.weekly_target === n ? "chip-accent" : ""}`}
               onClick={() => set({ weekly_target: n })}
             >
