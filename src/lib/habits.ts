@@ -78,6 +78,7 @@ export async function setHabitDay(habit: Habit, day: string, amount: number, tod
   if (day === today && before && allDoneToday(queryClient.getQueryData<Habit[]>(["habits"]) ?? []) && !allDoneToday(before)) {
     toast.celebrate(t("habits.allDone.title"), { body: t("habits.allDone.body") });
   }
+  const beforeDetail = queryClient.getQueryData<Habit>(["habit", habit.id]);
   queryClient.setQueryData<Habit>(["habit", habit.id], (old) => {
     if (!old) return old;
     const prev = (old.days ?? []).find((d) => d.date === day);
@@ -87,7 +88,16 @@ export async function setHabitDay(habit: Habit, day: string, amount: number, tod
     days.sort((a, b) => (a.date < b.date ? -1 : 1));
     return { ...old, days, today: day === today ? { amount, done: isDone(old, amount) } : old.today };
   });
-  const result = await sendOrQueue(`/habits/${habit.id}/days/${day}`, "PUT", note === undefined ? { amount } : { amount, note: note ?? "" });
+  let result: "sent" | "queued";
+  try {
+    result = await sendOrQueue(`/habits/${habit.id}/days/${day}`, "PUT", note === undefined ? { amount } : { amount, note: note ?? "" });
+  } catch (err) {
+    // Refused (a 4xx, a 5xx): it isn't saved, so stop showing it as if it were.
+    queryClient.setQueryData(["habits"], before);
+    queryClient.setQueryData(["habit", habit.id], beforeDetail);
+    for (const key of ["habits", "habit"]) void queryClient.invalidateQueries({ queryKey: [key] });
+    throw err;
+  }
   if (result === "sent") {
     for (const key of ["habits", "habit", "stats"]) void queryClient.invalidateQueries({ queryKey: [key] });
   }

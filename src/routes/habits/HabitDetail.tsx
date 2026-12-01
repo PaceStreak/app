@@ -91,9 +91,13 @@ export default function HabitDetail() {
     }
   };
   const archive = async () => {
-    await api(`/habits/${h.id}/${h.archived ? "unarchive" : "archive"}`, { method: "POST" });
-    await refresh();
-    toast.success(h.archived ? t("habits.detail.unarchived") : t("habits.detail.archived"));
+    try {
+      await api(`/habits/${h.id}/${h.archived ? "unarchive" : "archive"}`, { method: "POST" });
+      await refresh();
+      toast.success(h.archived ? t("habits.detail.unarchived") : t("habits.detail.archived"));
+    } catch (err) {
+      toast.error(errorText(err));
+    }
   };
   const remove = async () => {
     if (!(await ask({ title: t("habits.detail.deleteTitle", { name: h.name }), body: t("habits.detail.deleteBody"), confirm: t("habits.detail.deleteConfirm"), danger: true }))) return;
@@ -135,8 +139,14 @@ export default function HabitDetail() {
     }
     const current = amounts.get(date) ?? 0;
     if (h.kind === "check") {
-      void setHabitDay(h, date, current > 0 ? 0 : 1, today);
-      if (!current) toast.success(t("habits.detail.dayDone", { date: fmtMonthDay(date) }), { action: { label: t("habits.row.addNote"), onClick: () => setSheetDay(date) }, duration: 5000 });
+      // "Done" only once it's saved (or queued): a refused day is put back.
+      setHabitDay(h, date, current > 0 ? 0 : 1, today).then(
+        (result) => {
+          if (result === "queued") toast(t("habits.day.queued"));
+          else if (!current) toast.success(t("habits.detail.dayDone", { date: fmtMonthDay(date) }), { action: { label: t("habits.row.addNote"), onClick: () => setSheetDay(date) }, duration: 5000 });
+        },
+        (err) => toast.error(errorText(err)),
+      );
       return;
     }
     setSheetDay(date);
