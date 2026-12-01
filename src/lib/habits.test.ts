@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { amountToday, isDone, moveItem, orderForToday, orderGroups, partOfDay, progressText, skillProjection, stepFor } from "./habits";
+import { amountToday, focusElapsed, isDone, moveItem, orderForToday, orderGroups, partOfDay, progressText, skillProjection, stepFor } from "./habits";
 import type { Habit } from "./types";
 
 const h = (over: Partial<Habit>) => ({ id: "x", kind: "check", daily_goal: null, unit: null, time_of_day: "anytime", position: 0, today: { amount: 0, done: false }, ...over }) as Habit;
@@ -77,5 +77,17 @@ describe("amountToday", () => {
   });
   it("falls back to today when there are no recent days", () => {
     expect(amountToday({ today: { amount: 2, done: false } }, "2026-12-01")).toBe(2);
+  });
+});
+
+describe("focusElapsed", () => {
+  it("counts nothing, not minus the wait, when Start is newer than the last tick", () => {
+    // Opened at 0, Start pressed five minutes later: the old sum showed -5:00.
+    expect(focusElapsed({ startedAt: 300_000, banked: 0 }, 0)).toBe(0);
+    expect(focusElapsed({ startedAt: 300_000, banked: 60_000 }, 0)).toBe(60_000);
+  });
+  it("adds the running stretch to what was banked", () => {
+    expect(focusElapsed({ startedAt: 1_000, banked: 60_000 }, 61_000)).toBe(120_000);
+    expect(focusElapsed({ startedAt: null, banked: 60_000 }, 999_999)).toBe(60_000);
   });
 });

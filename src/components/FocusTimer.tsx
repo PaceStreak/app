@@ -3,6 +3,7 @@ import { Pause, Play, Stop } from "./phosphor";
 import { toast } from "./toast";
 import { t } from "../lib/i18n";
 import { errorText, post } from "../lib/api";
+import { focusElapsed } from "../lib/habits";
 import { queryClient } from "../lib/queries";
 import type { Habit } from "../lib/types";
 
@@ -55,12 +56,12 @@ export function FocusTimer({ habit, today }: { habit: Habit; today: string }) {
     setState(s);
     store(habit.id, s);
   };
-  const elapsed = state.banked + (state.startedAt != null ? now - state.startedAt : 0);
+  const elapsed = focusElapsed(state, now);
   const goal = (habit.daily_goal ?? 0) * 60_000;
   const left = goal - habit.today.amount * 60_000 - elapsed;
 
   const stop = async () => {
-    const minutes = Math.floor(elapsed / 60_000);
+    const minutes = Math.floor(focusElapsed(state, Date.now()) / 60_000);
     if (minutes < 1) {
       update({ startedAt: null, banked: 0 });
       store(habit.id, null);
@@ -91,11 +92,14 @@ export function FocusTimer({ habit, today }: { habit: Habit; today: string }) {
         {goal > 0 && <p className="text-sm text-dim">{left > 0 ? t("timers.focus.toGoal", { time: clock(left) }) : t("timers.focus.goalReached")}</p>}
       </div>
       {running ? (
-        <button type="button" className="btn btn-icon" aria-label={t("timers.focus.pause")} onClick={() => update({ startedAt: null, banked: elapsed })}>
+        <button type="button" className="btn btn-icon" aria-label={t("timers.focus.pause")} onClick={() => update({ startedAt: null, banked: focusElapsed(state, Date.now()) })}>
           <Pause size={20} weight="fill" />
         </button>
       ) : (
-        <button type="button" className="btn btn-primary btn-icon" aria-label={elapsed ? t("timers.focus.resume") : t("timers.focus.start")} onClick={() => update({ startedAt: Date.now(), banked: state.banked })}>
+        <button type="button" className="btn btn-primary btn-icon" aria-label={elapsed ? t("timers.focus.resume") : t("timers.focus.start")} onClick={() => {
+          setNow(Date.now());
+          update({ startedAt: Date.now(), banked: state.banked });
+        }}>
           <Play size={20} weight="fill" />
         </button>
       )}

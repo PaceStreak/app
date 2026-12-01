@@ -53,6 +53,15 @@ export function amountToday(h: Pick<Habit, "today" | "recent">, today: string): 
   return recent.find((d) => d.date === today)?.amount ?? 0;
 }
 
+/**
+ * A focus timer's running total. `now` is the last tick, which is stale the
+ * moment Start is pressed (the clock isn't ticking while stopped), so a
+ * start later than it counts as no time yet rather than minus the wait.
+ */
+export function focusElapsed(s: { startedAt: number | null; banked: number }, now: number): number {
+  return s.banked + (s.startedAt != null ? Math.max(0, now - s.startedAt) : 0);
+}
+
 /** "3 / 6 glasses", "12 / 20 min", or nothing for a check. */
 export function progressText(h: Pick<Habit, "kind" | "daily_goal" | "unit">, amount: number): string | null {
   if (h.kind !== "count" && h.kind !== "duration") return null;
