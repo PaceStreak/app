@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ArrowDown, ArrowUp } from "./phosphor";
 import { Sheet } from "./Sheet";
 import { toast } from "./toast";
+import { t } from "../lib/i18n";
 import { api, errorText } from "../lib/api";
 import { moveItem, orderGroups } from "../lib/habits";
 import { queryClient } from "../lib/queries";
@@ -13,9 +14,9 @@ import type { Habit } from "../lib/types";
  * reader and a thumb alike, and focus follows the habit that moved.
  */
 export function HabitOrder({ habits, open, onClose }: { habits: Habit[]; open: boolean; onClose: () => void }) {
+  const [moved, setMoved] = useState<{ id: string; dir: "up" | "down" } | null>(null);
   const [groups, setGroups] = useState(() => orderGroups(habits));
   const [saving, setSaving] = useState(false);
-  const [moved, setMoved] = useState<{ id: string; dir: "up" | "down" } | null>(null);
 
   // Start from the server's order each time the sheet opens, and only then:
   // a background refetch must not undo moves made in the open sheet.
@@ -48,7 +49,7 @@ export function HabitOrder({ habits, open, onClose }: { habits: Habit[]; open: b
     try {
       await api("/habits/order", { method: "PUT", body: { ids: groups.flatMap((g) => g.habits.map((h) => h.id)) } });
       await queryClient.invalidateQueries({ queryKey: ["habits"] });
-      toast.success("Order saved");
+      toast.success(t("habits.order.saved"));
       onClose();
     } catch (err) {
       toast.error(errorText(err));
@@ -61,19 +62,19 @@ export function HabitOrder({ habits, open, onClose }: { habits: Habit[]; open: b
     <Sheet
       open={open}
       onClose={onClose}
-      title="Reorder habits"
+      title={t("habits.order.title")}
       footer={
         <>
           <button type="button" className="btn btn-secondary flex-1" onClick={onClose}>
-            Cancel
+            {t("habits.order.cancel")}
           </button>
           <button type="button" className="btn btn-primary flex-1" onClick={() => void save()} disabled={saving}>
-            {saving ? "Saving..." : "Save order"}
+            {saving ? t("habits.order.saving") : t("habits.order.save")}
           </button>
         </>
       }
     >
-      <p className="text-sm text-muted">The order here is the order on Today and on this screen, within each part of the day.</p>
+      <p className="text-sm text-muted">{t("habits.order.intro")}</p>
       {groups.map((group, g) => (
         <section key={group.key} className="mt-4" aria-labelledby={`order-group-${group.key}`}>
           <h3 id={`order-group-${group.key}`} className="mb-2 text-sm font-semibold text-dim">
@@ -90,7 +91,7 @@ export function HabitOrder({ habits, open, onClose }: { habits: Habit[]; open: b
                   className="btn btn-ghost btn-icon"
                   onClick={() => move(g, i, -1)}
                   disabled={i === 0}
-                  aria-label={`Move ${h.name} up`}
+                  aria-label={t("habits.order.up", { name: h.name })}
                 >
                   <ArrowUp size={18} />
                 </button>
@@ -100,7 +101,7 @@ export function HabitOrder({ habits, open, onClose }: { habits: Habit[]; open: b
                   className="btn btn-ghost btn-icon"
                   onClick={() => move(g, i, 1)}
                   disabled={i === group.habits.length - 1}
-                  aria-label={`Move ${h.name} down`}
+                  aria-label={t("habits.order.down", { name: h.name })}
                 >
                   <ArrowDown size={18} />
                 </button>

@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { DownloadSimple } from "./phosphor";
 import { Sheet } from "./Sheet";
 import { toast } from "./toast";
+import { t } from "../lib/i18n";
 import { api, errorText } from "../lib/api";
 import { fmtMonthDay } from "../lib/dates";
 import { queryClient } from "../lib/queries";
@@ -44,7 +45,7 @@ export function HabitImport() {
     try {
       const done = await send(file, false);
       for (const key of ["habits", "habit", "stats"]) void queryClient.invalidateQueries({ queryKey: [key] });
-      toast.success(`Imported ${done.imported_days} ${done.imported_days === 1 ? "day" : "days"}`);
+      toast.success(t("habits.import.done", { count: done.imported_days, n: String(done.imported_days) }));
       setPreview(null);
       setFile(null);
     } catch (err) {
@@ -57,26 +58,26 @@ export function HabitImport() {
   return (
     <>
       <button type="button" className="btn btn-ghost mt-2 w-full text-dim" disabled={busy} onClick={() => fileRef.current?.click()}>
-        <DownloadSimple size={18} /> Import from another app
+        <DownloadSimple size={18} /> {t("habits.import.button")}
       </button>
       <input ref={fileRef} type="file" accept=".csv,.zip,text/csv,application/zip" className="hidden" onChange={(e) => e.target.files?.[0] && void choose(e.target.files[0])} />
       {preview && (
-        <Sheet open onClose={() => setPreview(null)} title="Import habits">
+        <Sheet open onClose={() => setPreview(null)} title={t("habits.import.title")}>
           <div className="space-y-4">
             <ul className="card divide-y divide-line">
               {preview.habits.map((h) => (
                 <li key={h.name} className="px-4 py-3">
                   <p className="font-medium">{h.name}</p>
                   <p className="text-sm text-dim">
-                    {h.days} {h.days === 1 ? "day" : "days"}
-                    {h.first && h.last ? `, ${fmtMonthDay(h.first)} to ${fmtMonthDay(h.last)}` : ""} · {h.merge ? "adds to the habit you have" : "new habit"}
+                    {t("habits.import.days", { count: h.days, n: String(h.days) })}
+                    {h.first && h.last ? t("habits.import.range", { first: fmtMonthDay(h.first), last: fmtMonthDay(h.last) }) : ""} · {h.merge ? t("habits.import.merge") : t("habits.import.new")}
                   </p>
                 </li>
               ))}
             </ul>
-            <p className="text-sm text-muted">Days you've already logged here stay as they are. New habits start with a weekly target matching how often you really did them; change it any time.</p>
+            <p className="text-sm text-muted">{t("habits.import.note")}</p>
             <button type="button" className="btn btn-primary w-full" disabled={busy} onClick={() => void confirm()}>
-              Import
+              {t("habits.import.confirm")}
             </button>
           </div>
         </Sheet>
@@ -86,4 +87,4 @@ export function HabitImport() {
 }
 
 /** Supported formats, said once where the button is. */
-export const IMPORT_HINT = "Loop Habit Tracker's export, or any CSV with a Date column (year first) and either a Habit column or one column per habit.";
+export const importHint = () => t("habits.import.hint");

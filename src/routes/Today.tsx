@@ -44,7 +44,8 @@ import { localWeek } from "../lib/training";
 import type { Challenge, CoachNote, Plan } from "../lib/types";
 import { useProfilePatch } from "./settings/useProfilePatch";
 import { useLog } from "../shell/LogContext";
-import { plural } from "../lib/units";
+import { t } from "../lib/i18n";
+import { rich } from "../lib/i18n-rich";
 
 const ICONS: Record<CoachCard["icon"], ReactNode> = {
   flame: <Fire weight="fill" />,
@@ -94,13 +95,15 @@ export default function Today() {
   );
   const challenges = useQuery({
     queryKey: ["challenges"],
-    queryFn: () => api<Challenge[]>("/challenges"),
+    queryFn: () => {
+      return api<Challenge[]>("/challenges");
+    },
     enabled: me.social_allowed,
   });
-  const plan = useQuery({ queryKey: ["plan-active"], queryFn: () => api<Plan | null>("/plans/active") });
+  const plan = useQuery({ queryKey: ["plan-active"], queryFn: () => { return api<Plan | null>("/plans/active"); } });
   const routines = useRoutines();
   const [adjusting, setAdjusting] = useState(false);
-  const coach = useQuery({ queryKey: ["coach"], queryFn: () => api<{ notes: CoachNote[] }>("/coach/today"), staleTime: 10 * 60_000 });
+  const coach = useQuery({ queryKey: ["coach"], queryFn: () => { return api<{ notes: CoachNote[] }>("/coach/today"); }, staleTime: 10 * 60_000 });
   const firstFortnight = useMemo(() => {
     const from = me.profile.onboarded_at?.slice(0, 10);
     if (!from) return undefined;
@@ -108,15 +111,15 @@ export default function Today() {
     const days = new Set((workouts ?? []).filter((w) => !w.deleted_at && w.local_date >= from && w.local_date <= until).map((w) => w.local_date));
     return { days: days.size, open: today <= until };
   }, [me.profile.onboarded_at, workouts, today]);
-  const plannedToday = plan.data?.today.find((p) => p.status === "today") ?? null;
   const [active, setActive] = useState<{ startedAt: string; title: string } | null>(null);
   const [installable, setInstallable] = useState(canInstall());
   const [pushOffer, setPushOffer] = useState(false);
   const [, bump] = useState(0);
+  const plannedToday = plan.data?.today.find((p) => p.status === "today") ?? null;
 
   useEffect(() => {
     void kvGet<{ started_at: string; title: string | null }>("active-workout").then((w) =>
-      setActive(w ? { startedAt: w.started_at, title: w.title || "Your workout" } : null),
+      setActive(w ? { startedAt: w.started_at, title: w.title || t("today.activeWorkout") } : null),
     );
   }, []);
   useEffect(() => onInstallChange(() => setInstallable(canInstall())), []);
@@ -169,20 +172,20 @@ export default function Today() {
           break;
         case "repair":
           await api(`/chains/${action.chainId}/repair`, { body: { week_start: action.week } });
-          toast.success("Week repaired", { body: "It's back in your streak. Next repair: next month." });
+          toast.success(t("today.repaired"), { body: t("today.repairedBody") });
           await queryClient.invalidateQueries({ queryKey: ["stats"] });
           break;
         case "install": {
           const result = await install();
-          if (result === "ios") toast("Tap Share, then Add to Home Screen", { duration: 8000 });
+          if (result === "ios") toast(t("today.installIos"), { duration: 8000 });
           setInstallable(canInstall());
           break;
         }
         case "push": {
           if (!me.push_public_key) break;
           const result = await enablePush(me.push_public_key);
-          if (result === "granted") toast.success("Nudges are on", { body: "Change what you get in Settings." });
-          else if (result === "denied") toast("Notifications are blocked in your browser settings");
+          if (result === "granted") toast.success(t("today.pushOn"), { body: t("today.pushOnBody") });
+          else if (result === "denied") toast(t("today.pushBlocked"));
           setPushOffer(false);
           break;
         }
@@ -191,13 +194,13 @@ export default function Today() {
           navigate(`/verify-email?email=${encodeURIComponent(me.user.email)}`);
           break;
         case "timezone":
-          await patchProfile({ timezone: action.timezone }, `Now on ${placeName(action.timezone)} time`);
+          await patchProfile({ timezone: action.timezone }, t("today.timezone", { place: placeName(action.timezone) }));
           await queryClient.invalidateQueries({ queryKey: ["stats"] });
           break;
         case "cancel-deletion":
           await api("/me/delete/cancel", { method: "POST" });
           await reloadMe();
-          toast.success("Your account is staying");
+          toast.success(t("today.deletionCancelled"));
           break;
       }
     } catch (err) {
@@ -217,7 +220,7 @@ export default function Today() {
   const lifeWeeks = stats.data?.life?.current ?? main?.current ?? 0;
   const firstName = (me.profile.display_name || me.profile.handle || "").split(/\s+/)[0];
   const hour = new Date().getHours();
-  const greeting = hour < 5 ? "Still up" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  const greeting = hour < 5 ? t("today.greeting.late") : hour < 12 ? t("today.greeting.morning") : hour < 18 ? t("today.greeting.afternoon") : t("today.greeting.evening");
   const ready = stats.seeded && workouts;
 
   return (
@@ -235,21 +238,17 @@ export default function Today() {
         <div className="flex flex-wrap items-center gap-2">
           <span className="chip chip-flame h-8 px-3 text-sm">
             <Fire size={15} weight="fill" aria-hidden />{" "}
-            {lifeWeeks > 0 ? (
-              <>
-                <span className="num">{lifeWeeks}</span> {lifeWeeks === 1 ? "week" : "weeks"} unbroken
-              </>
-            ) : (
-              "Streak starts this week"
-            )}
+            {lifeWeeks > 0
+              ? rich("today.unbroken", { n: (text) => <span className="num">{text}</span> }, { count: lifeWeeks, weeks: String(lifeWeeks) })
+              : t("today.streakStarts")}
           </span>
           {gamified && stats.data && (
             <Link to="/progress/xp" className="chip h-8 px-3 text-sm">
-              Level {stats.data.level.level}
+              {t("today.level", { level: String(stats.data.level.level) })}
             </Link>
           )}
           <button type="button" className="btn btn-primary btn-sm hidden sm:inline-flex lg:hidden" onClick={() => openLog()}>
-            Log a session
+            {t("today.log")}
           </button>
         </div>
       </header>
@@ -269,9 +268,9 @@ export default function Today() {
               {recent.length > 0 && (
                 <section>
                   <div className="mb-3 flex items-baseline justify-between">
-                    <h2 className="text-[1.1rem] font-bold">Recent sessions</h2>
+                    <h2 className="text-[1.1rem] font-bold">{t("today.recent")}</h2>
                     <Link to="/history" className="text-sm font-semibold text-accent-text">
-                      All sessions
+                      {t("today.allSessions")}
                     </Link>
                   </div>
                   <div className="card divide-y divide-line overflow-hidden">
@@ -285,25 +284,25 @@ export default function Today() {
           )}
         </div>
 
-        <aside className="today-side" aria-label="Your week">
+        <aside className="today-side" aria-label={t("today.yourWeek")}>
           {ready && (
             <>
               <section className="card p-4 sm:p-5">
-                <h2 className="text-sm font-semibold text-dim">Training this week</h2>
+                <h2 className="text-sm font-semibold text-dim">{t("today.trainingWeek")}</h2>
                 <p className="num mt-1 text-3xl font-extrabold tracking-tight">
                   {Math.max(week.count, main?.this_week_days ?? 0)}
-                  <span className="text-lg font-semibold text-dim"> / {main?.this_week_target ?? 3} days</span>
+                  <span className="text-lg font-semibold text-dim"> {t("today.ofDays", { target: String(main?.this_week_target ?? 3) })}</span>
                 </p>
                 <div className="mt-3">
                   <WeekDots dots={week.dots} />
                 </div>
                 <button type="button" className="btn btn-secondary mt-4 w-full" onClick={() => openLog()}>
-                  <Play size={16} weight="fill" /> Log a session
+                  <Play size={16} weight="fill" /> {t("today.log")}
                 </button>
               </section>
               {cards.length > 1 && (
-                <section aria-label="Suggestions" className="space-y-2">
-                  <h2 className="text-sm font-semibold text-dim">Suggestions</h2>
+                <section aria-label={t("today.suggestions")} className="space-y-2">
+                  <h2 className="text-sm font-semibold text-dim">{t("today.suggestions")}</h2>
                   {cards.slice(1, 3).map((c) => (
                     <SmallCard key={c.id} card={c} onAction={run} onDismiss={dismiss} />
                   ))}
@@ -317,9 +316,9 @@ export default function Today() {
               {stats.data && stats.data.totals.sessions > 0 && (
                 <Link to="/progress" className="press card block p-4 sm:p-5">
                   <div className="mb-3 flex items-baseline justify-between">
-                    <h2 className="font-bold">The year so far</h2>
+                    <h2 className="font-bold">{t("today.year")}</h2>
                     <span className="num text-sm text-dim">
-                      {plural(stats.data.totals.active_days, "day")} · best {main?.longest ?? 0} wk
+                      {t("today.yearDays", { count: stats.data.totals.active_days, n: String(stats.data.totals.active_days) })} · {t("today.yearBest", { n: String(main?.longest ?? 0) })}
                     </span>
                   </div>
                   <Heatmap
@@ -370,8 +369,8 @@ function CoachStack({
   // array cancelled the timer and left the old card stuck over the new one.
   useEffect(() => {
     if (!leaving) return;
-    const t = setTimeout(() => setLeaving(null), 520);
-    return () => clearTimeout(t);
+    const id = setTimeout(() => setLeaving(null), 520);
+    return () => clearTimeout(id);
   }, [leaving]);
 
   if (!lead) return null;
@@ -420,7 +419,7 @@ function LeadCard({ card, onAction, onDismiss }: { card: CoachCard; onAction: (a
           <p className="mt-1.5 line-clamp-3 max-w-[52ch] text-[0.95rem] text-muted sm:line-clamp-none">{card.body}</p>
         </div>
         {card.dismissible && (
-          <button type="button" aria-label="Dismiss" className="btn btn-ghost btn-icon -mt-2 -mr-2 shrink-0 text-dim" onClick={() => onDismiss(card)}>
+          <button type="button" aria-label={t("today.dismiss")} className="btn btn-ghost btn-icon -mt-2 -mr-2 shrink-0 text-dim" onClick={() => onDismiss(card)}>
             <X size={18} />
           </button>
         )}
@@ -445,7 +444,7 @@ function SmallCard({ card, onAction, onDismiss }: { card: CoachCard; onAction: (
         <span className="line-clamp-1 text-sm text-dim">{card.body}</span>
       </button>
       {card.dismissible ? (
-        <button type="button" aria-label="Dismiss" className="btn btn-ghost btn-icon btn-sm text-dim" onClick={() => onDismiss(card)}>
+        <button type="button" aria-label={t("today.dismiss")} className="btn btn-ghost btn-icon btn-sm text-dim" onClick={() => onDismiss(card)}>
           <X size={16} />
         </button>
       ) : (

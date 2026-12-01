@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router";
 import { AddHabit } from "../../components/HabitForm";
-import { HabitImport, IMPORT_HINT } from "../../components/HabitImport";
+import { HabitImport, importHint } from "../../components/HabitImport";
 import { HabitOrder } from "../../components/HabitOrder";
 import { HabitRoutines } from "../../components/HabitRoutines";
 import { HabitRow } from "../../components/HabitRow";
@@ -14,6 +14,7 @@ import { TIMES } from "../../lib/habits";
 import { useHabitCatalog, useHabits, useStats } from "../../lib/queries";
 import { useMe } from "../../lib/session";
 import type { Habit } from "../../lib/types";
+import { t } from "../../lib/i18n";
 
 /**
  * Every habit, grouped by when in the day it happens, each doable from here.
@@ -29,7 +30,7 @@ export default function Habits() {
   const [adding, setAdding] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
   const [ordering, setOrdering] = useState(false);
-  const archived = useQuery({ queryKey: ["habits", "archived"], queryFn: () => api<Habit[]>("/habits?archived=true"), enabled: showArchived });
+  const archived = useQuery({ queryKey: ["habits", "archived"], queryFn: () => { return api<Habit[]>("/habits?archived=true"); }, enabled: showArchived });
 
   if (habits.isError && !habits.data) return <ErrorState error={habits.error} onRetry={() => void habits.refetch()} />;
   const list = habits.data ?? [];
@@ -40,12 +41,12 @@ export default function Habits() {
   return (
     <div>
       <PageHeader
-        title="Habits"
+        title={t("habits.list.title")}
         back="/you"
-        subtitle="Anything worth doing regularly. Each keeps its own weekly streak."
+        subtitle={t("habits.list.subtitle")}
         action={
           <button type="button" className="btn btn-primary btn-sm" onClick={() => setAdding(true)}>
-            <Plus size={16} /> Add
+            <Plus size={16} /> {t("habits.list.add")}
           </button>
         }
       />
@@ -54,9 +55,9 @@ export default function Habits() {
         <Link to="/settings/training#life" className="press card mt-4 flex items-center gap-3 p-4">
           <Fire size={24} weight="fill" className="shrink-0 text-flame" aria-hidden />
           <span className="min-w-0 flex-1">
-            <span className="block font-semibold">Whole-life streak: {life.current} {life.current === 1 ? "week" : "weeks"}</span>
+            <span className="block font-semibold">{t("habits.list.life", { count: life.current, n: String(life.current) })}</span>
             <span className="block text-sm text-dim">
-              {life.this_week_days} of {life.target} days this week with any training or habit
+              {t("habits.list.lifeWeek", { days: String(life.this_week_days), target: String(life.target) })}
             </span>
           </span>
         </Link>
@@ -67,16 +68,16 @@ export default function Habits() {
       ) : list.length === 0 ? (
         <Empty
           icon={<Sparkle size={26} />}
-          title="No habits yet"
-          body="Reading, water, a language, meditation, calling home, or something you're giving up. Start with one or two."
+          title={t("habits.list.emptyTitle")}
+          body={t("habits.list.emptyBody")}
         />
       ) : (
         <>
-          {TIMES.map((t) => {
-            const group = doing.filter((h) => h.time_of_day === t.value);
+          {TIMES.map((time) => {
+            const group = doing.filter((h) => h.time_of_day === time.value);
             if (!group.length) return null;
             return (
-              <Section key={t.value} title={t.label}>
+              <Section key={time.value} title={time.label}>
                 <div className="card divide-y divide-line">
                   {group.map((h) => (
                     <HabitRow key={h.id} habit={h} today={today} />
@@ -87,30 +88,30 @@ export default function Habits() {
           })}
           <HabitRoutines habits={list} today={today} />
           {breaking.length > 0 && (
-            <Section title="Breaking">
+            <Section title={t("habits.group.quit")}>
               <div className="card divide-y divide-line">
                 {breaking.map((h) => (
                   <HabitRow key={h.id} habit={h} today={today} />
                 ))}
               </div>
-              <p className="field-hint">Private, like every habit. A slip is logged, not punished; what counts is most days.</p>
+              <p className="field-hint">{t("habits.list.breakingHint")}</p>
             </Section>
           )}
         </>
       )}
 
       <button type="button" className="btn btn-secondary mt-6 w-full" onClick={() => setAdding(true)}>
-        <Plus size={18} /> Add a habit
+        <Plus size={18} /> {t("habits.list.addHabit")}
       </button>
       {list.length > 1 && (
         <button type="button" className="btn btn-secondary mt-2 w-full" onClick={() => setOrdering(true)}>
-          Reorder habits
+          {t("habits.list.reorder")}
         </button>
       )}
       <HabitImport />
-      <p className="field-hint text-center">{IMPORT_HINT}</p>
+      <p className="field-hint text-center">{importHint()}</p>
       <button type="button" className="btn btn-ghost mt-2 w-full text-dim" onClick={() => setShowArchived(!showArchived)}>
-        {showArchived ? "Hide archived habits" : "Show archived habits"}
+        {showArchived ? t("habits.list.hideArchived") : t("habits.list.showArchived")}
       </button>
       {showArchived && (
         <ul className="card mt-2 divide-y divide-line">
@@ -123,7 +124,7 @@ export default function Habits() {
                 </Link>
               </li>
             ))}
-          {archived.data && !archived.data.some((h) => h.archived) && <li className="px-4 py-3 text-sm text-dim">Nothing archived.</li>}
+          {archived.data && !archived.data.some((h) => h.archived) && <li className="px-4 py-3 text-sm text-dim">{t("habits.list.noArchived")}</li>}
         </ul>
       )}
       <HabitOrder habits={list} open={ordering} onClose={() => setOrdering(false)} />

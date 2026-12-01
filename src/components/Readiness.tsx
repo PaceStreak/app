@@ -6,11 +6,12 @@ import { queryClient } from "../lib/queries";
 import { sendOrQueue } from "../lib/requests";
 import type { ReadinessEntry } from "../lib/types";
 import { X } from "./phosphor";
+import { t } from "../lib/i18n";
 
 const QUESTIONS = [
-  { key: "sleep", label: "Sleep", low: "Rough", high: "Great" },
-  { key: "energy", label: "Energy", low: "Flat", high: "Buzzing" },
-  { key: "soreness", label: "Soreness", low: "None", high: "Very sore" },
+  { key: "sleep", label: "today.readiness.sleep", low: "today.readiness.sleepLow", high: "today.readiness.sleepHigh" },
+  { key: "energy", label: "today.readiness.energy", low: "today.readiness.energyLow", high: "today.readiness.energyHigh" },
+  { key: "soreness", label: "today.readiness.soreness", low: "today.readiness.sorenessLow", high: "today.readiness.sorenessHigh" },
 ] as const;
 
 /** 1 (low) to 5 (good), with soreness turned the right way round. */
@@ -24,7 +25,7 @@ function readinessScore(r: Pick<ReadinessEntry, "sleep" | "energy" | "soreness">
  * Wearables aren't an option here, so it's three taps instead.
  */
 export function ReadinessCard({ today, onAdjust }: { today: string; onAdjust: () => void }) {
-  const q = useQuery({ queryKey: ["readiness"], queryFn: () => api<ReadinessEntry[]>("/readiness?days=14") });
+  const q = useQuery({ queryKey: ["readiness"], queryFn: () => { return api<ReadinessEntry[]>("/readiness?days=14"); } });
   const [answers, setAnswers] = useState<Partial<Record<(typeof QUESTIONS)[number]["key"], number>>>({});
   const [, bump] = useState(0);
   const [open, setOpen] = useState(false);
@@ -36,19 +37,19 @@ export function ReadinessCard({ today, onAdjust }: { today: string; onAdjust: ()
     const score = readinessScore(todays);
     const low = score <= 2.4;
     return (
-      <section className="card flex items-start gap-3 p-4 text-sm" aria-label="How you're feeling today">
+      <section className="card flex items-start gap-3 p-4 text-sm" aria-label={t("today.readiness.feeling")}>
         <div className="min-w-0 flex-1">
-          <p className="font-semibold">{low ? "Running low today" : score >= 4 ? "Feeling good today" : "A normal day"}</p>
+          <p className="font-semibold">{low ? t("today.readiness.low") : score >= 4 ? t("today.readiness.good") : t("today.readiness.normal")}</p>
           <p className="text-muted">
-            {low ? "An easier session, or rest, is a fine call. The week only needs its days." : "Train as planned, and listen to how the warm-up feels."}
+            {low ? t("today.readiness.lowBody") : t("today.readiness.normalBody")}
           </p>
           {low && (
             <button type="button" className="btn btn-secondary btn-sm mt-3" onClick={onAdjust}>
-              Adjust today
+              {t("today.readiness.adjust")}
             </button>
           )}
         </div>
-        <button type="button" aria-label="Hide" className="btn btn-ghost btn-icon btn-sm text-dim" onClick={() => { prefs.dismiss(dismissKey); bump((n) => n + 1); }}>
+        <button type="button" aria-label={t("today.readiness.hide")} className="btn btn-ghost btn-icon btn-sm text-dim" onClick={() => { prefs.dismiss(dismissKey); bump((n) => n + 1); }}>
           <X size={16} />
         </button>
       </section>
@@ -57,15 +58,15 @@ export function ReadinessCard({ today, onAdjust }: { today: string; onAdjust: ()
 
   if (!open) {
     return (
-      <section className="card flex items-center gap-3 p-3.5 pl-4" aria-label="Morning check-in">
+      <section className="card flex items-center gap-3 p-3.5 pl-4" aria-label={t("today.readiness.checkIn")}>
         <div className="min-w-0 flex-1">
-          <p className="font-semibold">How are you today?</p>
-          <p className="text-sm text-dim">Three taps. Only you see it.</p>
+          <p className="font-semibold">{t("today.readiness.prompt")}</p>
+          <p className="text-sm text-dim">{t("today.readiness.promptBody")}</p>
         </div>
         <button type="button" className="btn btn-secondary btn-sm" onClick={() => setOpen(true)}>
-          Check in
+          {t("today.readiness.start")}
         </button>
-        <button type="button" aria-label="Not today" className="btn btn-ghost btn-icon btn-sm text-dim" onClick={() => { prefs.dismiss(dismissKey); bump((n) => n + 1); }}>
+        <button type="button" aria-label={t("today.readiness.notToday")} className="btn btn-ghost btn-icon btn-sm text-dim" onClick={() => { prefs.dismiss(dismissKey); bump((n) => n + 1); }}>
           <X size={16} />
         </button>
       </section>
@@ -79,13 +80,13 @@ export function ReadinessCard({ today, onAdjust }: { today: string; onAdjust: ()
   };
 
   return (
-    <section className="card p-4" aria-label="Morning check-in">
+    <section className="card p-4" aria-label={t("today.readiness.checkIn")}>
       <div className="mb-3 flex items-start justify-between gap-3">
         <div>
-          <p className="font-semibold">How are you today?</p>
-          <p className="text-sm text-dim">Three taps. Only you see it.</p>
+          <p className="font-semibold">{t("today.readiness.prompt")}</p>
+          <p className="text-sm text-dim">{t("today.readiness.promptBody")}</p>
         </div>
-        <button type="button" aria-label="Not today" className="btn btn-ghost btn-icon btn-sm text-dim" onClick={() => { prefs.dismiss(dismissKey); bump((n) => n + 1); }}>
+        <button type="button" aria-label={t("today.readiness.notToday")} className="btn btn-ghost btn-icon btn-sm text-dim" onClick={() => { prefs.dismiss(dismissKey); bump((n) => n + 1); }}>
           <X size={16} />
         </button>
       </div>
@@ -93,9 +94,9 @@ export function ReadinessCard({ today, onAdjust }: { today: string; onAdjust: ()
         {QUESTIONS.map((qq) => (
           <fieldset key={qq.key}>
             <legend className="mb-1 flex w-full justify-between text-sm">
-              <span className="font-medium">{qq.label}</span>
+              <span className="font-medium">{t(qq.label)}</span>
               <span className="text-xs text-dim">
-                {qq.low} to {qq.high}
+                {t("today.readiness.range", { low: t(qq.low), high: t(qq.high) })}
               </span>
             </legend>
             <div className="grid grid-cols-5 gap-1.5">
@@ -104,7 +105,7 @@ export function ReadinessCard({ today, onAdjust }: { today: string; onAdjust: ()
                   key={v}
                   type="button"
                   aria-pressed={answers[qq.key] === v}
-                  aria-label={`${qq.label} ${v} of 5`}
+                  aria-label={t("today.readiness.value", { label: t(qq.label), value: String(v) })}
                   className={`chip num h-9 justify-center ${answers[qq.key] === v ? "chip-accent" : ""}`}
                   onClick={() => setAnswers((a) => ({ ...a, [qq.key]: v }))}
                 >
@@ -116,7 +117,7 @@ export function ReadinessCard({ today, onAdjust }: { today: string; onAdjust: ()
         ))}
       </div>
       <button type="button" className="btn btn-secondary mt-4 w-full" disabled={!done} onClick={() => void save()}>
-        Save
+        {t("today.readiness.save")}
       </button>
     </section>
   );

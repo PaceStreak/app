@@ -10,6 +10,7 @@ import { useConfirm } from "./Confirm";
 import { HabitDaySheet } from "./HabitDaySheet";
 import { Check, Fire, Plus } from "./phosphor";
 import { toast } from "./toast";
+import { t } from "../lib/i18n";
 
 const initial = new Intl.DateTimeFormat(undefined, { weekday: "narrow", timeZone: "UTC" });
 
@@ -34,12 +35,12 @@ export function HabitRow({ habit, today, strip = true }: { habit: Habit; today: 
       const result = await setHabitDay(habit, day, Math.max(0, Math.round(next * 100) / 100), today);
       const finished = !isDone(habit, was) && isDone(habit, next) && habit.kind !== "quit";
       if (finished) haptic([10, 30, 14]);
-      if (result === "queued") toast("Saved on this phone. It syncs when you're back online.");
+      if (result === "queued") toast(t("habits.day.queued"));
       else if (finished || (habit.kind === "quit" && next > was)) {
-        toast.success(habit.kind === "quit" ? "Slip logged" : `${habit.name}: done`, { action: { label: "Add a note", onClick: () => setSheetDay(day) }, duration: 5000 });
+        toast.success(habit.kind === "quit" ? t("habits.row.slipLogged") : t("habits.row.done", { name: habit.name }), { action: { label: t("habits.row.addNote"), onClick: () => setSheetDay(day) }, duration: 5000 });
       }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "That didn't save");
+      toast.error(err instanceof Error ? err.message : t("habits.day.notSaved"));
     } finally {
       setBusy(false);
     }
@@ -48,9 +49,9 @@ export function HabitRow({ habit, today, strip = true }: { habit: Habit; today: 
   const slip = async () => {
     if (
       !(await ask({
-        title: "Log a slip for today?",
-        body: "It happens. The streak is about most days, not perfect ones, and the clean-day count starts again from tomorrow.",
-        confirm: "Log it",
+        title: t("habits.row.slipTitle"),
+        body: t("habits.row.slipBody"),
+        confirm: t("habits.row.slipConfirm"),
       }))
     )
       return;
@@ -77,15 +78,15 @@ export function HabitRow({ habit, today, strip = true }: { habit: Habit; today: 
   const progress = progressText(habit, amount);
   const streakText =
     habit.kind === "quit"
-      ? `${habit.clean_run ?? 0} ${habit.clean_run === 1 ? "day" : "days"} clean`
-      : `${habit.streak.this_week_days}/${habit.streak.this_week_target} this week`;
+      ? t("habits.row.clean", { count: habit.clean_run ?? 0, n: String(habit.clean_run ?? 0) })
+      : t("habits.row.thisWeek", { days: String(habit.streak.this_week_days), target: String(habit.streak.this_week_target) });
   const recent = (habit.recent ?? []).filter((d) => d.date >= habit.started_on);
 
   return (
     <div className="relative overflow-hidden">
       {gestures.dx !== 0 && (
         <div aria-hidden className={`absolute inset-0 flex items-center px-5 text-sm font-semibold ${gestures.dx > 0 ? "justify-start bg-accent text-accent-ink" : "justify-end bg-surface-3 text-ink"} ${gestures.armed ? "" : "opacity-70"}`}>
-          {gestures.dx > 0 ? (done ? "Already done" : "Done") : "Set amount"}
+          {gestures.dx > 0 ? (done ? t("habits.row.alreadyDone") : t("habits.row.swipeDone")) : t("habits.row.setAmount")}
         </div>
       )}
     <div className={`relative bg-surface px-4 py-3 ${gestures.dx === 0 ? "transition-transform duration-200 motion-reduce:transition-none" : ""}`} style={{ transform: gestures.dx ? `translateX(${gestures.dx}px)` : undefined, touchAction: "pan-y" }} {...gestures.handlers}>
@@ -100,7 +101,7 @@ export function HabitRow({ habit, today, strip = true }: { habit: Habit; today: 
           <span className="num flex items-center gap-1.5 text-sm text-dim">
             {habit.streak.current > 0 && (
               <>
-                <Fire size={13} weight="fill" className="text-flame" aria-hidden /> {habit.streak.current} wk ·
+                <Fire size={13} weight="fill" className="text-flame" aria-hidden /> {t("habits.row.streak", { n: String(habit.streak.current) })}
               </>
             )}{" "}
             {measured ? (
@@ -113,7 +114,7 @@ export function HabitRow({ habit, today, strip = true }: { habit: Habit; today: 
           </span>
         </div>
         {habit.kind === "check" && (
-          <button type="button" disabled={busy} className="set-check press size-11 shrink-0" aria-pressed={done} aria-label={done ? `${habit.name}: done. Tap to undo.` : `Mark ${habit.name} done`} onClick={() => void set(today, done ? 0 : 1, amount)}>
+          <button type="button" disabled={busy} className="set-check press size-11 shrink-0" aria-pressed={done} aria-label={done ? t("habits.row.undo", { name: habit.name }) : t("habits.row.mark", { name: habit.name })} onClick={() => void set(today, done ? 0 : 1, amount)}>
             <Check size={20} weight="bold" />
           </button>
         )}
@@ -123,7 +124,7 @@ export function HabitRow({ habit, today, strip = true }: { habit: Habit; today: 
             disabled={busy}
             className="set-check press size-11 shrink-0"
             aria-pressed={done}
-            aria-label={done ? `${habit.name}: goal met. Set the amount` : `Add ${stepFor(habit)} ${habit.kind === "duration" ? "minutes" : (habit.unit ?? "")} to ${habit.name}`}
+            aria-label={done ? t("habits.row.goalMet", { name: habit.name }) : t("habits.row.add", { step: String(stepFor(habit)), unit: habit.kind === "duration" ? t("habits.row.minutes") : (habit.unit ?? ""), name: habit.name })}
             onClick={() => (done ? setSheetDay(today) : void set(today, amount + stepFor(habit), amount))}
           >
             {done ? <Check size={20} weight="bold" /> : <Plus size={20} weight="bold" />}
@@ -131,12 +132,12 @@ export function HabitRow({ habit, today, strip = true }: { habit: Habit; today: 
         )}
         {habit.kind === "quit" && (
           <button type="button" disabled={busy} className="btn btn-ghost btn-sm shrink-0 text-dim" onClick={() => void slip()}>
-            {amount > 0 ? `Slipped${amount > 1 ? ` ×${amount}` : ""}` : "I slipped"}
+            {amount > 0 ? (amount > 1 ? t("habits.row.slippedTimes", { n: String(amount) }) : t("habits.row.slipped")) : t("habits.row.slip")}
           </button>
         )}
       </div>
       {strip && recent.length > 1 && (
-        <div className="mt-2.5 flex gap-1.5 pl-13" role="group" aria-label={`${habit.name}, the last seven days`}>
+        <div className="mt-2.5 flex gap-1.5 pl-13" role="group" aria-label={t("habits.row.lastSeven", { name: habit.name })}>
           {recent.map((d) => {
             const isToday = d.date === today;
             const ok = isDone(habit, d.amount);
@@ -148,7 +149,10 @@ export function HabitRow({ habit, today, strip = true }: { habit: Habit; today: 
                 type="button"
                 disabled={busy}
                 onClick={() => tapDay(d.date, d.amount)}
-                aria-label={`${fmtFullDay(d.date)}: ${slipped ? "slipped" : ok ? "done" : partial ? "partly done" : "not done"}${d.note ? ", has a note" : ""}`}
+                aria-label={t(d.note ? "habits.row.dayWithNote" : "habits.row.day", {
+                  date: fmtFullDay(d.date),
+                  state: slipped ? t("habits.state.slipped") : ok ? t("habits.state.done") : partial ? t("habits.state.partlyDone") : t("habits.state.notDone"),
+                })}
                 className={`press relative flex h-8 max-w-10 flex-1 items-center justify-center rounded-sm border text-[0.72rem] font-semibold ${
                   isToday ? "border-accent text-accent-text" : "border-line text-dim"
                 }`}

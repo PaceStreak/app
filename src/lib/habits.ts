@@ -2,13 +2,15 @@ import { addDays } from "./dates";
 import { queryClient } from "./queries";
 import { sendOrQueue } from "./requests";
 import { toast } from "../components/toast";
+import { t } from "./i18n";
 import type { Habit, TimeOfDay } from "./types";
 
-export const TIMES: { value: TimeOfDay; label: string }[] = [
-  { value: "morning", label: "Morning" },
-  { value: "afternoon", label: "Afternoon" },
-  { value: "evening", label: "Evening" },
-  { value: "anytime", label: "Any time" },
+// Labels are getters so they're read in the current language, not frozen at load.
+export const TIMES: { value: TimeOfDay; readonly label: string }[] = [
+  { value: "morning", get label() { return t("habits.time.morning"); } },
+  { value: "afternoon", get label() { return t("habits.time.afternoon"); } },
+  { value: "evening", get label() { return t("habits.time.evening"); } },
+  { value: "anytime", get label() { return t("habits.time.anytime"); } },
 ];
 
 /** Which part of the day it is now, to put those habits first. */
@@ -41,7 +43,7 @@ export function isDone(h: Pick<Habit, "kind" | "daily_goal">, amount: number): b
 /** "3 / 6 glasses", "12 / 20 min", or nothing for a check. */
 export function progressText(h: Pick<Habit, "kind" | "daily_goal" | "unit">, amount: number): string | null {
   if (h.kind !== "count" && h.kind !== "duration") return null;
-  const unit = h.kind === "duration" ? "min" : (h.unit ?? "");
+  const unit = h.kind === "duration" ? t("habits.unit.min") : (h.unit ?? "");
   return `${fmt(amount)} / ${fmt(h.daily_goal ?? 1)} ${unit}`.trim();
 }
 
@@ -74,7 +76,7 @@ export async function setHabitDay(habit: Habit, day: string, amount: number, tod
     ),
   );
   if (day === today && before && allDoneToday(queryClient.getQueryData<Habit[]>(["habits"]) ?? []) && !allDoneToday(before)) {
-    toast.celebrate("Every habit done today", { body: "That's the whole list. See you tomorrow." });
+    toast.celebrate(t("habits.allDone.title"), { body: t("habits.allDone.body") });
   }
   queryClient.setQueryData<Habit>(["habit", habit.id], (old) => {
     if (!old) return old;
@@ -137,8 +139,8 @@ export function orderGroups(habits: Habit[]): { key: string; label: string; habi
   const sorted = [...habits].sort((a, b) => a.position - b.position);
   const doing = sorted.filter((h) => h.kind !== "quit");
   return [
-    ...TIMES.map((t) => ({ key: t.value, label: t.label, habits: doing.filter((h) => h.time_of_day === t.value) })),
-    { key: "quit", label: "Breaking", habits: sorted.filter((h) => h.kind === "quit") },
+    ...TIMES.map((time) => ({ key: time.value, label: time.label, habits: doing.filter((h) => h.time_of_day === time.value) })),
+    { key: "quit", label: t("habits.group.quit"), habits: sorted.filter((h) => h.kind === "quit") },
   ].filter((g) => g.habits.length > 0);
 }
 

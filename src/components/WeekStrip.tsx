@@ -1,9 +1,18 @@
+import { t, type MessageKey } from "../lib/i18n";
+
 /**
  * The last N weeks as small marks, oldest first, always N wide: weeks before
  * the history starts are drawn as faint placeholders, so one week of data is
  * one mark in a row of twelve, not a single stretched box.
  */
-const LABEL: Record<string, string> = { kept: "kept", missed: "missed", paused: "paused", open: "in progress", frozen: "frozen", repaired: "repaired" };
+const LABEL: Record<string, MessageKey | undefined> = {
+  kept: "today.weekStrip.kept",
+  missed: "today.weekStrip.missed",
+  paused: "today.weekStrip.paused",
+  open: "today.weekStrip.open",
+  frozen: "today.weekStrip.frozen",
+  repaired: "today.weekStrip.repaired",
+};
 
 export function WeekStrip({ weeks, slots = 12, label }: { weeks: string[]; slots?: number; label: string }) {
   const shown = weeks.slice(-slots);
@@ -15,7 +24,7 @@ export function WeekStrip({ weeks, slots = 12, label }: { weeks: string[]; slots
       ))}
       {shown.map((w, i) => (
         <li key={i} className={`week-mark is-${w}`}>
-          <span className="sr-only">{LABEL[w] ?? w}</span>
+          <span className="sr-only">{LABEL[w] ? t(LABEL[w]) : w}</span>
         </li>
       ))}
     </ol>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Pause, Play, Stop } from "./phosphor";
 import { toast } from "./toast";
+import { t } from "../lib/i18n";
 import { errorText, post } from "../lib/api";
 import { queryClient } from "../lib/queries";
 import type { Habit } from "../lib/types";
@@ -46,8 +47,8 @@ export function FocusTimer({ habit, today }: { habit: Habit; today: string }) {
 
   useEffect(() => {
     if (!running) return;
-    const t = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(t);
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
   }, [running]);
 
   const update = (s: State) => {
@@ -63,7 +64,7 @@ export function FocusTimer({ habit, today }: { habit: Habit; today: string }) {
     if (minutes < 1) {
       update({ startedAt: null, banked: 0 });
       store(habit.id, null);
-      toast("Under a minute, so nothing was added");
+      toast(t("timers.focus.underMinute"));
       return;
     }
     setBusy(true);
@@ -72,7 +73,7 @@ export function FocusTimer({ habit, today }: { habit: Habit; today: string }) {
       setState({ startedAt: null, banked: 0 });
       store(habit.id, null);
       for (const key of ["habits", "habit", "stats"]) void queryClient.invalidateQueries({ queryKey: [key] });
-      toast.success(`Added ${minutes} min`);
+      toast.success(t("timers.focus.added", { minutes: String(minutes) }));
     } catch (err) {
       toast.error(errorText(err));
     } finally {
@@ -83,23 +84,23 @@ export function FocusTimer({ habit, today }: { habit: Habit; today: string }) {
   return (
     <div className="card mt-4 flex items-center gap-4 p-4">
       <div className="min-w-0 flex-1">
-        <p className="text-sm text-dim">Focus timer</p>
+        <p className="text-sm text-dim">{t("timers.focus.title")}</p>
         <p className="num text-3xl font-semibold" aria-live="off">
           {clock(elapsed)}
         </p>
-        {goal > 0 && <p className="text-sm text-dim">{left > 0 ? `${clock(left)} to today's goal` : "Today's goal reached"}</p>}
+        {goal > 0 && <p className="text-sm text-dim">{left > 0 ? t("timers.focus.toGoal", { time: clock(left) }) : t("timers.focus.goalReached")}</p>}
       </div>
       {running ? (
-        <button type="button" className="btn btn-icon" aria-label="Pause" onClick={() => update({ startedAt: null, banked: elapsed })}>
+        <button type="button" className="btn btn-icon" aria-label={t("timers.focus.pause")} onClick={() => update({ startedAt: null, banked: elapsed })}>
           <Pause size={20} weight="fill" />
         </button>
       ) : (
-        <button type="button" className="btn btn-primary btn-icon" aria-label={elapsed ? "Resume" : "Start"} onClick={() => update({ startedAt: Date.now(), banked: state.banked })}>
+        <button type="button" className="btn btn-primary btn-icon" aria-label={elapsed ? t("timers.focus.resume") : t("timers.focus.start")} onClick={() => update({ startedAt: Date.now(), banked: state.banked })}>
           <Play size={20} weight="fill" />
         </button>
       )}
       {elapsed > 0 && (
-        <button type="button" className="btn btn-icon" aria-label="Stop and add the minutes" disabled={busy} onClick={() => void stop()}>
+        <button type="button" className="btn btn-icon" aria-label={t("timers.focus.stop")} disabled={busy} onClick={() => void stop()}>
           <Stop size={20} weight="fill" />
         </button>
       )}
