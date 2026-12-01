@@ -4,7 +4,7 @@ import { DisciplineIcon } from "../../components/icons";
 import { ArrowCounterClockwise, ArrowLeft, Barbell, CaretDown, ListBullets, Moon, Play } from "../../components/phosphor";
 import { Sheet } from "../../components/Sheet";
 import { toast } from "../../components/toast";
-import { Segmented } from "../../components/ui";
+import { FieldError, Segmented } from "../../components/ui";
 import { api, errorText } from "../../lib/api";
 import { addDays, fmtMonthDay, instantFromInput, localDateOf, localToday, toLocalInput, uuid, zonedTime } from "../../lib/dates";
 import { haptic } from "../../lib/prefs";
@@ -18,6 +18,7 @@ import type { Workout } from "../../lib/types";
 import type { LogRequest } from "../../shell/LogContext";
 import { FeelIcon } from "./FeelIcon";
 import { t } from "../../lib/i18n";
+import { durationProblem, numberProblem, workoutProblems } from "../../lib/limits";
 
 const DURATIONS = [20, 30, 45, 60, 90];
 
@@ -227,6 +228,27 @@ function Details({ discipline, when, prefill, onBack, onDone }: { discipline: st
     const v = parseNumber(distanceText);
     return v != null && v > 0 ? toMetres(v, distanceUnit) : null;
   })();
+  const elevationM = metrics.has("elevation") ? parseNumber(elevationText) : null;
+  const hr = (() => {
+    const v = parseNumber(avgHr);
+    return v == null ? null : Math.round(v);
+  })();
+
+  // What the API would refuse, by field; shown once Save has been tried.
+  const [tried, setTried] = useState(false);
+  const range = workoutProblems(
+    { duration_sec: durationSec, distance_m: metrics.has("distance") ? distanceM : null, elevation_m: elevationM, avg_hr: hr, max_hr: null, title: title.trim(), notes: notes.trim(), sets: [] },
+    distanceUnit,
+  );
+  const problems = {
+    duration: durationProblem(durationText) ?? range.duration,
+    distance: metrics.has("distance") ? (numberProblem(distanceText) ?? range.distance) : undefined,
+    elevation: metrics.has("elevation") ? (numberProblem(elevationText) ?? range.elevation) : undefined,
+    avgHr: range.avgHr,
+    title: range.title,
+    notes: range.notes,
+  };
+  const shown: Partial<typeof problems> = tried ? problems : {};
 
   const startedAt = (): Date | null => {
     const now = Date.now();
@@ -242,23 +264,25 @@ function Details({ discipline, when, prefill, onBack, onDone }: { discipline: st
     // A cleared or future custom time: say so, rather than throw with the
     // button stuck disabled.
     if (!start) return void toast.error(t("log.sheet.badTime"));
+    if (Object.values(problems).some(Boolean)) {
+      setTried(true);
+      if (problems.elevation || problems.avgHr || problems.title) setMore(true);
+      return;
+    }
     setSaving(true);
     const workout: Workout = {
       ...blankWorkout(uuid(), discipline, start),
       local_date: localDateOf(start, me.profile.timezone),
       duration_sec: durationSec,
       distance_m: metrics.has("distance") ? distanceM : null,
-      elevation_m: metrics.has("elevation") ? parseNumber(elevationText) : null,
+      elevation_m: elevationM,
       effort,
       feel,
       title: title.trim() || null,
       notes: notes.trim() || null,
       tags,
       gear_id: chosenGear,
-      avg_hr: (() => {
-        const v = parseNumber(avgHr);
-        return v != null && v >= 30 && v <= 240 ? Math.round(v) : null;
-      })(),
+      avg_hr: hr,
     };
     let saved: Workout;
     try {
@@ -353,9 +377,11 @@ function Details({ discipline, when, prefill, onBack, onDone }: { discipline: st
               inputMode="numeric"
               aria-label={t("log.sheet.duration")}
               value={durationText}
+              aria-invalid={shown.duration ? true : undefined}
               onChange={(e) => setDurationText(e.target.value.replace(/[^\d:]/g, ""))}
             />
           </div>
+          <FieldError text={shown.duration} />
         </fieldset>
       )}
 
@@ -366,13 +392,18 @@ function Details({ discipline, when, prefill, onBack, onDone }: { discipline: st
               {t("log.sheet.distance")}
             </label>
             <div className="relative">
-              <input id="log-distance" className="input pr-12" inputMode="decimal" placeholder="0" value={distanceText} onChange={(e) => setDistanceText(e.target.value)} />
+              <input id="log-distance" className="input pr-12" inputMode="decimal" placeholder="0" value={distanceText} aria-invalid={shown.distance ? true : undefined} onChange={(e) => setDistanceText(e.target.value)} />
               <span className="absolute inset-y-0 right-4 flex items-center text-sm text-dim">{distanceUnit}</span>
             </div>
           </div>
           <div className="flex flex-col justify-end pb-3 text-sm text-muted">
             {durationSec && distanceM ? (discipline === "run" || discipline === "walk" ? pace(durationSec, distanceM, distanceUnit) : "") : ""}
           </div>
+          {shown.distance && (
+            <div className="col-span-2 -mt-3">
+              <FieldError text={shown.distance} />
+            </div>
+          )}
         </div>
       )}
 
@@ -407,18 +438,28 @@ function Details({ discipline, when, prefill, onBack, onDone }: { discipline: st
 
       <div className="mt-5">
         <label className="field-label" htmlFor="log-notes">{t("log.sheet.note")}</label>
-        <textarea id="log-notes" className="input min-h-20" placeholder={t("log.sheet.notePlaceholder")} maxLength={1000} value={notes} onChange={(e) => setNotes(e.target.value)} />
+        <textarea id="log-notes" className="input min-h-20" placeholder={t("log.sheet.notePlaceholder")} maxLength={1000} value={notes} aria-invalid={shown.notes ? true : undefined} onChange={(e) => setNotes(e.target.value)} />
+        <FieldError text={shown.notes} />
       </div>
       <button type="button" className="mt-5 flex items-center gap-1.5 text-sm font-semibold text-muted" aria-expanded={more} onClick={() => setMore(!more)}>
         <CaretDown size={14} className={`transition-transform duration-200 ${more ? "rotate-180" : ""}`} /> {metrics.has("elevation") ? t("log.sheet.moreElevation") : t("log.sheet.more")}
       </button>
       {more && (
         <div className="mt-3 space-y-4">
-          <input className="input" placeholder={t("log.sheet.titlePlaceholder")} maxLength={80} value={title} onChange={(e) => setTitle(e.target.value)} aria-label={t("log.sheet.titleLabel")} />
+          <div>
+            <input className="input" placeholder={t("log.sheet.titlePlaceholder")} maxLength={80} value={title} aria-invalid={shown.title ? true : undefined} onChange={(e) => setTitle(e.target.value)} aria-label={t("log.sheet.titleLabel")} />
+            <FieldError text={shown.title} />
+          </div>
           {metrics.has("elevation") && (
-            <input className="input" inputMode="decimal" placeholder={t("log.sheet.elevationPlaceholder")} value={elevationText} onChange={(e) => setElevationText(e.target.value)} aria-label={t("log.sheet.elevation")} />
+            <div>
+              <input className="input" inputMode="decimal" placeholder={t("log.sheet.elevationPlaceholder")} value={elevationText} aria-invalid={shown.elevation ? true : undefined} onChange={(e) => setElevationText(e.target.value)} aria-label={t("log.sheet.elevation")} />
+              <FieldError text={shown.elevation} />
+            </div>
           )}
-          <input className="input num" inputMode="numeric" placeholder={t("log.sheet.hrPlaceholder")} value={avgHr} onChange={(e) => setAvgHr(e.target.value.replace(/[^\d]/g, ""))} aria-label={t("log.sheet.hr")} />
+          <div>
+            <input className="input num" inputMode="numeric" placeholder={t("log.sheet.hrPlaceholder")} value={avgHr} aria-invalid={shown.avgHr ? true : undefined} onChange={(e) => setAvgHr(e.target.value.replace(/[^\d]/g, ""))} aria-label={t("log.sheet.hr")} />
+            <FieldError text={shown.avgHr} />
+          </div>
           <TagInput value={tags} onChange={setTags} />
         </div>
       )}

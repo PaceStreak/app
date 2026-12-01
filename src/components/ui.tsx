@@ -333,3 +333,13 @@ export function Stat({ label, value, sub }: { label: string; value: ReactNode; s
     </div>
   );
 }
+
+/** A field's problem, under it; nothing when there is none. */
+export function FieldError({ text }: { text?: string }) {
+  if (!text) return null;
+  return (
+    <p className="field-error" role="alert">
+      {text}
+    </p>
+  );
+}

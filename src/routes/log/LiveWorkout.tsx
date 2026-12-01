@@ -27,6 +27,7 @@ import {
 import { PlateCalculator } from "../../components/PlateCalculator";
 import { RestBar, useRestTimer } from "../../components/RestTimer";
 import { Sheet } from "../../components/Sheet";
+import { FieldError } from "../../components/ui";
 import { toast } from "../../components/toast";
 import { localDateOf, uuid } from "../../lib/dates";
 import { api } from "../../lib/api";
@@ -38,9 +39,10 @@ import { useMe } from "../../lib/session";
 import { saveWorkout } from "../../lib/sync";
 import { EFFORT, FEEL, adjustRoutineItems, blankWorkout, parseShorthand, sessionTops, setsBySlot, suggestNext, volumeNudge, warmupSets } from "../../lib/training";
 import type { BlockWeek, Exercise, SetKind, TrainingBlock, Workout, WorkoutSet } from "../../lib/types";
-import { clock, e1rm, fromKg, parseDuration, parseNumber, toKg, weight as fmtWeight, weightField, type WeightUnit } from "../../lib/units";
+import { clock, e1rm, fromKg, parseDuration, parseNumber, toKg, weight as fmtWeight, weightField, type DistanceUnit, type WeightUnit } from "../../lib/units";
 import { FeelIcon } from "./FeelIcon";
 import { t, type MessageKey } from "../../lib/i18n";
+import { LIMITS, setProblems, workoutProblems } from "../../lib/limits";
 
 const DRAFT_KEY = "active-workout";
 
@@ -257,6 +259,8 @@ export default function LiveWorkout({ editId }: { editId?: string }) {
   const [menu, setMenu] = useState<string | null>(null);
   const [plates, setPlates] = useState<{ key: string; exerciseId: string; weight: number } | null>(null);
   const [finishing, setFinishing] = useState(false);
+  // Save was tried with something the API would refuse: the finish sheet lists it.
+  const [tried, setTried] = useState(false);
   const [now, setNow] = useState(Date.now());
   const rest = useRestTimer();
   const [confirmSheet, ask] = useConfirm();
@@ -429,14 +433,33 @@ export default function LiveWorkout({ editId }: { editId?: string }) {
       feel: d.feel,
       soreness: d.soreness ?? null,
       pump: d.pump ?? null,
-      duration_sec: d.editing ? d.duration_sec : Math.round((Date.now() - start.getTime()) / 1000),
+      // Left open for days, the elapsed time is past what the API takes and
+      // isn't the session's length anyway: saved without one (the finish
+      // sheet says so) rather than refused.
+      duration_sec: d.editing ? d.duration_sec : openFor(d) > LIMITS.durationSec ? null : openFor(d),
       sets,
     };
+  };
+  const openFor = (d: Draft) => Math.round((Date.now() - new Date(d.started_at).getTime()) / 1000);
+
+  /** Everything in the draft the API would refuse, as sentences. */
+  const problemsOf = (d: Draft, workout: Workout): string[] => {
+    const name = (id: string) => lib?.byId.get(id)?.name ?? id;
+    const unreadable: string[] = [];
+    d.exercises.forEach((ex) =>
+      ex.sets.forEach((s, i) => {
+        if ((s.weight.trim() && parseNumber(s.weight) == null) || (s.reps.trim() && parseNumber(s.reps) == null)) {
+          unreadable.push(t("log.limits.setNumber", { exercise: name(ex.exercise_id), n: String(i + 1) }));
+        }
+      }),
+    );
+    return [...Object.values(workoutProblems(workout, me.profile.distance_unit as DistanceUnit)), ...unreadable, ...setProblems(workout.sets, name, unit)];
   };
 
   const finish = async () => {
     if (!draft) return;
     const workout = toWorkout(draft);
+    if (problemsOf(draft, workout).length) return void setTried(true);
     let previous: Workout | undefined;
     try {
       previous = draft.editing ? await readWorkout(draft.id) : undefined;
@@ -465,6 +488,7 @@ export default function LiveWorkout({ editId }: { editId?: string }) {
     navigate(draft?.editing ? `/workouts/${draft.id}` : "/", { replace: true });
   };
 
+  const blocked = tried && draft ? problemsOf(draft, toWorkout(draft)) : [];
   const completedSets = draft?.exercises.reduce((n, e) => n + e.sets.filter((s) => s.done).length, 0) ?? 0;
   const elapsed = draft ? (now - new Date(draft.started_at).getTime()) / 1000 : 0;
 
@@ -704,9 +728,15 @@ export default function LiveWorkout({ editId }: { editId?: string }) {
         onClose={() => setFinishing(false)}
         title={draft.editing ? t("log.live.saveChanges") : t("log.live.niceWork")}
         footer={
-          <button type="button" className="btn btn-primary h-13 w-full" onClick={finish}>
-            {draft.editing ? t("log.live.save") : t("log.live.saveWorkout")}
-          </button>
+          <>
+            {blocked.map((p) => (
+              <FieldError key={p} text={p} />
+            ))}
+            {blocked.length > 0 && <div className="h-2" />}
+            <button type="button" className="btn btn-primary h-13 w-full" onClick={finish}>
+              {draft.editing ? t("log.live.save") : t("log.live.saveWorkout")}
+            </button>
+          </>
         }
       >
         {!draft.editing && (
@@ -714,6 +744,7 @@ export default function LiveWorkout({ editId }: { editId?: string }) {
             {clock(elapsed)} · {t("log.live.sets", { count: completedSets })} · {t("log.live.exercises", { count: draft.exercises.length })}
           </p>
         )}
+        {!draft.editing && elapsed > LIMITS.durationSec && <p className="field-hint -mt-3 mb-5">{t("log.limits.openTooLong", { max: LIMITS.durationSec / 3600 })}</p>}
         <fieldset>
           <legend className="field-label">{t("log.live.effort")}</legend>
           <div className="seg" role="group" aria-label={t("log.live.effort")}>

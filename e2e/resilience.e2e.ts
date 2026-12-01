@@ -98,10 +98,36 @@ test("a sheet that unmounts on close gives focus back to what opened it", async 
   await expect(remove).toBeFocused();
 });
 
+/** A run queued on the device past the API's 1,000 km, as an app from before the log sheet checked it would have. */
+async function queueOutOfRange(page: Page) {
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open("pacestreak");
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    const now = new Date().toISOString();
+    const id = crypto.randomUUID();
+    const workout = {
+      id, discipline: "run", title: null, notes: null, started_at: new Date(Date.now() - 7_200_000).toISOString(), local_date: now.slice(0, 10),
+      duration_sec: 1800, distance_m: 2_000_000, elevation_m: null, effort: null, feel: null, routine_id: null, tags: [], gear_id: null,
+      source: "app", client_updated_at: now, deleted_at: null, sets: [], _pending: true, _error: null,
+    };
+    const tx = db.transaction(["workouts", "outbox"], "readwrite");
+    tx.objectStore("workouts").put(workout);
+    tx.objectStore("outbox").put({ id, op: "put", workout, client_updated_at: now, attempts: 0 });
+    await new Promise((resolve, reject) => {
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  });
+}
+
 test("a session with a value out of the API's range doesn't hold back the ones after it", async ({ page }) => {
   const { email, token } = await newAccount("range");
   await signIn(page, email);
-  await logRun(page, "2000"); // 2,000 km: over the API's 1,000 km
+  await queueOutOfRange(page); // 2,000 km: over the API's 1,000 km
   await logRun(page, "5");
   await expect.poll(async () => (await serverWorkouts(token)).map((w) => w.distance_m), { timeout: 20_000 }).toEqual([5000]);
 });
