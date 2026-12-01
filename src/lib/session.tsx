@@ -1,8 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { NetworkError, api, clearSession, hasSession, refresh, setTokens } from "./api";
-import { kvGet, kvSet, unpark, wipe } from "./db";
+import { ApiError, NetworkError, api, hasSession, refresh, setTokens } from "./api";
+import { claimDevice, kvGet, kvSet, unpark } from "./db";
+import { forgetDevice } from "./pwa";
 import { queryClient, warmOfflineCache } from "./queries";
-import { finalPush, schedulePush, startSync } from "./sync";
+import { endSession } from "./signout";
+import { retryUntil, schedulePush, startSync } from "./sync";
 import type { Me } from "./types";
 
 type Status = "loading" | "anon" | "ready";
@@ -32,12 +34,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const loadMe = useCallback(async (): Promise<Me | null> => {
     const fresh = await api<Me>("/me");
-    const cached = await kvGet<Me>("me");
     // Another person signed in on this device: their data must not mingle.
-    // The previous person's unsent writes are parked, not deleted.
-    if (cached && cached.user.id !== fresh.user.id) {
-      await wipe(cached.user.id);
+    // The previous person's unsent writes are parked, not deleted, and
+    // their notifications stop arriving here.
+    if (await claimDevice(fresh.user.id)) {
       queryClient.clear();
+      void forgetDevice({ withSession: false });
     }
     // Anything this person left unsent when they last signed out comes back.
     try {
@@ -53,6 +55,30 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
+    let stopRetry = () => {};
+    // The API can't be reached, or answered with a server error: run on the
+    // last known profile, and keep trying until it answers. The outbox
+    // flushes once a refresh succeeds. False when there is nothing cached.
+    const runOffline = async () => {
+      const cached = await kvGet<Me>("me");
+      if (cancelled || !cached) return false;
+      setMeState(cached);
+      setOffline(true);
+      setStatus("ready");
+      // Not only on "online": a phone on wifi with no internet, or an API
+      // outage, never goes offline and back, and the app stayed on cached
+      // data, its saves unsent, until it was reloaded.
+      stopRetry = retryUntil(async () => {
+        // Signed out meanwhile (here or in another tab): nothing to resume.
+        if (!hasSession()) return true;
+        if (!(await refresh())) return !hasSession();
+        await loadMe();
+        startSync();
+        return true;
+      });
+      return true;
+    };
+    const unreachable = (err: unknown) => err instanceof NetworkError || (err instanceof ApiError && (err.status >= 500 || err.status === 429));
     (async () => {
       if (!hasSession()) {
         setStatus("anon");
@@ -61,6 +87,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       try {
         const ok = await refresh();
         if (!ok) {
+          // A refusal (401/403) ends the session; anything else that failed
+          // (a 5xx, the daily request cap) leaves it, and the person with it.
+          if (hasSession() && (await runOffline())) return;
           if (!cancelled) setStatus("anon");
           return;
         }
@@ -68,37 +97,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         if (!cancelled) setStatus("ready");
         startSync();
       } catch (err) {
-        const cached = await kvGet<Me>("me");
-        if (err instanceof NetworkError && cached) {
-          // Offline start: run on the last known profile; the outbox will
-          // flush once a refresh succeeds.
-          setMeState(cached);
-          setOffline(true);
-          setStatus("ready");
-          const retry = async () => {
-            try {
-              if (await refresh()) {
-                await loadMe();
-                startSync();
-                window.removeEventListener("online", retry);
-              }
-            } catch {
-              /* still offline */
-            }
-          };
-          window.addEventListener("online", retry);
-        } else if (!cancelled) {
-          setStatus("anon");
-        }
+        if (unreachable(err) && (await runOffline())) return;
+        if (!cancelled) setStatus("anon");
       }
     })();
     const onSignedOut = () => {
+      stopRetry();
       setMeState(null);
+      setOffline(false);
       setStatus("anon");
     };
     window.addEventListener("ps:signed-out", onSignedOut);
     return () => {
       cancelled = true;
+      stopRetry();
       window.removeEventListener("ps:signed-out", onSignedOut);
     };
   }, [loadMe]);
@@ -115,21 +127,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   );
 
   const signOut = useCallback(async (everywhere = false) => {
-    // Last chance to send anything still queued while the session is valid,
-    // and no sync may run past this point: one finishing after the wipe
-    // below would write this person's data into the next person's store.
-    await finalPush();
-    try {
-      if (everywhere) await api("/auth/logout-all", { method: "POST" });
-      else await api("/auth/logout", { method: "POST", csrf: true, auth: false });
-    } catch {
-      /* sign out locally regardless */
-    }
-    clearSession();
-    // Unsent writes are parked under this person, never thrown away.
-    await wipe((await kvGet<Me>("me"))?.user.id);
-    queryClient.clear();
+    await endSession(everywhere);
     setMeState(null);
+    setOffline(false);
     setStatus("anon");
   }, []);
 
@@ -152,6 +152,21 @@ export function useSession() {
   const value = useContext(Ctx);
   if (!value) throw new Error("useSession outside SessionProvider");
   return value;
+}
+
+/**
+ * Where `?next=` may send someone after sign-in: a path on this app, else
+ * "/". Starting with "/" is not enough: browsers read "/\\host" (and "/\t/host")
+ * as "//host", another site.
+ */
+export function safeNext(next: string | null | undefined): string {
+  if (!next?.startsWith("/")) return "/";
+  try {
+    const base = "https://app.invalid";
+    return new URL(next, base).origin === base ? next : "/";
+  } catch {
+    return "/";
+  }
 }
 
 /** The signed-in person. Only call inside the authenticated shell. */

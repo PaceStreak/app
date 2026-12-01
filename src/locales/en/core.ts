@@ -166,4 +166,8 @@ export default {
   "dates.daysShort": "{n}d",
   "dates.ago": "{time} ago",
   "dates.on": "on {date}",
+  // The new-version toast can show on any screen, signed out included.
+  "app.update.title": "A new version is ready",
+  "app.update.body": "Update now, or it loads next time you open the app.",
+  "app.update.action": "Update",
 } satisfies Record<string, Message>;

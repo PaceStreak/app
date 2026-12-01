@@ -33,6 +33,9 @@ export class ApiError extends Error {
 export class NetworkError extends Error {
   constructor() {
     super(t("errors.offline"));
+    // Named, so the crash reporter (errors.ts) can tell an offline failure
+    // from a real one; a subclass is otherwise just "Error".
+    this.name = "NetworkError";
   }
 }
 
@@ -41,6 +44,14 @@ type Tokens = { access_token: string; expires_in: number; csrf_token?: string | 
 let accessToken: string | null = null;
 let refreshTimer: ReturnType<typeof setTimeout> | undefined;
 let refreshing: Promise<boolean> | null = null;
+/**
+ * Bumped whenever the session is replaced or ended. A refresh that started
+ * under an older one must not touch the current one: a rotation landing
+ * after sign-out would put the CSRF token back (and with it, on the next
+ * reload, the person who just signed out), and a late 401 would sign out
+ * whoever signed in since.
+ */
+let generation = 0;
 
 function storage(): Storage | null {
   try {
@@ -54,16 +65,24 @@ export function hasSession(): boolean {
   return Boolean(storage()?.getItem(CSRF_KEY));
 }
 
+/** A new session from sign-in, a password change or a new second factor. */
 export function setTokens(tokens: Tokens) {
+  generation++;
+  apply(tokens);
+}
+
+function apply(tokens: Tokens) {
   accessToken = tokens.access_token;
   if (tokens.csrf_token) storage()?.setItem(CSRF_KEY, tokens.csrf_token);
   clearTimeout(refreshTimer);
   // Refresh a minute early so a request never races an expiring token.
+  // Offline, it fails; the next request's 401 refreshes instead.
   const ms = Math.max(30, tokens.expires_in - 60) * 1000;
-  refreshTimer = setTimeout(() => void refresh(), ms);
+  refreshTimer = setTimeout(() => void refresh().catch(() => undefined), ms);
 }
 
 export function clearSession() {
+  generation++;
   accessToken = null;
   clearTimeout(refreshTimer);
   storage()?.removeItem(CSRF_KEY);
@@ -73,36 +92,74 @@ export function isAuthenticated() {
   return accessToken !== null;
 }
 
+/**
+ * One refresh at a time across every tab of this app. They share the cookie
+ * jar, so two rotations in flight at once can leave the jar holding the
+ * token the other one retired (whichever response lands last wins), and the
+ * API treats that token's next use as theft and revokes the session. Each
+ * rotation also replaces the CSRF token, which must be read only after the
+ * previous rotation has stored it. Browsers without Web Locks run it as is.
+ */
+function exclusive<T>(fn: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator !== "undefined" ? navigator.locks : undefined;
+  if (!locks?.request) return fn();
+  return locks.request("ps.auth.refresh", fn) as Promise<T>;
+}
+
 /** Rotate the refresh cookie for a new access token. Concurrent callers share
  * one request - two parallel rotations would trip the API's reuse detection
  * and burn the whole session. */
 export function refresh(): Promise<boolean> {
   if (refreshing) return refreshing;
-  const csrf = storage()?.getItem(CSRF_KEY);
-  if (!csrf) return Promise.resolve(false);
-  refreshing = (async () => {
+  if (!hasSession()) return Promise.resolve(false);
+  const gen = generation;
+  refreshing = exclusive(async () => {
     try {
-      const res = await fetch(`${API_BASE}/v1/auth/refresh`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "X-CSRF-Token": csrf },
-      });
-      if (!res.ok) {
-        if (res.status === 401 || res.status === 403) {
-          clearSession();
-          window.dispatchEvent(new Event("ps:signed-out"));
+      for (let attempt = 0; ; attempt++) {
+        // Read under the lock: another tab may have just rotated it.
+        const csrf = storage()?.getItem(CSRF_KEY);
+        if (!csrf || gen !== generation) return false;
+        const res = await fetch(`${API_BASE}/v1/auth/refresh`, {
+          method: "POST",
+          credentials: "include",
+          headers: { "X-CSRF-Token": csrf },
+        });
+        // Signed out, or in as someone else, while this was in flight.
+        if (gen !== generation) return false;
+        if (!res.ok) {
+          // A 403 is the CSRF check. If another tab rotated the token while
+          // this request was on its way, try once more with the new one.
+          if (res.status === 403 && attempt === 0 && storage()?.getItem(CSRF_KEY) !== csrf) continue;
+          if (res.status === 401 || res.status === 403) {
+            clearSession();
+            window.dispatchEvent(new Event("ps:signed-out"));
+          }
+          return false;
         }
-        return false;
+        const tokens = (await res.json()) as Tokens;
+        if (gen !== generation) return false;
+        apply(tokens);
+        return true;
       }
-      setTokens(await res.json());
-      return true;
     } catch {
       throw new NetworkError();
-    } finally {
-      refreshing = null;
     }
-  })();
+  }).finally(() => {
+    refreshing = null;
+  });
   return refreshing;
+}
+
+// Another tab signed out, or found the session over: the cookie is shared,
+// so this tab's session is gone too. Say so now, instead of failing every
+// request until a reload, and stop this tab syncing into the next person's
+// store (lib/sync.ts listens for the event).
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (e) => {
+    if ((e.key !== CSRF_KEY && e.key !== null) || hasSession()) return;
+    clearSession();
+    window.dispatchEvent(new Event("ps:signed-out"));
+  });
 }
 
 function message(status: number, data: unknown): string {

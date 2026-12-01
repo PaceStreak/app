@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 Object.assign(globalThis, fakeIndexedDB);
 
-import { db, park, unpark, unsentCount, wipe, type OutboxOp } from "./db";
+import { claimDevice, db, kvGet, kvSet, park, unpark, unsentCount, wipe, type OutboxOp } from "./db";
 import type { Workout } from "./types";
 
 const op = (id: string, title = "x"): OutboxOp => ({
@@ -70,3 +70,47 @@ describe("parking unsent writes", () => {
     expect(await (await db()).count("parked")).toBe(0);
   });
 });
+
+describe("whose data the device holds", () => {
+  const me = (id: string) => ({ user: { id } });
+
+  it("a write that lands after sign-out is cleared for the next person, and kept for its owner", async () => {
+    await kvSet("me", me("alice"));
+    await claimDevice("alice");
+    await wipe("alice");
+    // Alice's session, still in flight (another tab's pull, a query, a
+    // queued write) lands after the wipe.
+    const d = await db();
+    await d.put("workouts", { id: "hers", local_date: "2026-10-02" } as unknown as Workout);
+    await kvSet("sync.cursor", 41);
+    await kvSet('q:["habits"]', [{ name: "No smoking" }]);
+    await queue(op("w-late"));
+
+    expect(await claimDevice("bob")).toBe(true);
+    expect(await d.getAll("workouts")).toEqual([]);
+    expect(await kvGet("sync.cursor")).toBeUndefined();
+    expect(await kvGet('q:["habits"]')).toBeUndefined();
+    expect(await unsentCount()).toBe(0);
+    // Alice's late write is hers when she signs in again.
+    expect(await claimDevice("alice")).toBe(true);
+    expect(await unpark("alice")).toBe(1);
+  });
+
+  it("the same person signing in again keeps everything", async () => {
+    await claimDevice("alice");
+    await queue(op("w1"));
+    await kvSet("sync.cursor", 7);
+    expect(await claimDevice("alice")).toBe(false);
+    expect(await kvGet("sync.cursor")).toBe(7);
+    expect(await unsentCount()).toBe(1);
+  });
+
+  it("a sign-out that doesn't know who was signed in parks under the device's owner instead of dropping", async () => {
+    await claimDevice("alice");
+    await queue(op("w1"));
+    await wipe(undefined);
+    expect(await unsentCount()).toBe(0);
+    expect(await unpark("alice")).toBe(1);
+  });
+});
+

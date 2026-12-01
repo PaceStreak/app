@@ -63,15 +63,17 @@ interface BeforeInstallPromptEvent extends Event {
 
 let deferred: BeforeInstallPromptEvent | null = null;
 const installListeners = new Set<() => void>();
-window.addEventListener("beforeinstallprompt", (e) => {
-  e.preventDefault();
-  deferred = e as BeforeInstallPromptEvent;
-  installListeners.forEach((l) => l());
-});
-window.addEventListener("appinstalled", () => {
-  deferred = null;
-  installListeners.forEach((l) => l());
-});
+if (typeof window !== "undefined") {
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    deferred = e as BeforeInstallPromptEvent;
+    installListeners.forEach((l) => l());
+  });
+  window.addEventListener("appinstalled", () => {
+    deferred = null;
+    installListeners.forEach((l) => l());
+  });
+}
 
 export const isStandalone = () =>
   window.matchMedia("(display-mode: standalone)").matches ||
@@ -130,11 +132,40 @@ export async function enablePush(publicKey: string): Promise<"granted" | "denied
   return "granted";
 }
 
-export async function disablePush() {
+export async function disablePush(signal?: AbortSignal) {
   const sub = await currentPushSubscription();
   if (!sub) return;
-  await api("/notifications/push/unsubscribe", { method: "POST", body: { endpoint: sub.endpoint } }).catch(() => undefined);
+  await api("/notifications/push/unsubscribe", { method: "POST", body: { endpoint: sub.endpoint }, signal }).catch(() => undefined);
   await sub.unsubscribe();
+}
+
+/** Where the service worker keeps what the share sheet sent (sw/sw.js). */
+const SHARE_CACHE = "pacestreak-share";
+
+/**
+ * Sign-out, or someone else signing in: nothing of the previous person's
+ * stays on this device's surface. Their push subscription is dropped (with
+ * the session, so the API forgets it too; without one, the push service
+ * does, and the API prunes the dead endpoint), or their habit reminders
+ * would keep arriving here, with Done buttons that act on their account.
+ * The app badge showed their count, and a photo they shared into the app
+ * and never filed would open on the next person's /share. Best-effort.
+ */
+export async function forgetDevice({ withSession, signal }: { withSession: boolean; signal?: AbortSignal }) {
+  setBadge(0);
+  try {
+    // Only at sign-out: when someone else signs in, a file in there is one
+    // they shared while signed out, on their way to /share.
+    if (withSession && typeof caches !== "undefined") await caches.delete(SHARE_CACHE);
+  } catch {
+    /* nothing to clear */
+  }
+  try {
+    if (withSession) await disablePush(signal);
+    else await (await currentPushSubscription())?.unsubscribe();
+  } catch {
+    /* unsupported, or the push service is unreachable */
+  }
 }
 
 /** A notification from the page itself, e.g. the rest timer finishing while

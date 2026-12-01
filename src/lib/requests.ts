@@ -71,14 +71,16 @@ let flushing = false;
  * 429, a 5xx - and keeps that entry for the next try. Only a permanent
  * refusal drops an entry, so a weigh-in is never lost to a server hiccup.
  */
-export async function flushQueue(): Promise<number> {
+export async function flushQueue(signal?: AbortSignal): Promise<number> {
   if (flushing) return 0;
   flushing = true;
   let sent = 0;
   try {
     for (const r of await queued()) {
+      // Signed out meanwhile: what's left belongs to that person, and is parked.
+      if (signal?.aborted) break;
       try {
-        await api(r.path, { method: r.method, body: r.body });
+        await api(r.path, { method: r.method, body: r.body, signal });
       } catch (err) {
         if (!(err instanceof ApiError && PERMANENT.has(err.status))) break;
         // Refused for good: drop it rather than retry forever.

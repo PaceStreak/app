@@ -7,7 +7,7 @@ import { api, ApiError, errorText } from "../../lib/api";
 import { useEmailEnabled } from "../../lib/capabilities";
 import { conditionalSupported, passkeysSupported, signInWithPasskey, wasCancelled } from "../../lib/passkeys";
 import { type Challenge, challengeFromError, clock, isChallenge, normaliseCode, resendWait } from "../../lib/signin";
-import { useSession } from "../../lib/session";
+import { safeNext, useSession } from "../../lib/session";
 import { AuthLayout, PasswordField } from "./AuthLayout";
 import { t } from "../../lib/i18n";
 import { rich } from "../../lib/i18n-rich";
@@ -39,7 +39,7 @@ export default function Login() {
   const done = async (tokens: Tokens) => {
     const me = await signIn(tokens);
     const next = params.get("next");
-    navigate(me?.needs_onboarding ? "/welcome" : next?.startsWith("/") && !next.startsWith("//") ? next : "/", { replace: true });
+    navigate(me?.needs_onboarding ? "/welcome" : safeNext(next), { replace: true });
   };
 
   // Offer saved passkeys in the email field's autofill list. The request waits

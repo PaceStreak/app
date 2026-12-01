@@ -50,7 +50,7 @@ vi.mock("./api", () => {
 });
 
 import { db, kvSet } from "./db";
-import { deleteWorkout, discardFailed, finalPush, pull, push, resumeSync, saveWorkout, settlePush, subscribeSync } from "./sync";
+import { deleteWorkout, discardFailed, finalPush, pull, push, resumeSync, retryUntil, saveWorkout, settlePush, subscribeSync, syncNow } from "./sync";
 import type { Workout } from "./types";
 
 function workout(id: string, extra: Partial<Workout> = {}): Workout {
@@ -331,6 +331,23 @@ describe("signing out", () => {
     expect(await (await db()).getAll("workouts")).toEqual([]);
   });
 
+  it("a session that ends on its own stops every sync, queued body writes included", async () => {
+    acceptAll();
+    net.changes.mockResolvedValue({ workouts: [], cursor: 0, more: false });
+    // Expired, revoked elsewhere, or signed out in another tab (lib/api.ts).
+    window.dispatchEvent(new Event("ps:signed-out"));
+    await saveWorkout(workout("a"));
+    await (await db()).put("requests", { path: "/weigh-ins/w1", method: "PUT", body: { kg: 80 }, queued_at: "2026-09-24T07:00:00.000Z" });
+    // The next sign-in authenticates the page before it has set this
+    // person's writes aside; the periodic sync firing then sends nothing.
+    await syncNow();
+    expect(net.batch).not.toHaveBeenCalled();
+    expect(net.changes).not.toHaveBeenCalled();
+    expect((await outbox()).map((o) => o.id)).toEqual(["a"]);
+    expect(await (await db()).count("requests")).toBe(1);
+    await (await db()).clear("requests");
+  });
+
   it("resumes on the next sign-in", async () => {
     acceptAll();
     await finalPush(30);
@@ -342,3 +359,28 @@ describe("signing out", () => {
     expect(await outbox()).toHaveLength(0);
   });
 });
+
+describe("an offline start", () => {
+  it("keeps trying while the browser says it's online, and stops once it gets through", async () => {
+    // A phone on wifi with no internet, or an API outage: no "online" event
+    // ever comes. Being shown again, or time passing, retries.
+    let reachable = false;
+    const attempt = vi.fn(async () => {
+      if (!reachable) throw new Error("unreachable");
+      return true;
+    });
+    const stop = retryUntil(attempt, 20);
+    document.dispatchEvent(new Event("visibilitychange"));
+    await vi.waitFor(() => expect(attempt).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(attempt.mock.calls.length).toBeGreaterThan(1));
+    reachable = true;
+    const calls = attempt.mock.calls.length;
+    await vi.waitFor(() => expect(attempt.mock.calls.length).toBeGreaterThan(calls));
+    const final = attempt.mock.calls.length;
+    await new Promise((r) => setTimeout(r, 80));
+    window.dispatchEvent(new Event("online"));
+    expect(attempt).toHaveBeenCalledTimes(final);
+    stop();
+  });
+});
+

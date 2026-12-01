@@ -26,8 +26,10 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
+      // Only older shells. The share cache holds what the share sheet sent
+      // and /share hasn't filed yet; an update landing in between lost it.
       const keys = await caches.keys();
-      await Promise.all(keys.filter((k) => k !== SHELL).map((k) => caches.delete(k)));
+      await Promise.all(keys.filter((k) => k.startsWith("pacestreak-shell-") && k !== SHELL).map((k) => caches.delete(k)));
       await self.clients.claim();
     })(),
   );
