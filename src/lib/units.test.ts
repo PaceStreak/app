@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { distanceField, durationField, parseDuration, parseNumber, toKg, toMetres, weightField } from "./units";
+import { distanceField, duration, durationField, parseDuration, parseNumber, toKg, toMetres, weightField } from "./units";
 
 // What an edit screen shows must parse back to what was stored: editing a
 // session's title used to rewrite its distance, duration and set weights.
@@ -24,5 +24,13 @@ describe("input round trips", () => {
     expect(toKg(parseNumber(weightField(61.25, "kg"))!, "kg")).toBe(61.25);
     expect(weightField(toKg(100, "lb"), "lb")).toBe("100");
     expect(weightField(toKg(102.5, "lb"), "lb")).toBe("102.5");
+  });
+});
+
+describe("duration", () => {
+  it("carries a rounded-up second into the minute", () => {
+    expect(duration(119.6)).toBe("2 min");
+    expect(duration(3599.6)).toBe("1h 00m");
+    expect(duration(65)).toBe("1m 5s");
   });
 });

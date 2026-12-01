@@ -59,9 +59,11 @@ export function distance(m: number | null | undefined, unit: DistanceUnit, withU
 
 export function duration(sec: number | null | undefined): string {
   if (sec == null) return "";
-  const h = Math.floor(sec / 3600);
-  const m = Math.floor((sec % 3600) / 60);
-  const s = Math.round(sec % 60);
+  // Whole seconds first: rounding only the remainder made 119.6 s "1m 60s".
+  const whole = Math.round(sec);
+  const h = Math.floor(whole / 3600);
+  const m = Math.floor((whole % 3600) / 60);
+  const s = whole % 60;
   if (h) return `${h}h ${m.toString().padStart(2, "0")}m`;
   if (m) return s && m < 10 ? `${m}m ${s}s` : `${m} min`;
   return `${s}s`;
