@@ -10,6 +10,7 @@ import { OfficialMark, personName } from "../../components/social";
 import { toast } from "../../components/toast";
 import { Avatar, Empty, ErrorState, Field, Loading, Section } from "../../components/ui";
 import { api, errorText } from "../../lib/api";
+import { t } from "../../lib/i18n";
 import { queryClient } from "../../lib/queries";
 import type { Person } from "../../lib/types";
 import { SocialGate, SocialHeader } from "./SocialNav";
@@ -29,11 +30,11 @@ export interface BuddyView {
 
 
 export default function Buddies() {
-  const q = useQuery({ queryKey: ["buddies"], queryFn: () => api<BuddyView[]>("/buddies") });
+  const q = useQuery({ queryKey: ["buddies"], queryFn: () => { return api<BuddyView[]>("/buddies"); } });
   const [inviting, setInviting] = useState<string | null>(null);
   const [confirmSheet, ask] = useConfirm();
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["buddies"] });
-  const run = async (fn: () => Promise<unknown>, done?: string) => {
+  const run = async (fn: { (): Promise<unknown> }, done?: string) => {
     try {
       await fn();
       if (done) toast.success(done);
@@ -43,8 +44,8 @@ export default function Buddies() {
     }
   };
   const end = async (b: BuddyView) => {
-    const title = b.status === "active" ? `Stop being buddies with @${b.buddy.handle}?` : b.incoming ? "Decline this invite?" : "Withdraw this invite?";
-    if (!(await ask({ title, body: b.status === "active" ? "Your shared streak ends. Nobody is notified, and your own streaks are untouched." : undefined, confirm: b.status === "active" ? "End it" : "Yes", danger: b.status === "active" }))) return;
+    const title = b.status === "active" ? t("social.buddies.endTitle", { handle: b.buddy.handle }) : b.incoming ? t("social.buddies.declineTitle") : t("social.buddies.withdrawTitle");
+    if (!(await ask({ title, body: b.status === "active" ? t("social.buddies.endBody") : undefined, confirm: b.status === "active" ? t("social.buddies.endIt") : t("social.buddies.yes"), danger: b.status === "active" }))) return;
     await run(() => api(`/buddies/${b.id}/end`, { method: "POST" }));
   };
 
@@ -54,9 +55,9 @@ export default function Buddies() {
   return (
     <div>
       <SocialHeader
-        title="Buddies"
+        title={t("social.nav.buddies")}
         action={
-          <button type="button" className="btn btn-ghost btn-icon" aria-label="Invite a buddy" onClick={() => setInviting("")}>
+          <button type="button" className="btn btn-ghost btn-icon" aria-label={t("social.buddies.invite")} onClick={() => setInviting("")}>
             <Handshake size={22} />
           </button>
         }
@@ -69,42 +70,42 @@ export default function Buddies() {
         ) : q.data.length === 0 ? (
           <Empty
             icon={<Handshake size={26} />}
-            title="Keep a streak with someone"
-            body="A buddy week counts when you both keep your own. Pauses and freezes work just like yours. Invite someone you follow, or who follows you."
+            title={t("social.buddies.emptyTitle")}
+            body={t("social.buddies.emptyBody")}
             action={
               <button type="button" className="btn btn-primary" onClick={() => setInviting("")}>
-                Invite a buddy
+                {t("social.buddies.invite")}
               </button>
             }
           />
         ) : (
           <>
             {pending.length > 0 && (
-              <Section title="Invites">
+              <Section title={t("social.buddies.invites")}>
                 <ul className="card divide-y divide-line">
                   {pending.map((b) => (
                     <li key={b.id} className="flex items-center gap-3 px-4 py-3">
                       <Avatar name={personName(b.buddy)} hue={b.buddy.avatar_hue} size={36} />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-medium">{personName(b.buddy)}</span>
-                        <span className="block text-sm text-dim">{b.incoming ? "Wants to be your streak buddy" : "Invite sent"}</span>
+                        <span className="block text-sm text-dim">{b.incoming ? t("social.buddies.wants") : t("social.buddies.inviteSent")}</span>
                       </span>
                       {b.incoming && (
-                        <button type="button" className="btn btn-primary btn-sm" onClick={() => void run(() => api(`/buddies/${b.id}/accept`, { method: "POST" }), "You're buddies now")}>
-                          Accept
+                        <button type="button" className="btn btn-primary btn-sm" onClick={() => void run(() => api(`/buddies/${b.id}/accept`, { method: "POST" }), t("social.buddies.accepted"))}>
+                          {t("social.people.accept")}
                         </button>
                       )}
                       <button type="button" className="btn btn-ghost btn-sm" onClick={() => void end(b)}>
-                        {b.incoming ? "Decline" : "Withdraw"}
+                        {b.incoming ? t("social.people.decline") : t("social.buddies.withdraw")}
                       </button>
                     </li>
                   ))}
                 </ul>
-                <p className="field-hint">Accepting shares your weekly progress with each other: days against your target, and whether you're paused. Never your sessions, notes, or why.</p>
+                <p className="field-hint">{t("social.buddies.acceptHint")}</p>
               </Section>
             )}
             {active.length > 0 && (
-              <Section title="Keeping it going">
+              <Section title={t("social.buddies.active")}>
                 <ul className="space-y-3">
                   {active.map((b) => (
                     <BuddyCard key={b.id} b={b} onEnd={() => void end(b)} />
@@ -135,29 +136,29 @@ function BuddyCard({ b, onEnd }: { b: BuddyView; onEnd: () => void }) {
           </span>
           <span className="block text-sm text-dim">@{b.buddy.handle}</span>
         </Link>
-        <p className="num flex items-center gap-1 text-2xl font-semibold tracking-tight" aria-label={`${b.current} week shared streak`}>
+        <p className="num flex items-center gap-1 text-2xl font-semibold tracking-tight" aria-label={t("social.buddies.streak", { count: String(b.current) })}>
           <Fire size={20} weight="fill" className="text-flame" aria-hidden />
           {b.current}
         </p>
       </div>
       <div className="mt-3">
-        <WeekStrip weeks={b.weeks ?? []} label="The last 12 weeks together" />
+        <WeekStrip weeks={b.weeks ?? []} label={t("social.buddies.weeks")} />
       </div>
       <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
-        <Progress label="You" days={me.days} target={me.target} />
+        <Progress label={t("nav.you")} days={me.days} target={me.target} />
         {them.paused ? (
           <p className="flex items-center gap-1.5 rounded-md bg-surface-2 px-3 py-2 text-muted">
-            <Pause size={14} aria-hidden /> @{b.buddy.handle} is paused
+            <Pause size={14} aria-hidden /> {t("social.buddies.paused", { handle: b.buddy.handle })}
           </p>
         ) : (
           <Progress label={`@${b.buddy.handle}`} days={them.days} target={them.target} />
         )}
       </div>
-      <p className="mt-2 text-xs text-dim">Best together: {b.longest} week{b.longest === 1 ? "" : "s"}. A week counts when you both keep yours.</p>
+      <p className="mt-2 text-xs text-dim">{t("social.buddies.best", { count: b.longest ?? 0 })}</p>
       <div className="mt-3 flex gap-2">
         {b.buddy.handle && <EncourageButton handle={b.buddy.handle} className="btn btn-secondary btn-sm flex-1" />}
         <button type="button" className="btn btn-ghost btn-sm" onClick={onEnd}>
-          End
+          {t("social.buddies.end")}
         </button>
       </div>
     </li>
@@ -170,8 +171,8 @@ function Progress({ label, days, target }: { label: string; days: number; target
     <div className="rounded-md bg-surface-2 px-3 py-2">
       <p className="truncate text-dim">{label}</p>
       <p className="num font-semibold">
-        {days} of {target}
-        {done && <span className="ml-1 text-accent-text">· kept</span>}
+        {t("social.buddies.progress", { days, target })}
+        {done && <span className="ml-1 text-accent-text">{t("social.buddies.kept")}</span>}
       </p>
     </div>
   );
@@ -184,7 +185,7 @@ function InviteSheet({ handle, setHandle, onSent }: { handle: string | null; set
     setBusy(true);
     try {
       await api("/buddies", { body: { handle: handle.replace(/^@/, "").trim() } });
-      toast.success("Invite sent");
+      toast.success(t("social.buddies.inviteSent"));
       setHandle(null);
       onSent();
     } catch (err) {
@@ -194,7 +195,7 @@ function InviteSheet({ handle, setHandle, onSent }: { handle: string | null; set
     }
   };
   return (
-    <Sheet open={handle !== null} onClose={() => setHandle(null)} title="Invite a buddy">
+    <Sheet open={handle !== null} onClose={() => setHandle(null)} title={t("social.buddies.invite")}>
       <form
         className="space-y-4"
         onSubmit={(e) => {
@@ -202,9 +203,9 @@ function InviteSheet({ handle, setHandle, onSent }: { handle: string | null; set
           void send();
         }}
       >
-        <Field label="Their handle" placeholder="@handle" autoCapitalize="none" value={handle ?? ""} onChange={(e) => setHandle(e.target.value)} hint="Someone you follow, or who follows you. Up to five buddies at a time." />
+        <Field label={t("social.buddies.handle")} placeholder={t("social.buddies.handlePlaceholder")} autoCapitalize="none" value={handle ?? ""} onChange={(e) => setHandle(e.target.value)} hint={t("social.buddies.handleHint")} />
         <button className="btn btn-primary w-full" disabled={busy || !handle?.trim()}>
-          Send invite
+          {t("social.buddies.send")}
         </button>
       </form>
     </Sheet>

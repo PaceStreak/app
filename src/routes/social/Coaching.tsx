@@ -4,6 +4,7 @@ import { Warning, UsersThree } from "../../components/phosphor";
 import { Avatar, Empty, ErrorState, Loading, PageHeader } from "../../components/ui";
 import { api } from "../../lib/api";
 import { fmtMonthDay } from "../../lib/dates";
+import { t } from "../../lib/i18n";
 
 interface CoachedPerson {
   handle: string | null;
@@ -25,7 +26,7 @@ interface CoachedPerson {
  * sharing appear; turning it off removes them at once.
  */
 export default function Coaching() {
-  const q = useQuery({ queryKey: ["coaching"], queryFn: () => api<{ groups: { id: string; name: string }[]; people: CoachedPerson[] }>("/coaching") });
+  const q = useQuery({ queryKey: ["coaching"], queryFn: () => { return api<{ groups: { id: string; name: string }[]; people: CoachedPerson[] }>("/coaching"); } });
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   if (!q.data) return <Loading />;
   const { groups, people } = q.data;
@@ -33,19 +34,19 @@ export default function Coaching() {
   return (
     <div>
       <PageHeader
-        title="Coaching"
+        title={t("social.coaching.title")}
         back="/you"
-        subtitle={groups.length ? `${people.length} sharing with you across ${groups.length} ${groups.length === 1 ? "group" : "groups"}` : undefined}
+        subtitle={groups.length ? t("social.coaching.subtitle", { people: String(people.length), count: groups.length }) : undefined}
       />
       {groups.length === 0 ? (
-        <Empty icon={<UsersThree size={26} />} title="No coaching groups" body="Create a coaching group under Groups and invite the people you coach. They choose whether you see their training." />
+        <Empty icon={<UsersThree size={26} />} title={t("social.coaching.noGroupsTitle")} body={t("social.coaching.noGroupsBody")} />
       ) : people.length === 0 ? (
-        <Empty icon={<UsersThree size={26} />} title="Nobody is sharing yet" body="Members appear here once they switch on sharing with their coach in the group." />
+        <Empty icon={<UsersThree size={26} />} title={t("social.coaching.nobodyTitle")} body={t("social.coaching.nobodyBody")} />
       ) : (
         <>
           {flagged > 0 && (
             <p className="mb-3 flex items-center gap-2 text-sm text-flame-text">
-              <Warning size={16} aria-hidden /> {flagged} may need a check-in: a week at risk, or nothing logged for 7 days.
+              <Warning size={16} aria-hidden /> {t("social.coaching.flagged", { count: String(flagged) })}
             </p>
           )}
           <ul className="card divide-y divide-line">
@@ -56,15 +57,19 @@ export default function Coaching() {
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-1.5 font-semibold">
                       <span className="truncate">{p.display_name || `@${p.handle}`}</span>
-                      {p.attention && <Warning size={14} weight="fill" className="shrink-0 text-flame-text" aria-label="May need a check-in" />}
+                      {p.attention && <Warning size={14} weight="fill" className="shrink-0 text-flame-text" aria-label={t("social.coaching.attention")} />}
                     </span>
                     <span className="block text-sm text-dim">
-                      {p.this_week_days}/{p.this_week_target} this week · {p.current_streak} wk streak ·{" "}
-                      {p.last_session ? `last ${fmtMonthDay(p.last_session)}` : "nothing logged yet"}
+                      {t("social.coaching.week", {
+                        days: String(p.this_week_days),
+                        target: String(p.this_week_target),
+                        streak: String(p.current_streak),
+                        last: p.last_session ? t("social.coaching.last", { date: fmtMonthDay(p.last_session) }) : t("social.coaching.nothingYet"),
+                      })}
                     </span>
                     <span className="block truncate text-xs text-dim">
                       {p.groups.map((g) => g.name).join(", ")}
-                      {p.plan ? ` · ${p.plan.name}, week ${p.plan.week} of ${p.plan.weeks}` : ""}
+                      {p.plan ? ` · ${t("social.coaching.plan", { name: p.plan.name, week: String(p.plan.week), weeks: String(p.plan.weeks) })}` : ""}
                     </span>
                   </span>
                 </Link>

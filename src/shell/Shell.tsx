@@ -1,5 +1,5 @@
 import { Logo } from "../components/Logo";
-import { t } from "../lib/i18n";
+import { t, type MessageKey } from "../lib/i18n";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
@@ -40,41 +40,42 @@ import { LogProvider, useLog } from "./LogContext";
 
 /** Phone tab bar: the four places used daily. Everything else is one tap away
  * under "You", and all of it is in the desktop sidebar. */
-const TABS = [
-  { to: "/", label: t("nav.today"), icon: House, end: true },
-  { to: "/habits", label: "Habits", icon: Sparkle },
-  { to: "/progress", label: t("nav.progress"), icon: ChartLineUp },
-  { to: "/you", label: t("nav.you"), icon: UserCircle },
+const TABS: NavItem[] = [
+  { to: "/", label: "nav.today", icon: House, end: true },
+  { to: "/habits", label: "shell.nav.habits", icon: Sparkle },
+  { to: "/progress", label: "nav.progress", icon: ChartLineUp },
+  { to: "/you", label: "nav.you", icon: UserCircle },
 ];
 
-type NavItem = { to: string; label: string; icon: typeof House; end?: boolean; badge?: number };
+/** `label` is a catalog key, looked up when the link renders. */
+type NavItem = { to: string; label: MessageKey; icon: typeof House; end?: boolean; badge?: number };
 
 /** Desktop sidebar, grouped the way people think about the product. */
-const NAV_GROUPS: { label?: string; items: NavItem[] }[] = [
+const NAV_GROUPS: { label?: MessageKey; items: NavItem[] }[] = [
   {
     items: [
-      { to: "/", label: t("nav.today"), icon: House, end: true },
-      { to: "/habits", label: "Habits", icon: Sparkle },
-      { to: "/progress", label: t("nav.progress"), icon: ChartLineUp },
+      { to: "/", label: "nav.today", icon: House, end: true },
+      { to: "/habits", label: "shell.nav.habits", icon: Sparkle },
+      { to: "/progress", label: "nav.progress", icon: ChartLineUp },
     ],
   },
   {
-    label: "Training",
+    label: "shell.nav.training",
     items: [
-      { to: "/history", label: "Sessions", icon: CalendarBlank },
-      { to: "/plans", label: "Plans", icon: CalendarCheck },
-      { to: "/routines", label: "Routines", icon: ListBullets },
-      { to: "/exercises", label: "Exercises", icon: Barbell },
-      { to: "/tools", label: t("nav.tools"), icon: Wrench },
+      { to: "/history", label: "shell.nav.sessions", icon: CalendarBlank },
+      { to: "/plans", label: "shell.nav.plans", icon: CalendarCheck },
+      { to: "/routines", label: "shell.nav.routines", icon: ListBullets },
+      { to: "/exercises", label: "shell.nav.exercises", icon: Barbell },
+      { to: "/tools", label: "nav.tools", icon: Wrench },
     ],
   },
   {
-    label: "Community",
+    label: "shell.nav.community",
     items: [
-      { to: "/feed", label: "Feed", icon: UsersThree },
-      { to: "/groups", label: "Groups", icon: UsersThree },
-      { to: "/challenges", label: "Challenges", icon: Trophy },
-      { to: "/leaderboards", label: t("nav.leaderboards"), icon: Trophy },
+      { to: "/feed", label: "social.nav.feed", icon: UsersThree },
+      { to: "/groups", label: "social.nav.groups", icon: UsersThree },
+      { to: "/challenges", label: "social.nav.challenges", icon: Trophy },
+      { to: "/leaderboards", label: "nav.leaderboards", icon: Trophy },
     ],
   },
 ];
@@ -99,7 +100,7 @@ function useUnread() {
   const { me } = useSession();
   const q = useQuery({
     queryKey: ["unread"],
-    queryFn: () => api<{ unread: number }>("/notifications/unread-count"),
+    queryFn: () => { return api<{ unread: number }>("/notifications/unread-count"); },
     refetchInterval: 60_000,
     initialData: me ? { unread: me.unread_notifications } : undefined,
   });
@@ -165,23 +166,23 @@ function ShellInner() {
         let shown = 0;
         if (o.streak.milestone && shown++ < 3) {
           haptic([20, 40, 20]);
-          toast.celebrate(`${o.streak.milestone}-week streak`, { body: "Weeks of showing up. That is the whole trick." });
+          toast.celebrate(t("social.event.streak", { weeks: String(o.streak.milestone) }), { body: t("shell.toast.milestoneBody") });
         }
         for (const r of o.new_records) {
           if (shown++ >= 3) break;
           const value = r.key.startsWith("e1rm") ? fmtWeight(r.value, unit) : undefined;
-          toast.celebrate(`New best: ${r.label}`, {
-            body: value ? `${value}, up ${r.gain_pct.toFixed(1)}%` : `Up ${r.gain_pct.toFixed(1)}%`,
+          toast.celebrate(t("social.event.pr", { label: r.label }), {
+            body: value ? t("shell.toast.recordUpBy", { value, pct: r.gain_pct.toFixed(1) }) : t("shell.toast.recordUp", { pct: r.gain_pct.toFixed(1) }),
           });
         }
         for (const b of o.new_achievements) {
           if (shown++ >= 3) break;
           toast.celebrate(b.tier_name ?? b.title, {
             body: b.tier ? `${b.title} · ${b.tier}` : b.description,
-            action: { label: "View", onClick: () => navigate("/achievements") },
+            action: { label: t("shell.toast.view"), onClick: () => navigate("/achievements") },
           });
         }
-        if (o.leveled_up_to && shown < 3) toast.celebrate(`Level ${o.leveled_up_to}`, { body: o.title });
+        if (o.leveled_up_to && shown < 3) toast.celebrate(t("shell.toast.level", { level: String(o.leveled_up_to) }), { body: o.title });
       }),
     [me, navigate],
   );
@@ -193,7 +194,7 @@ function ShellInner() {
   return (
     <div className="min-h-[100dvh] lg:grid lg:grid-cols-[264px_minmax(0,1fr)]">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 btn btn-primary">
-        Skip to content
+        {t("shell.skip")}
       </a>
 
       {/* Desktop sidebar */}
@@ -204,20 +205,20 @@ function ShellInner() {
         </NavLink>
         <button type="button" className="btn btn-primary log-cap mx-1 mb-5 justify-between" onClick={() => openLog()}>
           <span className="flex items-center gap-2">
-            <Plus size={18} weight="bold" /> Log a session
+            <Plus size={18} weight="bold" /> {t("nav.log")}
           </span>
           <kbd className="kbd" aria-hidden>N</kbd>
         </button>
         <button type="button" className="side-link press mx-0 mb-3 w-full justify-between text-dim" onClick={() => window.dispatchEvent(new Event("ps:palette"))}>
           <span className="flex items-center gap-3">
-            <MagnifyingGlass size={19} /> Search
+            <MagnifyingGlass size={19} /> {t("search.title")}
           </span>
           <kbd className="kbd" aria-hidden>⌘K</kbd>
         </button>
-        <nav className="-mx-1 flex-1 overflow-y-auto px-1" aria-label="Main">
+        <nav className="-mx-1 flex-1 overflow-y-auto px-1" aria-label={t("shell.main")}>
           {NAV_GROUPS.map((group, i) => (
             <div key={group.label ?? i} className={i > 0 ? "mt-5" : ""}>
-              {group.label && <p className="nav-label">{group.label}</p>}
+              {group.label && <p className="nav-label">{t(group.label)}</p>}
               <ul className="flex flex-col gap-0.5">
                 {group.items.map((item) => (
                   <li key={item.to}>
@@ -230,15 +231,15 @@ function ShellInner() {
         </nav>
         <div className="mt-3 border-t border-line pt-3">
           <ul className="flex flex-col gap-0.5">
-            <li><SideLink item={{ to: "/notifications", label: t("nav.notifications"), icon: Bell, badge: unread }} /></li>
-            <li><SideLink item={{ to: "/settings", label: t("nav.settings"), icon: Gear }} /></li>
-            {staff && <li><SideLink item={{ to: "/admin", label: t("nav.moderation"), icon: ShieldCheck }} /></li>}
+            <li><SideLink item={{ to: "/notifications", label: "nav.notifications", icon: Bell, badge: unread }} /></li>
+            <li><SideLink item={{ to: "/settings", label: "nav.settings", icon: Gear }} /></li>
+            {staff && <li><SideLink item={{ to: "/admin", label: "nav.moderation", icon: ShieldCheck }} /></li>}
           </ul>
           <NavLink to="/you" className="press mt-2 flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-surface-2">
             <Avatar name={me?.profile.display_name || me?.profile.handle} hue={me?.profile.avatar_hue ?? 0} size={32} />
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-semibold">{me?.profile.display_name || me?.profile.handle || "You"}</span>
-              <span className="block truncate text-xs text-dim">{online && !offline ? (pending ? `Syncing ${pending}` : "All synced") : pending ? `Offline · ${pending} waiting` : "Offline"}</span>
+              <span className="block truncate text-sm font-semibold">{me?.profile.display_name || me?.profile.handle || t("nav.you")}</span>
+              <span className="block truncate text-xs text-dim">{online && !offline ? (pending ? t("shell.sync.syncing", { count: String(pending) }) : t("shell.sync.synced")) : pending ? t("shell.sync.offlineWaiting", { count: String(pending) }) : t("shell.sync.offline")}</span>
             </span>
           </NavLink>
         </div>
@@ -252,7 +253,7 @@ function ShellInner() {
               <Logo className="size-6" />
             </NavLink>
             <div className="flex items-center gap-1">
-              <button type="button" className="btn btn-ghost btn-icon" aria-label="Search and commands" onClick={() => window.dispatchEvent(new Event("ps:palette"))}>
+              <button type="button" className="btn btn-ghost btn-icon" aria-label={t("shell.searchCommands")} onClick={() => window.dispatchEvent(new Event("ps:palette"))}>
                 <MagnifyingGlass size={22} />
               </button>
               {(!online || offline || pending > 0) && <OfflinePill online={online && !offline} pending={pending} />}
@@ -276,10 +277,10 @@ function ShellInner() {
 
       {/* Phone tab bar with the raised log button in the middle. */}
       {!hideTabs && (
-        <nav className="tabbar fixed inset-x-0 bottom-0 z-40 lg:hidden" aria-label="Main">
+        <nav className="tabbar fixed inset-x-0 bottom-0 z-40 lg:hidden" aria-label={t("shell.main")}>
           <div className="mx-auto grid h-16 max-w-[560px] grid-cols-5 items-center">
-            {TABS.slice(0, 2).map((t) => (
-              <Tab key={t.to} {...t} />
+            {TABS.slice(0, 2).map((tab) => (
+              <Tab key={tab.to} {...tab} />
             ))}
             <div className="flex justify-center">
               <button
@@ -294,8 +295,8 @@ function ShellInner() {
                 <Plus size={26} weight="bold" />
               </button>
             </div>
-            {TABS.slice(2).map((t) => (
-              <Tab key={t.to} {...t} />
+            {TABS.slice(2).map((tab) => (
+              <Tab key={tab.to} {...tab} />
             ))}
           </div>
         </nav>
@@ -310,7 +311,7 @@ function SideLink({ item }: { item: NavItem }) {
       {({ isActive }) => (
         <>
           <item.icon size={19} weight={isActive ? "fill" : "regular"} />
-          <span className="flex-1">{item.label}</span>
+          <span className="flex-1">{t(item.label)}</span>
           {item.badge ? <span className="num chip chip-accent h-5 px-1.5 text-xs">{item.badge}</span> : null}
         </>
       )}
@@ -318,7 +319,7 @@ function SideLink({ item }: { item: NavItem }) {
   );
 }
 
-function Tab({ to, label, icon: Icon, end }: (typeof TABS)[number]) {
+function Tab({ to, label, icon: Icon, end }: NavItem) {
   return (
     <NavLink
       to={to}
@@ -330,7 +331,7 @@ function Tab({ to, label, icon: Icon, end }: (typeof TABS)[number]) {
       {({ isActive }) => (
         <>
           <Icon size={24} weight={isActive ? "fill" : "regular"} />
-          {label}
+          {t(label)}
         </>
       )}
     </NavLink>
@@ -341,7 +342,7 @@ function OfflinePill({ online, pending }: { online: boolean; pending: number }) 
   return (
     <span className="chip" role="status">
       {!online && <CloudSlash size={14} />}
-      {online ? `Syncing ${pending}` : pending ? `Offline · ${pending} waiting to sync` : "Offline"}
+      {online ? t("shell.sync.syncing", { count: String(pending) }) : pending ? t("shell.sync.offlineWaitingSync", { count: String(pending) }) : t("shell.sync.offline")}
     </span>
   );
 }

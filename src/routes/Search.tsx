@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { MagnifyingGlass } from "../components/phosphor";
 import { Empty, ErrorState, Loading, PageHeader } from "../components/ui";
 import { fmtMonthDay } from "../lib/dates";
+import { t } from "../lib/i18n";
 import { SEARCH_KIND, useSearch } from "../lib/search";
 
 /** Search across habits, notes, sessions, the journal and food. The query
@@ -15,27 +16,27 @@ export default function Search() {
 
   return (
     <div>
-      <PageHeader title="Search" back />
+      <PageHeader title={t("search.title")} back />
       <div className="relative">
         <MagnifyingGlass size={18} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-dim" aria-hidden />
         <input
           className="input pl-10"
           type="search"
           autoFocus
-          aria-label="Search everything you've logged"
-          placeholder="Habits, notes, sessions, journal, food"
+          aria-label={t("search.label")}
+          placeholder={t("search.placeholder")}
           value={q}
           onChange={(e) => setParams(e.target.value ? { q: e.target.value } : {}, { replace: true })}
         />
       </div>
       {q.trim().length < 2 ? (
-        <p className="mt-4 text-sm text-dim">Type at least two letters.</p>
+        <p className="mt-4 text-sm text-dim">{t("search.tooShort")}</p>
       ) : search.isError ? (
         <ErrorState error={search.error} onRetry={() => void search.refetch()} />
       ) : !search.data ? (
         <Loading />
       ) : results.length === 0 ? (
-        <Empty icon={<MagnifyingGlass size={26} />} title="Nothing matches" body={`Nothing you've logged mentions "${q.trim()}".`} />
+        <Empty icon={<MagnifyingGlass size={26} />} title={t("search.emptyTitle")} body={t("search.emptyBody", { query: q.trim() })} />
       ) : (
         <ul className="card mt-4 divide-y divide-line" aria-live="polite">
           {results.map((r) => (

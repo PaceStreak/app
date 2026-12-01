@@ -5,6 +5,8 @@ import { Check, Globe, Lock, UsersThree } from "../components/phosphor";
 import { Field, Segmented } from "../components/ui";
 import { api, errorText } from "../lib/api";
 import { browserTimezone } from "../lib/dates";
+import { t } from "../lib/i18n";
+import { rich } from "../lib/i18n-rich";
 import { useHabitCatalog, useLibrary } from "../lib/queries";
 import { useSession } from "../lib/session";
 import type { Me, Visibility } from "../lib/types";
@@ -56,12 +58,12 @@ export default function Welcome() {
       setHandleState(null);
       return;
     }
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       api<{ available: boolean; reason: string | null }>(`/handles/${encodeURIComponent(handle)}`)
         .then((r) => setHandleState({ ok: r.available, reason: r.reason }))
         .catch(() => setHandleState(null));
     }, 350);
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
   }, [handle]);
 
   const canNext = [
@@ -112,7 +114,7 @@ export default function Welcome() {
 
   return (
     <main className="safe-top mx-auto flex min-h-[100dvh] w-full max-w-[460px] flex-col px-5 pb-8 lg:max-w-[560px] lg:justify-center">
-      <div className="mt-6 flex items-center gap-2" aria-label={`Step ${step + 1} of ${STEPS.length}`}>
+      <div className="mt-6 flex items-center gap-2" aria-label={t("welcome.step", { step: String(step + 1), total: String(STEPS.length) })}>
         {STEPS.map((s, i) => (
           <span key={s} className={`h-1 flex-1 rounded-full transition-colors duration-300 ${i <= step ? "bg-accent" : "bg-surface-3"}`} />
         ))}
@@ -121,12 +123,12 @@ export default function Welcome() {
       <div key={step} className="page-enter mt-10 flex-1">
         {step === 0 && (
           <>
-            <h1 className="text-[2rem] leading-[1.1] font-semibold tracking-[-0.03em]">What should we call you?</h1>
-            <p className="mt-3 text-muted">Your handle is how friends find you. You can change both later.</p>
+            <h1 className="text-[2rem] leading-[1.1] font-semibold tracking-[-0.03em]">{t("welcome.name.title")}</h1>
+            <p className="mt-3 text-muted">{t("welcome.name.subtitle")}</p>
             <div className="mt-8 space-y-5">
-              <Field label="Name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="given-name" maxLength={50} autoFocus />
+              <Field label={t("welcome.name.name")} value={name} onChange={(e) => setName(e.target.value)} autoComplete="given-name" maxLength={50} autoFocus />
               <Field
-                label="Handle"
+                label={t("welcome.name.handle")}
                 value={handle}
                 onChange={(e) => {
                   setHandleEdited(true);
@@ -136,8 +138,8 @@ export default function Welcome() {
                 autoCorrect="off"
                 spellCheck={false}
                 trailing={handleState?.ok ? <Check size={18} className="text-accent-text" /> : undefined}
-                error={handleState && !handleState.ok ? (handleState.reason ?? "Taken") : null}
-                hint="Lowercase letters, numbers and underscores."
+                error={handleState && !handleState.ok ? (handleState.reason ?? t("welcome.name.taken")) : null}
+                hint={t("welcome.name.handleHint")}
               />
             </div>
           </>
@@ -145,25 +147,26 @@ export default function Welcome() {
 
         {step === 1 && (
           <>
-            <h1 className="text-[2rem] leading-[1.1] font-semibold tracking-[-0.03em]">What year were you born?</h1>
-            <p className="mt-3 text-muted">Just the year. It decides what's safe to share, nothing else.</p>
+            <h1 className="text-[2rem] leading-[1.1] font-semibold tracking-[-0.03em]">{t("welcome.age.title")}</h1>
+            <p className="mt-3 text-muted">{t("welcome.age.subtitle")}</p>
             <div className="mt-8 space-y-5">
               <Field
-                label="Birth year"
+                label={t("welcome.age.birthYear")}
                 inputMode="numeric"
                 value={birthYear}
                 onChange={(e) => setBirthYear(e.target.value.replace(/\D/g, "").slice(0, 4))}
                 placeholder={String(year - 30)}
                 autoFocus
-                error={tooYoung ? `PaceStreak is for people aged ${me?.min_age} and over.` : null}
-                hint={teen ? `Under ${me?.social_min_age}, your account stays private: the log and streaks work fully, sharing and leaderboards don't.` : undefined}
+                error={tooYoung ? t("welcome.age.tooYoung", { age: String(me?.min_age) }) : null}
+                hint={teen ? t("welcome.age.teen", { age: String(me?.social_min_age) }) : undefined}
               />
               <label className="flex cursor-pointer items-start gap-3 rounded-md bg-surface p-4">
                 <input type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} className="mt-1 size-5 accent-[var(--accent)]" />
                 <span className="text-[0.95rem] text-muted">
-                  I agree to the{" "}
-                  <a className="text-ink underline" href="https://www.pacestreak.com/terms" target="_blank" rel="noopener">terms</a> and{" "}
-                  <a className="text-ink underline" href="https://www.pacestreak.com/privacy" target="_blank" rel="noopener">privacy policy</a>. PaceStreak is not medical advice.
+                  {rich("welcome.age.agree", {
+                    terms: (text) => <a className="text-ink underline" href="https://www.pacestreak.com/terms" target="_blank" rel="noopener">{text}</a>,
+                    privacy: (text) => <a className="text-ink underline" href="https://www.pacestreak.com/privacy" target="_blank" rel="noopener">{text}</a>,
+                  })}
                 </span>
               </label>
             </div>
@@ -172,8 +175,8 @@ export default function Welcome() {
 
         {step === 2 && (
           <>
-            <h1 className="text-[2rem] leading-[1.1] font-semibold tracking-[-0.03em]">How do you train?</h1>
-            <p className="mt-3 text-muted">Pick what you do. Your weekly target counts days, not sessions.</p>
+            <h1 className="text-[2rem] leading-[1.1] font-semibold tracking-[-0.03em]">{t("welcome.train.title")}</h1>
+            <p className="mt-3 text-muted">{t("welcome.train.subtitle")}</p>
             <div className="mt-6 grid grid-cols-3 gap-2">
               {library?.lib.disciplines.map((d) => {
                 const on = disciplines.includes(d.id);
@@ -193,20 +196,20 @@ export default function Welcome() {
             </div>
 
             <div className="card mt-6 p-5">
-              <p className="field-label">Days a week</p>
+              <p className="field-label">{t("welcome.train.days")}</p>
               <div className="flex items-center justify-between gap-4">
                 <p className="num text-5xl font-semibold tracking-tight">{target}</p>
                 <div className="flex gap-2">
-                  <button type="button" className="btn btn-secondary btn-icon" aria-label="Fewer days" onClick={() => setTarget(Math.max(1, target - 1))}>−</button>
-                  <button type="button" className="btn btn-secondary btn-icon" aria-label="More days" onClick={() => setTarget(Math.min(7, target + 1))}>+</button>
+                  <button type="button" className="btn btn-secondary btn-icon" aria-label={t("welcome.train.fewer")} onClick={() => setTarget(Math.max(1, target - 1))}>−</button>
+                  <button type="button" className="btn btn-secondary btn-icon" aria-label={t("welcome.train.more")} onClick={() => setTarget(Math.min(7, target + 1))}>+</button>
                 </div>
               </div>
               <p className="mt-2 text-sm text-muted">
-                {target === 7 ? "Every day. You can, but rest is where training turns into progress." : `${7 - target} rest ${7 - target === 1 ? "day" : "days"} a week that cost nothing.`}
+                {target === 7 ? t("welcome.train.everyDay") : t("welcome.train.rest", { count: 7 - target })}
               </p>
               <div className="mt-5">
-                <p className="field-label">Weeks start on</p>
-                <Segmented label="Week starts on" value={weekStart} onChange={setWeekStart} options={[{ value: 0, label: "Monday" }, { value: 6, label: "Sunday" }]} />
+                <p className="field-label">{t("welcome.train.weekStart")}</p>
+                <Segmented label={t("welcome.train.weekStartLabel")} value={weekStart} onChange={setWeekStart} options={[{ value: 0, label: t("welcome.train.monday") }, { value: 6, label: t("welcome.train.sunday") }]} />
               </div>
             </div>
 
@@ -214,7 +217,7 @@ export default function Welcome() {
               <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-md bg-surface p-4">
                 <input type="checkbox" checked={separate} onChange={(e) => setSeparate(e.target.checked)} className="mt-1 size-5 accent-[var(--accent)]" />
                 <span className="text-[0.95rem] text-muted">
-                  Also keep a separate streak for each of these. Your main streak still counts everything.
+                  {t("welcome.train.separate")}
                 </span>
               </label>
             )}
@@ -223,56 +226,56 @@ export default function Welcome() {
 
         {step === 3 && (
           <>
-            <h1 className="text-[2rem] leading-[1.1] font-semibold tracking-[-0.03em]">Anything else you want to keep up?</h1>
-            <p className="mt-3 text-muted">Pick a few small habits and they&apos;ll be waiting on your Today page. Skip it if you like; you can add them any time.</p>
+            <h1 className="text-[2rem] leading-[1.1] font-semibold tracking-[-0.03em]">{t("welcome.habits.title")}</h1>
+            <p className="mt-3 text-muted">{t("welcome.habits.subtitle")}</p>
             <div className="mt-6 grid grid-cols-2 gap-2">
-              {(catalog.data?.templates ?? []).slice(0, 12).map((t) => {
-                const on = habitIds.includes(t.id);
+              {(catalog.data?.templates ?? []).slice(0, 12).map((tpl) => {
+                const on = habitIds.includes(tpl.id);
                 return (
                   <button
-                    key={t.id}
+                    key={tpl.id}
                     type="button"
                     aria-pressed={on}
-                    onClick={() => setHabitIds(on ? habitIds.filter((x) => x !== t.id) : [...habitIds, t.id])}
+                    onClick={() => setHabitIds(on ? habitIds.filter((x) => x !== tpl.id) : [...habitIds, tpl.id])}
                     className={`press flex items-center gap-2.5 rounded-md border px-3 py-3 text-left text-sm font-medium ${on ? "border-transparent bg-accent text-accent-ink" : "border-line bg-surface text-muted"}`}
                   >
-                    <span aria-hidden className="text-lg">{t.emoji}</span>
-                    <span className="min-w-0 flex-1 leading-tight">{t.name}</span>
+                    <span aria-hidden className="text-lg">{tpl.emoji}</span>
+                    <span className="min-w-0 flex-1 leading-tight">{tpl.name}</span>
                     {on && <Check size={16} weight="bold" />}
                   </button>
                 );
               })}
               {!catalog.data && <div className="skeleton col-span-2 h-40" />}
             </div>
-            <p className="field-hint">{habitIds.length ? `${habitIds.length} picked.` : "Nothing picked yet. That's fine."}</p>
+            <p className="field-hint">{habitIds.length ? t("welcome.habits.picked", { count: String(habitIds.length) }) : t("welcome.habits.none")}</p>
           </>
         )}
 
         {step === 4 && (
           <>
-            <h1 className="text-[2rem] leading-[1.1] font-semibold tracking-[-0.03em]">Last thing.</h1>
-            <p className="mt-3 text-muted">Units, and who gets to cheer you on.</p>
+            <h1 className="text-[2rem] leading-[1.1] font-semibold tracking-[-0.03em]">{t("welcome.privacy.title")}</h1>
+            <p className="mt-3 text-muted">{t("welcome.privacy.subtitle")}</p>
             <div className="mt-8 space-y-5">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <p className="field-label">Weight</p>
-                  <Segmented label="Weight unit" value={weightUnit} onChange={setWeightUnit} options={[{ value: "kg", label: "kg" }, { value: "lb", label: "lb" }]} />
+                  <p className="field-label">{t("welcome.privacy.weight")}</p>
+                  <Segmented label={t("welcome.privacy.weightUnit")} value={weightUnit} onChange={setWeightUnit} options={[{ value: "kg", label: "kg" }, { value: "lb", label: "lb" }]} />
                 </div>
                 <div>
-                  <p className="field-label">Distance</p>
-                  <Segmented label="Distance unit" value={distanceUnit} onChange={setDistanceUnit} options={[{ value: "km", label: "km" }, { value: "mi", label: "mi" }]} />
+                  <p className="field-label">{t("welcome.privacy.distance")}</p>
+                  <Segmented label={t("welcome.privacy.distanceUnit")} value={distanceUnit} onChange={setDistanceUnit} options={[{ value: "km", label: "km" }, { value: "mi", label: "mi" }]} />
                 </div>
               </div>
               {teen ? (
-                <p className="rounded-md bg-surface p-4 text-[0.95rem] text-muted">Your account is private. Everything else works the same.</p>
+                <p className="rounded-md bg-surface p-4 text-[0.95rem] text-muted">{t("welcome.privacy.teen")}</p>
               ) : (
                 <fieldset>
-                  <legend className="field-label">Who can see your activity</legend>
+                  <legend className="field-label">{t("welcome.privacy.who")}</legend>
                   <div className="space-y-2">
                     {[
-                      { v: "followers" as const, icon: UsersThree, title: "People you approve", body: "Follow requests need your OK. Recommended." },
-                      { v: "public" as const, icon: Globe, title: "Anyone on PaceStreak", body: "Anyone signed in can follow and see your sessions." },
-                      { v: "private" as const, icon: Lock, title: "Only me", body: "A private log. No feed, no leaderboards." },
+                      { v: "followers" as const, icon: UsersThree, title: t("welcome.privacy.followers"), body: t("welcome.privacy.followersBody") },
+                      { v: "public" as const, icon: Globe, title: t("welcome.privacy.public"), body: t("welcome.privacy.publicBody") },
+                      { v: "private" as const, icon: Lock, title: t("welcome.privacy.private"), body: t("welcome.privacy.privateBody") },
                     ].map((o) => (
                       <label key={o.v} className={`press flex cursor-pointer items-start gap-3 rounded-md border p-4 ${visibility === o.v ? "border-accent-text bg-accent-soft" : "border-line bg-surface"}`}>
                         <input type="radio" name="visibility" className="sr-only" checked={visibility === o.v} onChange={() => setVisibility(o.v)} />
@@ -284,7 +287,7 @@ export default function Welcome() {
                       </label>
                     ))}
                   </div>
-                  <p className="field-hint">Private notes and body measurements are never shown to anyone, whatever you pick.</p>
+                  <p className="field-hint">{t("welcome.privacy.hint")}</p>
                 </fieldset>
               )}
               {error && <p className="field-error" role="alert">{error}</p>}
@@ -296,11 +299,11 @@ export default function Welcome() {
       <div className="mt-10 flex gap-3">
         {step > 0 ? (
           <button type="button" className="btn btn-secondary" onClick={() => setStep(step - 1)}>
-            Back
+            {t("common.back")}
           </button>
         ) : (
           <button type="button" className="btn btn-ghost" onClick={() => void signOut()}>
-            Sign out
+            {t("welcome.signOut")}
           </button>
         )}
         <button
@@ -309,7 +312,7 @@ export default function Welcome() {
           disabled={!canNext || busy}
           onClick={() => (step < STEPS.length - 1 ? setStep(step + 1) : void finish())}
         >
-          {step < STEPS.length - 1 ? "Continue" : busy ? "Setting up…" : "Start"}
+          {step < STEPS.length - 1 ? t("welcome.continue") : busy ? t("welcome.busy") : t("welcome.start")}
         </button>
       </div>
     </main>

@@ -11,6 +11,7 @@ import { toast } from "../../components/toast";
 import { Avatar, ErrorState, Loading, PageHeader, Section } from "../../components/ui";
 import { api, errorText } from "../../lib/api";
 import { localToday } from "../../lib/dates";
+import { t } from "../../lib/i18n";
 import { useMe } from "../../lib/session";
 import type { FeedEvent, WeekCell } from "../../lib/types";
 
@@ -40,11 +41,11 @@ export default function Profile() {
   const [menu, setMenu] = useState(false);
   const [report, setReport] = useState(false);
   const [confirmSheet, ask] = useConfirm();
-  const q = useQuery({ queryKey: ["person", handle], queryFn: () => api<ProfileData>(`/people/${handle}`) });
+  const q = useQuery({ queryKey: ["person", handle], queryFn: () => { return api<ProfileData>(`/people/${handle}`); } });
   const events = useInfiniteQuery({
     queryKey: ["person-events", handle],
     initialPageParam: null as string | null,
-    queryFn: ({ pageParam }) => api<{ events: FeedEvent[]; next: string | null }>(`/people/${handle}/events${pageParam ? `?before=${encodeURIComponent(pageParam)}` : ""}`),
+    queryFn: ({ pageParam }) => { return api<{ events: FeedEvent[]; next: string | null }>(`/people/${handle}/events${pageParam ? `?before=${encodeURIComponent(pageParam)}` : ""}`); },
     getNextPageParam: (last) => last.next,
     enabled: Boolean(q.data?.visible),
   });
@@ -55,14 +56,14 @@ export default function Profile() {
     if (!p) return;
     if (p.relationship?.blocked) {
       await api(`/people/${handle}/block`, { method: "DELETE" });
-      toast("Unblocked");
+      toast(t("social.profile.unblocked"));
       void q.refetch();
       return;
     }
-    if (!(await ask({ title: `Block ${personName(p)}?`, body: "Neither of you will see the other anywhere: feed, search, groups, boards. They aren't told.", confirm: "Block", danger: true }))) return;
+    if (!(await ask({ title: t("social.profile.blockTitle", { name: personName(p) }), body: t("social.profile.blockBody"), confirm: t("social.profile.block"), danger: true }))) return;
     try {
       await api(`/people/${handle}/block`, { method: "POST" });
-      toast("Blocked");
+      toast(t("social.profile.blocked"));
       navigate("/feed", { replace: true });
     } catch (err) {
       toast.error(errorText(err));
@@ -72,7 +73,7 @@ export default function Profile() {
   const removeFollower = async () => {
     setMenu(false);
     await api(`/people/${handle}/follower`, { method: "DELETE" });
-    toast("Removed from your followers");
+    toast(t("social.profile.removed"));
     void q.refetch();
   };
 
@@ -86,7 +87,7 @@ export default function Profile() {
         action={
           p &&
           !p.me && (
-            <button type="button" className="btn btn-ghost btn-icon" aria-label="More" onClick={() => setMenu(true)}>
+            <button type="button" className="btn btn-ghost btn-icon" aria-label={t("social.more")} onClick={() => setMenu(true)}>
               <DotsThreeVertical size={22} weight="bold" />
             </button>
           )
@@ -104,26 +105,26 @@ export default function Profile() {
                 <OfficialMark official={Boolean(p.official)} />
               </h1>
               <p className="text-muted">@{p.handle}</p>
-              {p.level && <p className="mt-1 text-sm text-dim">Level {p.level.level} · {p.level.title}</p>}
+              {p.level && <p className="mt-1 text-sm text-dim">{t("social.profile.level", { level: String(p.level.level), title: p.level.title })}</p>}
             </div>
           </div>
           {p.bio && <p className="mt-4 whitespace-pre-wrap">{p.bio}</p>}
           <div className="mt-4 flex items-center gap-5 text-sm">
             <Link to={`/u/${p.handle}/followers`} className="hover:underline">
-              <b className="num">{p.counts.followers}</b> <span className="text-muted">followers</span>
+              <b className="num">{p.counts.followers}</b> <span className="text-muted">{t("social.profile.followers")}</span>
             </Link>
             <Link to={`/u/${p.handle}/following`} className="hover:underline">
-              <b className="num">{p.counts.following}</b> <span className="text-muted">following</span>
+              <b className="num">{p.counts.following}</b> <span className="text-muted">{t("social.profile.following")}</span>
             </Link>
             <span className="ml-auto">
               {p.me ? (
-                <Link to="/settings/profile" className="btn btn-secondary btn-sm">Edit profile</Link>
+                <Link to="/settings/profile" className="btn btn-secondary btn-sm">{t("social.profile.edit")}</Link>
               ) : (
                 p.relationship && <FollowButton handle={p.handle} rel={p.relationship} onChange={() => void q.refetch()} />
               )}
             </span>
           </div>
-          {p.relationship?.follows_you === "accepted" && <p className="mt-2 text-sm text-dim">Follows you</p>}
+          {p.relationship?.follows_you === "accepted" && <p className="mt-2 text-sm text-dim">{t("social.profile.followsYou")}</p>}
           {!p.me && p.handle && (p.relationship?.follows_you === "accepted" || p.relationship?.following === "accepted") && (
             <div className="mt-3 flex gap-2">
               {p.relationship?.follows_you === "accepted" && <EncourageButton handle={p.handle} />}
@@ -134,8 +135,8 @@ export default function Profile() {
           {!p.visible ? (
             <div className="card mt-8 flex flex-col items-center px-6 py-10 text-center">
               <Lock size={26} className="text-dim" />
-              <p className="mt-3 font-semibold">Only approved followers see this account</p>
-              <p className="mt-1 text-sm text-muted">Send a follow request and they can say yes.</p>
+              <p className="mt-3 font-semibold">{t("social.profile.privateTitle")}</p>
+              <p className="mt-1 text-sm text-muted">{t("social.profile.privateBody")}</p>
             </div>
           ) : (
             <>
@@ -144,22 +145,22 @@ export default function Profile() {
                   <div className="mb-4 flex items-center gap-6">
                     <div>
                       <p className="num flex items-center gap-1 text-2xl font-semibold"><Fire size={20} weight="fill" className="text-flame" />{p.streak.current}</p>
-                      <p className="text-xs text-dim">week streak</p>
+                      <p className="text-xs text-dim">{t("social.profile.weekStreak")}</p>
                     </div>
                     <div>
                       <p className="num text-2xl font-semibold">{p.totals?.active_days ?? 0}</p>
-                      <p className="text-xs text-dim">days trained</p>
+                      <p className="text-xs text-dim">{t("social.profile.daysTrained")}</p>
                     </div>
                     <div>
                       <p className="num text-2xl font-semibold">{p.streak.longest}</p>
-                      <p className="text-xs text-dim">longest</p>
+                      <p className="text-xs text-dim">{t("social.profile.longest")}</p>
                     </div>
                   </div>
                   <Heatmap days={p.heatmap ?? []} weeks={p.streak.weeks} today={localToday(me.profile.timezone)} weekStartsOn={0} span={26} />
                 </div>
               )}
               {p.achievements && p.achievements.length > 0 && (
-                <Section title="Recent badges">
+                <Section title={t("social.profile.badges")}>
                   <div className="-mx-4 flex gap-2 overflow-x-auto px-4 sm:-mx-6 sm:px-6">
                     {p.achievements.map((a) => (
                       <span key={`${a.id}${a.tier}`} className="chip h-9 shrink-0 px-3.5">
@@ -170,15 +171,15 @@ export default function Profile() {
                   </div>
                 </Section>
               )}
-              <Section title="Activity">
+              <Section title={t("social.profile.activity")}>
                 <div className="space-y-3">
                   {(events.data?.pages.flatMap((pg) => pg.events) ?? []).map((e) => (
                     <FeedCard key={e.id} e={e} />
                   ))}
-                  {events.data && events.data.pages[0].events.length === 0 && <p className="text-muted">Nothing shared yet.</p>}
+                  {events.data && events.data.pages[0].events.length === 0 && <p className="text-muted">{t("social.profile.nothingShared")}</p>}
                   {events.hasNextPage && (
                     <button type="button" className="btn btn-secondary w-full" onClick={() => void events.fetchNextPage()}>
-                      Older
+                      {t("social.older")}
                     </button>
                   )}
                 </div>
@@ -190,14 +191,14 @@ export default function Profile() {
             <div className="-mx-2 flex flex-col">
               {p.relationship?.follows_you === "accepted" && (
                 <button type="button" className="press rounded-md px-3 py-3.5 text-left font-medium hover:bg-surface-2" onClick={() => void removeFollower()}>
-                  Remove from my followers
+                  {t("social.profile.removeFollower")}
                 </button>
               )}
               <button type="button" className="press rounded-md px-3 py-3.5 text-left font-medium hover:bg-surface-2" onClick={() => { setMenu(false); setReport(true); }}>
-                Report
+                {t("social.profile.report")}
               </button>
               <button type="button" className="press rounded-md px-3 py-3.5 text-left font-medium text-danger hover:bg-surface-2" onClick={() => void block()}>
-                {p.relationship?.blocked ? "Unblock" : "Block"}
+                {p.relationship?.blocked ? t("social.profile.unblock") : t("social.profile.block")}
               </button>
             </div>
           </Sheet>
@@ -216,14 +217,14 @@ function BuddyButton({ handle }: { handle: string }) {
     try {
       await api("/buddies", { body: { handle } });
       setSent(true);
-      toast.success("Buddy invite sent", { body: "A week counts when you both keep yours." });
+      toast.success(t("social.buddy.inviteSent"), { body: t("social.buddy.inviteSentBody") });
     } catch (err) {
       toast.error(errorText(err));
     }
   };
   return (
     <button type="button" className="btn btn-secondary btn-sm" disabled={sent} onClick={() => void invite()}>
-      <Handshake size={16} aria-hidden /> {sent ? "Invited" : "Buddy up"}
+      <Handshake size={16} aria-hidden /> {sent ? t("social.buddy.invited") : t("social.buddy.buddyUp")}
     </button>
   );
 }

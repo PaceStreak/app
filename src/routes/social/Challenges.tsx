@@ -7,6 +7,7 @@ import { toast } from "../../components/toast";
 import { Empty, ErrorState, Loading, Section, Segmented } from "../../components/ui";
 import { api, errorText } from "../../lib/api";
 import { addDays, daysBetween, fmtMonthDay, localToday } from "../../lib/dates";
+import { t, type MessageKey } from "../../lib/i18n";
 import { queryClient, useLibrary } from "../../lib/queries";
 import { useMe } from "../../lib/session";
 import type { Challenge, PlanSummary, PlanTemplate } from "../../lib/types";
@@ -26,9 +27,9 @@ export function ChallengeCard({ c }: { c: Challenge }) {
         <div className="min-w-0 flex-1">
           <p className="truncate font-semibold">{c.title}</p>
           <p className="text-sm text-dim">
-            {c.status === "upcoming" ? `Starts ${fmtMonthDay(c.starts_on)}` : c.status === "live" ? `${total - elapsed + 1} days left` : `Ended ${fmtMonthDay(c.ends_on)}`}
-            {c.participants ? ` · ${c.participants} in` : ""}
-            {c.joined ? "" : " · not joined"}
+            {c.status === "upcoming" ? t("social.challenges.starts", { date: fmtMonthDay(c.starts_on) }) : c.status === "live" ? t("social.challenges.daysLeft", { count: String(total - elapsed + 1) }) : t("social.challenges.ended", { date: fmtMonthDay(c.ends_on) })}
+            {c.participants ? ` · ${t("social.challenges.participants", { count: String(c.participants) })}` : ""}
+            {c.joined ? "" : ` · ${t("social.challenges.notJoined")}`}
           </p>
         </div>
         <CaretRight size={16} className="mt-1 text-dim" />
@@ -43,7 +44,7 @@ export function ChallengeCard({ c }: { c: Challenge }) {
 }
 
 export default function Challenges() {
-  const q = useQuery({ queryKey: ["challenges"], queryFn: () => api<Challenge[]>("/challenges") });
+  const q = useQuery({ queryKey: ["challenges"], queryFn: () => { return api<Challenge[]>("/challenges"); } });
   const [creating, setCreating] = useState(false);
   const [joining, setJoining] = useState(false);
   const live = (q.data ?? []).filter((c) => c.status !== "finished");
@@ -51,15 +52,15 @@ export default function Challenges() {
   return (
     <div>
       <SocialHeader
-        title="Challenges"
+        title={t("social.nav.challenges")}
         action={
-          <button type="button" className="btn btn-ghost btn-icon" aria-label="New challenge" onClick={() => setCreating(true)}>
+          <button type="button" className="btn btn-ghost btn-icon" aria-label={t("social.challenges.new")} onClick={() => setCreating(true)}>
             <Plus size={22} />
           </button>
         }
       />
       <SocialGate>
-        <p className="mb-5 text-[0.95rem] text-muted">Scored on distinct days you trained, one per day at most. Nobody wins by training twice a day or skipping rest.</p>
+        <p className="mb-5 text-[0.95rem] text-muted">{t("social.challenges.intro")}</p>
         {q.isError ? (
           <ErrorState error={q.error} onRetry={() => void q.refetch()} />
         ) : !q.data ? (
@@ -67,12 +68,12 @@ export default function Challenges() {
         ) : q.data.length === 0 ? (
           <Empty
             icon={<Trophy size={26} />}
-            title="No challenges yet"
-            body="Start one with friends, or join with a code someone sent you."
+            title={t("social.challenges.emptyTitle")}
+            body={t("social.challenges.emptyBody")}
             action={
               <div className="flex gap-2">
-                <button type="button" className="btn btn-secondary" onClick={() => setJoining(true)}>Join with code</button>
-                <button type="button" className="btn btn-primary" onClick={() => setCreating(true)}>New challenge</button>
+                <button type="button" className="btn btn-secondary" onClick={() => setJoining(true)}>{t("social.challenges.joinCode")}</button>
+                <button type="button" className="btn btn-primary" onClick={() => setCreating(true)}>{t("social.challenges.new")}</button>
               </div>
             }
           />
@@ -84,10 +85,10 @@ export default function Challenges() {
               ))}
             </div>
             <button type="button" className="btn btn-secondary mt-4 w-full" onClick={() => setJoining(true)}>
-              Join with a code
+              {t("social.groups.joinCode")}
             </button>
             {done.length > 0 && (
-              <Section title="Finished">
+              <Section title={t("social.challenges.finished")}>
                 <div className="space-y-3">
                   {done.map((c) => (
                     <ChallengeCard key={c.id} c={c} />
@@ -104,10 +105,10 @@ export default function Challenges() {
   );
 }
 
-const SCORING: Record<Challenge["kind"], string> = {
-  active_days: "Most distinct training days wins. One per day, however many sessions.",
-  weekly_target: "Weeks where each person hits their own target. Fair between a 3-day and a 6-day plan.",
-  plan_sessions: "Everyone follows the same plan; each person gets their own copy, and every planned session done counts.",
+const SCORING: Record<Challenge["kind"], MessageKey> = {
+  active_days: "social.challenges.scoreActiveDays",
+  weekly_target: "social.challenges.scoreWeeklyTarget",
+  plan_sessions: "social.challenges.scorePlanSessions",
 };
 
 /**
@@ -152,36 +153,36 @@ function JoinSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const finished = preview?.status === "finished";
   const footer = !preview ? (
     <button type="button" className="btn btn-primary w-full" disabled={code.length < 4 || busy} onClick={() => void lookUp()}>
-      {busy ? "Looking it up..." : "Look it up"}
+      {busy ? t("social.challenges.lookingUp") : t("social.challenges.lookUp")}
     </button>
   ) : (
     <>
       <button type="button" className="btn btn-secondary flex-1" onClick={() => setPreview(null)}>
-        Another code
+        {t("social.challenges.anotherCode")}
       </button>
       {preview.is_creator ? (
         <button type="button" className="btn btn-primary flex-1" onClick={() => { close(); navigate(`/challenges/${preview.id}`); }}>
-          Open it
+          {t("social.challenges.open")}
         </button>
       ) : (
         <button type="button" className="btn btn-primary flex-1" disabled={finished || busy} onClick={() => void join()}>
-          Join
+          {t("social.groups.join")}
         </button>
       )}
     </>
   );
   return (
-    <Sheet open={open} onClose={close} title="Join a challenge" footer={footer}>
+    <Sheet open={open} onClose={close} title={t("social.challenges.joinTitle")} footer={footer}>
       {!preview ? (
         <input
           className="input num tracking-[0.2em] lowercase"
-          placeholder="Code"
+          placeholder={t("social.challenges.code")}
           value={code}
           onChange={(e) => setCode(e.target.value.toLowerCase().replace(/[^a-z0-9]/g, ""))}
           onKeyDown={(e) => {
             if (e.key === "Enter" && code.length >= 4) void lookUp();
           }}
-          aria-label="Challenge code"
+          aria-label={t("social.challenges.codeLabel")}
           autoCapitalize="none"
         />
       ) : (
@@ -189,22 +190,22 @@ function JoinSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
           <div className="card p-4">
             <p className="font-semibold">{preview.title}</p>
             <p className="text-sm text-dim">
-              {fmtMonthDay(preview.starts_on)} to {fmtMonthDay(preview.ends_on)}
+              {t("social.challenges.range", { start: fmtMonthDay(preview.starts_on), end: fmtMonthDay(preview.ends_on) })}
               {" · "}
-              {preview.status === "upcoming" ? "not started yet" : preview.status === "live" ? "running now" : "finished"}
+              {preview.status === "upcoming" ? t("social.challenges.notStarted") : preview.status === "live" ? t("social.challenges.running") : t("social.challenges.isFinished")}
             </p>
             {preview.description && <p className="mt-2 text-sm text-muted">{preview.description}</p>}
           </div>
           <p className="text-sm text-muted">
-            {preview.kind === "plan_sessions" && preview.plan_name ? `The plan: ${preview.plan_name}. ` : ""}
-            {SCORING[preview.kind]}
+            {preview.kind === "plan_sessions" && preview.plan_name ? `${t("social.challenges.thePlanIs", { name: preview.plan_name })} ` : ""}
+            {t(SCORING[preview.kind])}
           </p>
           {preview.is_creator ? (
-            <p className="text-sm text-dim">You made this challenge.</p>
+            <p className="text-sm text-dim">{t("social.challenges.yours")}</p>
           ) : finished ? (
-            <p className="text-sm text-dim">This challenge has finished, so it can't be joined.</p>
+            <p className="text-sm text-dim">{t("social.challenges.cantJoin")}</p>
           ) : (
-            <p className="text-sm text-dim">Everyone in it sees your name and score on its leaderboard. Habits never appear there.</p>
+            <p className="text-sm text-dim">{t("social.challenges.joinNote")}</p>
           )}
         </div>
       )}
@@ -220,8 +221,8 @@ export function NewChallengeSheet({ open, onClose, groupId }: { open: boolean; o
   const [title, setTitle] = useState("");
   const [kind, setKind] = useState<"active_days" | "weekly_target" | "plan_sessions">("active_days");
   const [planChoice, setPlanChoice] = useState("tpl:plan-two-a-week");
-  const templates = useQuery({ queryKey: ["plan-templates"], queryFn: () => api<PlanTemplate[]>("/plans/templates"), enabled: open && kind === "plan_sessions", staleTime: Infinity });
-  const myPlans = useQuery({ queryKey: ["plans"], queryFn: () => api<PlanSummary[]>("/plans"), enabled: open && kind === "plan_sessions" });
+  const templates = useQuery({ queryKey: ["plan-templates"], queryFn: () => { return api<PlanTemplate[]>("/plans/templates"); }, enabled: open && kind === "plan_sessions", staleTime: Infinity });
+  const myPlans = useQuery({ queryKey: ["plans"], queryFn: () => { return api<PlanSummary[]>("/plans"); }, enabled: open && kind === "plan_sessions" });
   const [length, setLength] = useState(14);
   const [target, setTarget] = useState("10");
   const [disciplines, setDisciplines] = useState<string[]>([]);
@@ -233,12 +234,12 @@ export function NewChallengeSheet({ open, onClose, groupId }: { open: boolean; o
       const planName =
         kind === "plan_sessions"
           ? planChoice.startsWith("tpl:")
-            ? templates.data?.find((t) => `tpl:${t.id}` === planChoice)?.name
+            ? templates.data?.find((tpl) => `tpl:${tpl.id}` === planChoice)?.name
             : myPlans.data?.find((p) => `mine:${p.id}` === planChoice)?.name
           : null;
       const c = await api<Challenge>("/challenges", {
         body: {
-          title: title || (kind === "active_days" ? `${target || length} days in ${length}` : kind === "plan_sessions" ? `${planName ?? "One plan"}, together` : `Keep every week`),
+          title: title || (kind === "active_days" ? t("social.challenges.defaultDays", { days: target || String(length), length: String(length) }) : kind === "plan_sessions" ? t("social.challenges.defaultPlan", { plan: planName ?? t("social.challenges.onePlan") }) : t("social.challenges.defaultWeeks")),
           kind,
           target: kind === "plan_sessions" ? null : target ? Number(target) : null,
           disciplines: kind === "plan_sessions" ? [] : disciplines,
@@ -258,59 +259,59 @@ export function NewChallengeSheet({ open, onClose, groupId }: { open: boolean; o
     }
   };
   return (
-    <Sheet open={open} onClose={onClose} title={groupId ? "New group challenge" : "New challenge"} footer={<button type="button" className="btn btn-primary w-full" disabled={busy} onClick={create}>Start challenge</button>}>
+    <Sheet open={open} onClose={onClose} title={groupId ? t("social.challenges.newGroup") : t("social.challenges.new")} footer={<button type="button" className="btn btn-primary w-full" disabled={busy} onClick={create}>{t("social.challenges.start")}</button>}>
       <div className="space-y-5">
-        <input className="input" placeholder="Name (optional)" maxLength={60} value={title} onChange={(e) => setTitle(e.target.value)} aria-label="Challenge name" />
+        <input className="input" placeholder={t("social.challenges.namePlaceholder")} maxLength={60} value={title} onChange={(e) => setTitle(e.target.value)} aria-label={t("social.challenges.name")} />
         <div>
-          <p className="field-label">What counts</p>
-          <Segmented label="Scoring" value={kind} onChange={setKind} options={[{ value: "active_days", label: "Active days" }, { value: "weekly_target", label: "Kept weeks" }, { value: "plan_sessions", label: "One plan" }]} />
+          <p className="field-label">{t("social.challenges.whatCounts")}</p>
+          <Segmented label={t("social.challenges.scoring")} value={kind} onChange={setKind} options={[{ value: "active_days", label: t("social.challenges.activeDays") }, { value: "weekly_target", label: t("social.challenges.keptWeeks") }, { value: "plan_sessions", label: t("social.challenges.onePlan") }]} />
           <p className="field-hint">
             {kind === "active_days"
-              ? "Most distinct training days wins. One per day, however many sessions."
+              ? t("social.challenges.scoreActiveDays")
               : kind === "weekly_target"
-                ? "Weeks where each person hits their own target. Fair between a 3-day and a 6-day plan."
-                : "Everyone follows the same plan; each person gets their own copy, and every planned session done counts. It runs as long as the plan."}
+                ? t("social.challenges.scoreWeeklyTarget")
+                : t("social.challenges.planHint")}
           </p>
         </div>
         {kind === "plan_sessions" && (
           <div>
-            <label className="field-label" htmlFor="c-plan">The plan</label>
+            <label className="field-label" htmlFor="c-plan">{t("social.challenges.thePlan")}</label>
             <select id="c-plan" className="input" value={planChoice} onChange={(e) => setPlanChoice(e.target.value)}>
-              <optgroup label="Templates">
-                {(templates.data ?? []).map((t) => (
-                  <option key={t.id} value={`tpl:${t.id}`}>{t.name} ({t.weeks_count} weeks)</option>
+              <optgroup label={t("social.challenges.templates")}>
+                {(templates.data ?? []).map((tpl) => (
+                  <option key={tpl.id} value={`tpl:${tpl.id}`}>{t("social.challenges.planOption", { name: tpl.name, count: String(tpl.weeks_count) })}</option>
                 ))}
               </optgroup>
               {(myPlans.data ?? []).length > 0 && (
-                <optgroup label="Your plans">
+                <optgroup label={t("social.challenges.yourPlans")}>
                   {(myPlans.data ?? []).map((p) => (
-                    <option key={p.id} value={`mine:${p.id}`}>{p.name} ({p.weeks_count} weeks)</option>
+                    <option key={p.id} value={`mine:${p.id}`}>{t("social.challenges.planOption", { name: p.name, count: String(p.weeks_count) })}</option>
                   ))}
                 </optgroup>
               )}
             </select>
-            <p className="field-hint">Joining switches each person's running plan to their copy of this one. Up to 13 weeks.</p>
+            <p className="field-hint">{t("social.challenges.planNote")}</p>
           </div>
         )}
         {kind !== "plan_sessions" && (
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="field-label" htmlFor="c-len">Length</label>
+            <label className="field-label" htmlFor="c-len">{t("social.challenges.length")}</label>
             <select id="c-len" className="input" value={length} onChange={(e) => setLength(Number(e.target.value))}>
               {[7, 14, 21, 28, 30, 42, 60, 90].map((d) => (
-                <option key={d} value={d}>{d} days</option>
+                <option key={d} value={d}>{t("social.challenges.days", { count: String(d) })}</option>
               ))}
             </select>
           </div>
           <div>
-            <label className="field-label" htmlFor="c-target">Finish line (optional)</label>
+            <label className="field-label" htmlFor="c-target">{t("social.challenges.finishLine")}</label>
             <input id="c-target" className="input num" inputMode="numeric" value={target} onChange={(e) => setTarget(e.target.value.replace(/\D/g, ""))} />
           </div>
         </div>
         )}
         {kind !== "plan_sessions" && (
         <div>
-          <p className="field-label">Only these activities (optional)</p>
+          <p className="field-label">{t("social.challenges.activities")}</p>
           <div className="flex flex-wrap gap-2">
             {lib?.lib.disciplines.map((d) => {
               const on = disciplines.includes(d.id);
@@ -323,7 +324,7 @@ export function NewChallengeSheet({ open, onClose, groupId }: { open: boolean; o
           </div>
         </div>
         )}
-        <p className="text-sm text-dim">Starts today. Sessions only count if they're logged within three days of happening, so nobody can backfill their way to the top.</p>
+        <p className="text-sm text-dim">{t("social.challenges.startsToday")}</p>
       </div>
     </Sheet>
   );
