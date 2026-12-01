@@ -109,6 +109,11 @@ export interface LibraryIndex {
   discipline: (id: string) => Library["disciplines"][number] | undefined;
 }
 
+/** The exercise library's query itself, for a screen that can't open without it and must show its failure. */
+export function useLibraryQuery() {
+  return useCachedQuery<Library>(["library"], "/library");
+}
+
 export function useLibrary(): LibraryIndex | null {
   const lib = useCachedQuery<Library>(["library"], "/library").data;
   const custom = useCachedQuery<Exercise[]>(["custom-exercises"], "/exercises/custom").data;

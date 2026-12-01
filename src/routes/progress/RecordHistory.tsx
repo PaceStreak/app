@@ -43,8 +43,10 @@ export default function RecordHistory() {
   const du = me.profile.distance_unit;
   const show = (h: History, value: number) => formatRecord({ kind: h.kind, value } as RecordRow, wu, du);
 
-  if (q.isError) {
-    return q.error instanceof ApiError && q.error.status === 404 ? (
+  // No record named (a link cut short, or typed): the query never runs, so
+  // waiting for it showed the skeleton forever.
+  if (q.isError || !key) {
+    return !key || (q.error instanceof ApiError && q.error.status === 404) ? (
       <Empty icon={<Trophy size={26} />} title={t("progress.recordHistory.missing.title")} body={t("progress.recordHistory.missing.body")} />
     ) : (
       <ErrorState error={q.error} onRetry={() => void q.refetch()} />

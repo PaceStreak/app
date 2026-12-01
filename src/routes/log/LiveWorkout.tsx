@@ -27,13 +27,13 @@ import {
 import { PlateCalculator } from "../../components/PlateCalculator";
 import { RestBar, useRestTimer } from "../../components/RestTimer";
 import { Sheet } from "../../components/Sheet";
-import { FieldError } from "../../components/ui";
+import { ErrorState, FieldError } from "../../components/ui";
 import { toast } from "../../components/toast";
 import { localDateOf, uuid } from "../../lib/dates";
 import { api } from "../../lib/api";
 import { kvGet, kvSet } from "../../lib/db";
 import { haptic, prefs } from "../../lib/prefs";
-import { queryClient, readWorkout, useExerciseNotes, useGyms, useLibrary, useRoutines, useWorkouts, type LibraryIndex } from "../../lib/queries";
+import { queryClient, readWorkout, useExerciseNotes, useGyms, useLibrary, useLibraryQuery, useRoutines, useWorkouts, type LibraryIndex } from "../../lib/queries";
 import { sendOrQueue } from "../../lib/requests";
 import { useMe } from "../../lib/session";
 import { saveWorkout } from "../../lib/sync";
@@ -245,6 +245,7 @@ export default function LiveWorkout({ editId }: { editId?: string }) {
   const me = useMe();
   const unit = me.profile.weight_unit as WeightUnit;
   const lib = useLibrary();
+  const libQuery = useLibraryQuery();
   const routines = useRoutines();
   const workouts = useWorkouts();
   const gyms = useGyms();
@@ -492,6 +493,9 @@ export default function LiveWorkout({ editId }: { editId?: string }) {
   const completedSets = draft?.exercises.reduce((n, e) => n + e.sets.filter((s) => s.done).length, 0) ?? 0;
   const elapsed = draft ? (now - new Date(draft.started_at).getTime()) / 1000 : 0;
 
+  // The exercise library never reached this device and the API is failing:
+  // a retry, not a blank screen.
+  if (!lib && libQuery.isError) return <ErrorState error={libQuery.error} onRetry={() => void libQuery.refetch()} />;
   if (!draft || !lib) {
     return (
       <div className="space-y-3 pt-6">

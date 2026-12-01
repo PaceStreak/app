@@ -1,7 +1,15 @@
 import { expect, test } from "@playwright/test";
 import { API, logRun, newAccount, signIn } from "./helpers";
 
-/** Screens under conditions a phone meets: a delete still unsynced. */
+/** Screens under conditions a phone meets: odd URLs, a delete still unsynced, a failing API. */
+
+test("record history with no record named says so instead of loading forever", async ({ page }) => {
+  const { email } = await newAccount("rechist");
+  await signIn(page, email);
+  await page.goto("/records/history");
+  await expect(page.getByText("No record here")).toBeVisible();
+  await expect(page.locator(".skeleton")).toHaveCount(0);
+});
 
 test("a session deleted offline can't be reopened for editing and brought back by Save", async ({ page, context }) => {
   const { email } = await newAccount("deledit");
@@ -20,3 +28,19 @@ test("a session deleted offline can't be reopened for editing and brought back b
   await expect(page.getByText("That session isn't on this device.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Save", exact: true })).toHaveCount(0);
 });
+
+for (const [screen, path, api] of [
+  ["gear settings", "/settings/gear", "/v1/gear"],
+  ["gym settings", "/settings/gyms", "/v1/gyms"],
+  ["a live workout", "/workouts/live", "/v1/library"],
+] as const) {
+  test(`${screen}, never loaded on this device, says the API is failing instead of loading forever`, async ({ page, context }) => {
+    const { email } = await newAccount("fail");
+    // Failing from the start, so nothing is kept on the device for it.
+    await context.route(`${new URL(API).origin}${api}`, (route) => route.fulfill({ status: 503, contentType: "text/html", body: "<html>unavailable</html>" }));
+    await signIn(page, email);
+    await page.goto(path);
+    await expect(page.getByRole("button", { name: "Try again" })).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator(".skeleton")).toHaveCount(0);
+  });
+}

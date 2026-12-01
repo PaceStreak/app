@@ -3,7 +3,7 @@ import { useConfirm } from "../../components/Confirm";
 import { Bicycle, Package, Plus, Sneaker, Trash } from "../../components/phosphor";
 import { Sheet } from "../../components/Sheet";
 import { toast } from "../../components/toast";
-import { Empty, Field, Loading, Section, Segmented } from "../../components/ui";
+import { Empty, ErrorState, Field, Loading, Section, Segmented } from "../../components/ui";
 import { api, errorText } from "../../lib/api";
 import { fmtMonthDay } from "../../lib/dates";
 import { queryClient, useGear, useLibrary } from "../../lib/queries";
@@ -80,7 +80,9 @@ export function GearSettings() {
     }
   };
 
-  if (!gear.data) return <Loading />;
+  // Nothing kept on the device and the API failing: say so, with a retry,
+  // rather than load forever.
+  if (!gear.data) return gear.isError ? <ErrorState error={gear.error} onRetry={() => void gear.refetch()} /> : <Loading />;
 
   return (
     <div>

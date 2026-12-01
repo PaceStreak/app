@@ -3,7 +3,7 @@ import { useConfirm } from "../../components/Confirm";
 import { Buildings, Plus, Trash } from "../../components/phosphor";
 import { Sheet } from "../../components/Sheet";
 import { toast } from "../../components/toast";
-import { Empty, Field, Loading, Section, Switch } from "../../components/ui";
+import { Empty, ErrorState, Field, Loading, Section, Switch } from "../../components/ui";
 import { api, errorText } from "../../lib/api";
 import { queryClient, useGyms, useLibrary } from "../../lib/queries";
 import { useMe } from "../../lib/session";
@@ -74,7 +74,8 @@ export function GymSettings() {
     <div>
       <Section title={t("settings.gyms.title")} className="mt-0">
         {!gyms.data ? (
-          <Loading />
+          // Nothing kept on the device and the API failing: say so, with a retry.
+          gyms.isError ? <ErrorState error={gyms.error} onRetry={() => void gyms.refetch()} /> : <Loading />
         ) : gyms.data.length === 0 ? (
           <Empty title={t("settings.gyms.empty")} body={t("settings.gyms.emptyBody")} />
         ) : (
