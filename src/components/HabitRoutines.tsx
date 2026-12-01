@@ -7,7 +7,7 @@ import { toast } from "./toast";
 import { t } from "../lib/i18n";
 import { Field, Section, Segmented } from "./ui";
 import { api, errorText, post, put } from "../lib/api";
-import { amountToday, isDone, partOfDay, setHabitDay, TIMES } from "../lib/habits";
+import { amountToday, fitIcon, isDone, partOfDay, setHabitDay, TIMES } from "../lib/habits";
 import { queryClient } from "../lib/queries";
 import { deleteWithUndo } from "../lib/undo";
 import type { Habit, HabitRoutine, TimeOfDay } from "../lib/types";
@@ -113,7 +113,7 @@ function RoutineEditor({ routine, habits, onClose }: { routine: HabitRoutine | n
     <Sheet open onClose={onClose} title={routine ? t("habits.routines.editTitle") : t("habits.routines.newTitle")}>
       <div className="space-y-4">
         <div className="grid grid-cols-[5rem_1fr] gap-3">
-          <Field label={t("habits.routines.emoji")} value={emoji} maxLength={8} onChange={(e) => setEmoji(e.target.value)} />
+          <Field label={t("habits.routines.emoji")} value={emoji} onChange={(e) => setEmoji(fitIcon(e.target.value))} />
           <Field label={t("habits.routines.name")} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
         </div>
         <Segmented label={t("habits.routines.when")} value={time} onChange={setTime} options={TIMES} />
