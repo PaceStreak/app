@@ -11,7 +11,7 @@ import { t } from "../../lib/i18n";
 export function Privacy() {
   const me = useMe();
   const save = useProfilePatch();
-  const blocks = useQuery({ queryKey: ["blocks"], queryFn: (): Promise<Person[]> => api("/me/blocks") });
+  const blocks = useQuery({ queryKey: ["blocks"], queryFn: () => api<Person[]>("/me/blocks") });
   const p = me.profile;
   const options: { v: Visibility; icon: typeof Globe; title: string; body: string }[] = [
     { v: "followers", icon: UsersThree, title: t("settings.privacy.followers"), body: t("settings.privacy.followersBody") },

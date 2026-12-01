@@ -24,9 +24,9 @@ export default function People() {
     return () => clearTimeout(timer);
   }, [q]);
 
-  const search = useQuery({ queryKey: ["people-search", term], queryFn: () => { return api<Person[]>(`/people/search?q=${encodeURIComponent(term)}`); }, enabled: term.length > 0 });
-  const suggested = useQuery({ queryKey: ["people-suggested"], queryFn: () => { return api<Person[]>("/people/suggested"); } });
-  const requests = useQuery({ queryKey: ["follow-requests"], queryFn: () => { return api<(Person & { request_id: string })[]>("/me/follow-requests"); } });
+  const search = useQuery({ queryKey: ["people-search", term], queryFn: () => api<Person[]>(`/people/search?q=${encodeURIComponent(term)}`), enabled: term.length > 0 });
+  const suggested = useQuery({ queryKey: ["people-suggested"], queryFn: () => api<Person[]>("/people/suggested") });
+  const requests = useQuery({ queryKey: ["follow-requests"], queryFn: () => api<(Person & { request_id: string })[]>("/me/follow-requests") });
 
   const answer = async (id: string, decision: "accept" | "decline") => {
     try {

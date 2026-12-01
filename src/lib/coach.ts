@@ -1,4 +1,4 @@
-import { WEEKDAYS_LONG, daysBetween, fmtMonthDay, weekday } from "./dates";
+import { daysBetween, fmtMonthDay, weekday, weekdayNames } from "./dates";
 import { conflictFor, trainingLoad } from "./load";
 import type { Challenge, CoachNote, Exercise, Me, Plan, Stats, Workout } from "./types";
 import { e1rm } from "./units";
@@ -111,7 +111,7 @@ export function buildCards(ctx: CoachContext): CoachCard[] {
   const main = stats?.chains[0];
   const target = main?.this_week_target ?? 3;
   const weekDays = Math.max(week.count, main?.this_week_days ?? 0);
-  const weekEnd = WEEKDAYS_LONG[(me.profile.week_starts_on + 6) % 7];
+  const weekEnd = weekdayNames("long")[(me.profile.week_starts_on + 6) % 7];
 
   if (me.profile.deletion_scheduled_at) {
     cards.push({

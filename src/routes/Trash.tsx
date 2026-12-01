@@ -32,7 +32,7 @@ const daysLeft = (iso: string) => Math.max(0, Math.ceil((new Date(iso).getTime()
 
 /** Everything deleted in the last 30 days, restorable with its history. */
 export default function Trash() {
-  const q = useQuery({ queryKey: ["trash"], queryFn: () => { return api<TrashItem[]>("/trash"); } });
+  const q = useQuery({ queryKey: ["trash"], queryFn: () => api<TrashItem[]>("/trash") });
   const [confirmSheet, ask] = useConfirm();
 
   const forget = async (item: TrashItem) => {

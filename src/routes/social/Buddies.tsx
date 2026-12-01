@@ -30,11 +30,11 @@ export interface BuddyView {
 
 
 export default function Buddies() {
-  const q = useQuery({ queryKey: ["buddies"], queryFn: () => { return api<BuddyView[]>("/buddies"); } });
+  const q = useQuery({ queryKey: ["buddies"], queryFn: () => api<BuddyView[]>("/buddies") });
   const [inviting, setInviting] = useState<string | null>(null);
   const [confirmSheet, ask] = useConfirm();
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["buddies"] });
-  const run = async (fn: { (): Promise<unknown> }, done?: string) => {
+  const run = async (fn: () => Promise<unknown>, done?: string) => {
     try {
       await fn();
       if (done) toast.success(done);

@@ -14,13 +14,12 @@
  * - Numbers and dates go through Intl with the active locale. Stored values
  *   stay in kg/metres/ISO dates; only display changes (see units.ts).
  *
- * Migrated so far: navigation, every signed-out screen (sign in, sign up,
- * password reset, email confirmation, unsubscribe), the shared loading and
- * error states, and the API client's own error messages - everything a new
- * person sees before their first session. i18n.guard.test.ts keeps those
- * files free of hard-coded text. Everything else - roughly 1,900 strings
- * (counted November 2026: JSX text, visible props and toast/confirm copy) -
- * is still hard-coded. Migrate it as screens are touched, not in one sweep.
+ * Every screen takes its text from the catalog; i18n.guard.test.ts fails the
+ * build on hard-coded JSX text or a literal visible prop in any .tsx file.
+ * Weekday names come from Intl in the active language, and dates from Intl
+ * in the browser's locale (dates.ts), so "1 Dec" or "Dec 1" follows the
+ * phone's settings. What stays English on purpose: the brand, unit symbols
+ * (kg, km, ...), and names the API or the exercise catalog sends.
  *
  * Sentences with links or emphasis inside use tags in the message
  * ("agree to the <terms>terms</terms>") and `rich()` from i18n-rich.tsx,

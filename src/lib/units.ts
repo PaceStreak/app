@@ -98,8 +98,3 @@ export function compact(n: number): string {
   return String(Math.round(n));
 }
 
-/** "1 day", "3 days". English-only by design until the rest of the UI moves
- * to the i18n catalog, which has proper plural rules. */
-export function plural(n: number, one: string, many = `${one}s`): string {
-  return `${n} ${n === 1 ? one : many}`;
-}

@@ -23,9 +23,9 @@ export default function ChallengeDetail() {
   const [menu, setMenu] = useState(false);
   const [report, setReport] = useState(false);
   const [confirmSheet, ask] = useConfirm();
-  const q = useQuery({ queryKey: ["challenge", id], queryFn: () => { return api<Challenge>(`/challenges/${id}`); } });
+  const q = useQuery({ queryKey: ["challenge", id], queryFn: () => api<Challenge>(`/challenges/${id}`) });
 
-  const act = async (fn: { (): Promise<unknown> }, done?: string) => {
+  const act = async (fn: () => Promise<unknown>, done?: string) => {
     try {
       await fn();
       if (done) toast.success(done);

@@ -100,7 +100,7 @@ function useUnread() {
   const { me } = useSession();
   const q = useQuery({
     queryKey: ["unread"],
-    queryFn: () => { return api<{ unread: number }>("/notifications/unread-count"); },
+    queryFn: () => api<{ unread: number }>("/notifications/unread-count"),
     refetchInterval: 60_000,
     initialData: me ? { unread: me.unread_notifications } : undefined,
   });

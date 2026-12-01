@@ -6,7 +6,7 @@ import { Sheet } from "../../components/Sheet";
 import { toast } from "../../components/toast";
 import { Section, Segmented } from "../../components/ui";
 import { api, errorText } from "../../lib/api";
-import { WEEKDAYS } from "../../lib/dates";
+import { weekdayNames } from "../../lib/dates";
 import { queryClient, useLibrary } from "../../lib/queries";
 import { useMe } from "../../lib/session";
 import type { Chain } from "../../lib/types";
@@ -18,7 +18,7 @@ export function Training() {
   const me = useMe();
   const save = useProfilePatch();
   const lib = useLibrary();
-  const chains = useQuery({ queryKey: ["chains"], queryFn: (): Promise<{ chains: Chain[] }> => api("/chains") });
+  const chains = useQuery({ queryKey: ["chains"], queryFn: () => api<{ chains: Chain[] }>("/chains") });
   const [editing, setEditing] = useState<Chain | "new" | null>(null);
   const days = me.profile.training_days ?? 0;
 
@@ -73,7 +73,7 @@ export function Training() {
         <Segmented label={t("settings.training.weekStarts")} value={me.profile.week_starts_on} onChange={(v) => void save({ week_starts_on: v }, t("settings.saved"))} options={[{ value: 0, label: t("settings.day.mon") }, { value: 6, label: t("settings.day.sun") }, { value: 5, label: t("settings.day.sat") }]} />
         <p className="field-label mt-5">{t("settings.training.planned")}</p>
         <div className="grid grid-cols-7 gap-1.5">
-          {WEEKDAYS.map((d, i) => {
+          {weekdayNames("short").map((d, i) => {
             const on = (days & (1 << i)) !== 0;
             return (
               <button key={d} type="button" aria-pressed={on} className={`chip h-10 justify-center px-0 ${on ? "chip-accent" : ""}`} onClick={() => void save({ training_days: days ^ (1 << i) })}>

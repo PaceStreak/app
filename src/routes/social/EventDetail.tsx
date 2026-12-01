@@ -27,8 +27,8 @@ export default function EventDetail() {
   const [report, setReport] = useState<{ type: string; id: string; label: string } | null>(null);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
-  const event = useQuery({ queryKey: ["event", id], queryFn: () => { return api<FeedEvent>(`/events/${id}`); } });
-  const comments = useQuery({ queryKey: ["comments", id], queryFn: () => { return api<CommentRow[]>(`/events/${id}/comments`); } });
+  const event = useQuery({ queryKey: ["event", id], queryFn: () => api<FeedEvent>(`/events/${id}`) });
+  const comments = useQuery({ queryKey: ["comments", id], queryFn: () => api<CommentRow[]>(`/events/${id}/comments`) });
 
   const send = async (e: FormEvent) => {
     e.preventDefault();

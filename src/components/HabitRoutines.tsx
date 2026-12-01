@@ -18,7 +18,7 @@ import type { Habit, HabitRoutine, TimeOfDay } from "../lib/types";
  * itself, so streaks and XP work exactly as they do one by one.
  */
 export function HabitRoutines({ habits, today }: { habits: Habit[]; today: string }) {
-  const q = useQuery({ queryKey: ["habit-routines"], queryFn: () => { return api<HabitRoutine[]>("/habit-routines"); } });
+  const q = useQuery({ queryKey: ["habit-routines"], queryFn: () => api<HabitRoutine[]>("/habit-routines") });
   const [editing, setEditing] = useState<HabitRoutine | "new" | null>(null);
   const [running, setRunning] = useState<HabitRoutine | null>(null);
   const byId = new Map(habits.map((h) => [h.id, h]));

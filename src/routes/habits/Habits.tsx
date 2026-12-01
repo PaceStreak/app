@@ -30,7 +30,7 @@ export default function Habits() {
   const [adding, setAdding] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
   const [ordering, setOrdering] = useState(false);
-  const archived = useQuery({ queryKey: ["habits", "archived"], queryFn: () => { return api<Habit[]>("/habits?archived=true"); }, enabled: showArchived });
+  const archived = useQuery({ queryKey: ["habits", "archived"], queryFn: () => api<Habit[]>("/habits?archived=true"), enabled: showArchived });
 
   if (habits.isError && !habits.data) return <ErrorState error={habits.error} onRetry={() => void habits.refetch()} />;
   const list = habits.data ?? [];

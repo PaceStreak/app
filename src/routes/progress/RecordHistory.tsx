@@ -35,7 +35,7 @@ export default function RecordHistory() {
   const key = params.get("key") ?? "";
   const q = useQuery({
     queryKey: ["record-history", key],
-    queryFn: () => { return api<History>(`/me/records/history?key=${encodeURIComponent(key)}`); },
+    queryFn: () => api<History>(`/me/records/history?key=${encodeURIComponent(key)}`),
     enabled: !!key,
     retry: (count, err) => !(err instanceof ApiError && err.status === 404) && count < 2,
   });

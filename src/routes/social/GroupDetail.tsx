@@ -59,16 +59,16 @@ export default function GroupDetail() {
   const [suggestFor, setSuggestFor] = useState<CoachMember | null>(null);
   const [editing, setEditing] = useState(false);
   const [confirmSheet, ask] = useConfirm();
-  const g = useQuery({ queryKey: ["group", id], queryFn: () => { return api<Group>(`/groups/${id}`); } });
+  const g = useQuery({ queryKey: ["group", id], queryFn: () => api<Group>(`/groups/${id}`) });
   const feed = useInfiniteQuery({
     queryKey: ["group-feed", id],
     initialPageParam: null as string | null,
-    queryFn: ({ pageParam }) => { return api<{ events: FeedEvent[]; next: string | null }>(`/groups/${id}/feed${pageParam ? `?before=${encodeURIComponent(pageParam)}` : ""}`); },
+    queryFn: ({ pageParam }) => api<{ events: FeedEvent[]; next: string | null }>(`/groups/${id}/feed${pageParam ? `?before=${encodeURIComponent(pageParam)}` : ""}`),
     getNextPageParam: (l) => l.next,
     enabled: tab === "activity",
   });
-  const challenges = useQuery({ queryKey: ["challenges"], queryFn: () => { return api<Challenge[]>("/challenges"); }, enabled: tab === "challenges" });
-  const coach = useQuery({ queryKey: ["coach", id], queryFn: () => { return api<{ members: CoachMember[] }>(`/groups/${id}/coach`); }, enabled: tab === "coach" });
+  const challenges = useQuery({ queryKey: ["challenges"], queryFn: () => api<Challenge[]>("/challenges"), enabled: tab === "challenges" });
+  const coach = useQuery({ queryKey: ["coach", id], queryFn: () => api<{ members: CoachMember[] }>(`/groups/${id}/coach`), enabled: tab === "coach" });
 
   if (g.isError) return <ErrorState error={g.error} onRetry={() => void g.refetch()} />;
   const group = g.data;
@@ -89,7 +89,7 @@ export default function GroupDetail() {
     }
   };
 
-  const action = async (fn: { (): Promise<unknown> }, done?: string) => {
+  const action = async (fn: () => Promise<unknown>, done?: string) => {
     try {
       await fn();
       if (done) toast.success(done);
@@ -328,7 +328,7 @@ export default function GroupDetail() {
 
 function MemberMenu({ groupId, member, isOwner, coaching, onDone }: { groupId: string; member: Person & { role: string }; isOwner: boolean; coaching: boolean; onDone: () => void }) {
   const [open, setOpen] = useState(false);
-  const run = async (fn: { (): Promise<unknown> }) => {
+  const run = async (fn: () => Promise<unknown>) => {
     setOpen(false);
     try {
       await fn();
@@ -438,8 +438,8 @@ function GroupStreak({ group, onThreshold }: { group: Group; onThreshold: (v: nu
 
 /** A coach suggests a plan; it lands in the member's plans, unstarted. */
 function SuggestPlanSheet({ groupId, member, onClose }: { groupId: string; member: CoachMember | null; onClose: () => void }) {
-  const templates = useQuery({ queryKey: ["plan-templates"], queryFn: () => { return api<PlanTemplate[]>("/plans/templates"); }, enabled: member !== null, staleTime: Infinity });
-  const mine = useQuery({ queryKey: ["plans"], queryFn: () => { return api<PlanSummary[]>("/plans"); }, enabled: member !== null });
+  const templates = useQuery({ queryKey: ["plan-templates"], queryFn: () => api<PlanTemplate[]>("/plans/templates"), enabled: member !== null, staleTime: Infinity });
+  const mine = useQuery({ queryKey: ["plans"], queryFn: () => api<PlanSummary[]>("/plans"), enabled: member !== null });
   const [choice, setChoice] = useState("tpl:plan-two-a-week");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -507,7 +507,7 @@ interface Announcement {
 /** Notes from the group's owner and admins. Members read; nobody replies,
  * so there is nothing between members to moderate. */
 function Announcements({ groupId, manager }: { groupId: string; manager: boolean }) {
-  const q = useQuery({ queryKey: ["announcements", groupId], queryFn: () => { return api<Announcement[]>(`/groups/${groupId}/announcements`); } });
+  const q = useQuery({ queryKey: ["announcements", groupId], queryFn: () => api<Announcement[]>(`/groups/${groupId}/announcements`) });
   const [draft, setDraft] = useState<{ body: string; pinned: boolean } | null>(null);
   const [all, setAll] = useState(false);
   const [confirmSheet, ask] = useConfirm();

@@ -1,4 +1,4 @@
-import { WEEKDAYS, weekday } from "../lib/dates";
+import { weekday, weekdayNames } from "../lib/dates";
 import { t } from "../lib/i18n";
 
 /** Seven days of the current week. Filled = trained, ring = today. */
@@ -16,9 +16,9 @@ export function WeekDots({
         <li key={d.date} className="flex flex-col items-center gap-1">
           <span
             className={`week-dot ${s} ${d.trained ? "is-trained" : ""} ${d.today ? "is-today" : ""} ${d.future ? "is-future" : ""}`}
-            aria-label={t("today.weekDots.day", { day: WEEKDAYS[weekday(d.date)], state: d.trained ? t("today.weekDots.trained") : d.future ? t("today.weekDots.future") : t("today.weekDots.rest") })}
+            aria-label={t("today.weekDots.day", { day: weekdayNames("short")[weekday(d.date)], state: d.trained ? t("today.weekDots.trained") : d.future ? t("today.weekDots.future") : t("today.weekDots.rest") })}
           />
-          {size === "md" && <span className={`text-[0.65rem] font-semibold ${d.today ? "text-ink" : "text-dim"}`}>{WEEKDAYS[weekday(d.date)][0]}</span>}
+          {size === "md" && <span className={`text-[0.65rem] font-semibold ${d.today ? "text-ink" : "text-dim"}`}>{weekdayNames("short")[weekday(d.date)][0]}</span>}
         </li>
       ))}
     </ol>

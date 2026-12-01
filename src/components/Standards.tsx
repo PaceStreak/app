@@ -27,7 +27,7 @@ const LEVEL_LABEL: Record<(typeof LEVELS)[number], MessageKey> = {
 export function Standards({ records, unit }: { records: RecordRow[]; unit: WeightUnit }) {
   const [set, setSet] = useState<StandardsSet | null>(prefs.standards());
   const lib = useLibrary();
-  const weighs = useQuery({ queryKey: ["weigh-ins", 60], queryFn: () => { return api<WeighIn[]>("/weigh-ins?days=60"); }, enabled: set !== null });
+  const weighs = useQuery({ queryKey: ["weigh-ins", 60], queryFn: () => api<WeighIn[]>("/weigh-ins?days=60"), enabled: set !== null });
   const series = dailySeries(weighs.data ?? []);
   const bodyweight = series.length ? series[series.length - 1].avg : null;
   const choose = (v: StandardsSet | null) => {

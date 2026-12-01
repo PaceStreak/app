@@ -25,7 +25,7 @@ const CATEGORY: Record<string, MessageKey> = {
 };
 
 export default function Achievements() {
-  const q = useQuery({ queryKey: ["achievements"], queryFn: () => { return api<{ achievements: Achievement[]; unlocked_count: number }>("/me/achievements"); } });
+  const q = useQuery({ queryKey: ["achievements"], queryFn: () => api<{ achievements: Achievement[]; unlocked_count: number }>("/me/achievements") });
   const [filter, setFilter] = useState<"all" | "earned" | "next">("all");
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   const list = q.data?.achievements ?? [];

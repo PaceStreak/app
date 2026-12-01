@@ -9,7 +9,7 @@ import type { Person } from "../../lib/types";
 export default function FollowList() {
   const { handle = "", list = "followers" } = useParams();
   const kind = list === "following" ? "following" : "followers";
-  const q = useQuery({ queryKey: ["follow-list", handle, kind], queryFn: () => { return api<Person[]>(`/people/${handle}/${kind}`); } });
+  const q = useQuery({ queryKey: ["follow-list", handle, kind], queryFn: () => api<Person[]>(`/people/${handle}/${kind}`) });
   return (
     <div>
       <PageHeader title={kind === "following" ? t("social.follow.following") : t("social.follow.followers")} subtitle={`@${handle}`} back={`/u/${handle}`} />

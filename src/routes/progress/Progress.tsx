@@ -53,7 +53,7 @@ export default function Progress() {
   const [metric, setMetric] = usePersistentState<Metric>("progress.metric", "days", ["days", "minutes", "distance", "volume"]);
   const progress = useQuery({
     queryKey: ["progress", range],
-    queryFn: () => { return api<ProgressData>(`/me/progress?weeks=${range}`); },
+    queryFn: () => api<ProgressData>(`/me/progress?weeks=${range}`),
   });
 
   if (!stats.data && stats.isError) return <ErrorState error={stats.error} onRetry={() => void stats.refetch()} />;

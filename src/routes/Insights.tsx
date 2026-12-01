@@ -18,7 +18,7 @@ const SOURCES: { key: string; label: MessageKey; to: string }[] = [
 const ENOUGH = 30;
 
 export default function Insights() {
-  const q = useQuery({ queryKey: ["insights"], queryFn: () => { return api<InsightsData>("/insights"); }, staleTime: 10 * 60_000 });
+  const q = useQuery({ queryKey: ["insights"], queryFn: () => api<InsightsData>("/insights"), staleTime: 10 * 60_000 });
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   const data = q.data;
   const thin = data ? SOURCES.filter((s) => (data.coverage[s.key] ?? 0) < ENOUGH) : [];

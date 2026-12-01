@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { api, errorText } from "../lib/api";
-import { WEEKDAYS, WEEKDAYS_LONG } from "../lib/dates";
+import { weekdayNames } from "../lib/dates";
 import { TIMES } from "../lib/habits";
 import { queryClient, useHabitCatalog } from "../lib/queries";
 import type { Habit, HabitKind, HabitTemplate, TimeOfDay } from "../lib/types";
@@ -35,13 +35,13 @@ export interface HabitDraft {
   days_mask: number | null;
 }
 
-/** WEEKDAYS and WEEKDAYS_LONG are Monday-first, matching days_mask's bit order. */
+/** weekdayNames() is Monday-first, matching days_mask's bit order. */
 const countDays = (mask: number | null) => (mask == null ? 7 : mask.toString(2).split("1").length - 1);
 
 /** "Mon, Wed, Fri" for a schedule, or null for any day. */
 export function scheduleLabel(mask: number | null | undefined): string | null {
   if (mask == null) return null;
-  return WEEKDAYS.filter((_, i) => mask & (1 << i)).join(", ");
+  return weekdayNames("short").filter((_, i) => mask & (1 << i)).join(", ");
 }
 
 export function draftFrom(h?: Partial<Habit> | HabitTemplate): HabitDraft {
@@ -133,14 +133,14 @@ export function HabitFields({ draft, onChange, categories, editing }: { draft: H
         <fieldset>
           <legend className="field-label">{t("habits.form.whichDays")}</legend>
           <div className="grid grid-cols-7 gap-1.5">
-            {WEEKDAYS.map((day, i) => {
+            {weekdayNames("short").map((day, i) => {
               const on = draft.days_mask == null || (draft.days_mask & (1 << i)) !== 0;
               return (
                 <button
                   key={i}
                   type="button"
                   aria-pressed={draft.days_mask != null && on}
-                  aria-label={WEEKDAYS_LONG[i]}
+                  aria-label={weekdayNames("long")[i]}
                   className={`chip h-10 justify-center px-0 ${draft.days_mask != null && on ? "chip-accent" : ""}`}
                   onClick={() => {
                     const current = draft.days_mask ?? 0;

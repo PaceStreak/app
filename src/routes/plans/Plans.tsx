@@ -18,11 +18,11 @@ export default function Plans() {
   const navigate = useNavigate();
   const mine = useQuery({
     queryKey: ["plans"],
-    queryFn: () => { return api<PlanSummary[]>("/plans"); },
+    queryFn: () => api<PlanSummary[]>("/plans"),
   });
   const templates = useQuery({
     queryKey: ["plan-templates"],
-    queryFn: () => { return api<PlanTemplate[]>("/plans/templates"); },
+    queryFn: () => api<PlanTemplate[]>("/plans/templates"),
     staleTime: Infinity,
   });
   const [busy, setBusy] = useState<string | null>(null);

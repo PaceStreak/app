@@ -14,7 +14,7 @@ export default function Notifications() {
   const q = useInfiniteQuery({
     queryKey: ["notifications"],
     initialPageParam: null as string | null,
-    queryFn: ({ pageParam }) => { return api<{ items: Notification[]; next: string | null }>(`/notifications${pageParam ? `?before=${encodeURIComponent(pageParam)}` : ""}`); },
+    queryFn: ({ pageParam }) => api<{ items: Notification[]; next: string | null }>(`/notifications${pageParam ? `?before=${encodeURIComponent(pageParam)}` : ""}`),
     getNextPageParam: (l) => l.next,
   });
   const items = q.data?.pages.flatMap((p) => p.items) ?? [];

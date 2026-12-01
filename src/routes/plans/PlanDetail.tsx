@@ -9,7 +9,7 @@ import { toast } from "../../components/toast";
 import { Empty, ErrorState, Field, Loading, PageHeader, Section, Segmented, Switch } from "../../components/ui";
 import { usePersistentState } from "../../lib/persist";
 import { ApiError, api, errorText } from "../../lib/api";
-import { WEEKDAYS_LONG, fmtMonthDay } from "../../lib/dates";
+import { fmtMonthDay, weekdayNames } from "../../lib/dates";
 import { queryClient, useLibrary, useRoutines } from "../../lib/queries";
 import { useMe } from "../../lib/session";
 import type { Plan, PlanSession } from "../../lib/types";
@@ -32,7 +32,7 @@ const STATUS: Record<NonNullable<PlanSession["status"]>, { label: MessageKey; Ic
  * Tapping a week opens it in the list below.
  */
 function PlanCalendar({ plan, weekStartsOn, shown, onPick }: { plan: Plan; weekStartsOn: number; shown: number; onPick: (week: number) => void }) {
-  const heads = Array.from({ length: 7 }, (_, d) => WEEKDAYS_LONG[(weekStartsOn + d) % 7]);
+  const heads = Array.from({ length: 7 }, (_, d) => weekdayNames("long")[(weekStartsOn + d) % 7]);
   return (
     <div className="card mt-3 overflow-x-auto p-3">
       <table className="w-full border-separate border-spacing-1 text-center" aria-label={t("plans.cal.label")}>
@@ -120,7 +120,7 @@ export default function PlanDetail() {
   const [confirmSheet, ask] = useConfirm();
   const q = useQuery({
     queryKey: ["plan", id],
-    queryFn: () => { return api<Plan>(`/plans/${id}`); },
+    queryFn: () => api<Plan>(`/plans/${id}`),
   });
   const [editing, setEditing] = useState<Editing | null>(null);
   const [renaming, setRenaming] = useState<{
@@ -134,7 +134,7 @@ export default function PlanDetail() {
     if (plan) queryClient.setQueryData(["plan", id], plan);
     await Promise.all(["plans", "plan-active"].map((k) => queryClient.invalidateQueries({ queryKey: [k] })));
   };
-  const act = async (fn: { (): Promise<Plan | null> }, success?: string) => {
+  const act = async (fn: () => Promise<Plan | null>, success?: string) => {
     try {
       const plan = await fn();
       await refresh(plan ?? undefined);
@@ -164,7 +164,7 @@ export default function PlanDetail() {
   const plan = q.data;
   const week = shownWeek ?? plan.current_week ?? 0;
   const sessions = plan.weeks[week] ?? [];
-  const dayName = (d: number) => WEEKDAYS_LONG[(me.profile.week_starts_on + d) % 7];
+  const dayName = (d: number) => weekdayNames("long")[(me.profile.week_starts_on + d) % 7];
 
   const save = (weeks: PlanSession[][], repeat = plan.repeat, success?: string) =>
     act(() => {
@@ -298,15 +298,15 @@ export default function PlanDetail() {
 
       <div className="mt-4 flex gap-2">
         {plan.active ? (
-          <button type="button" className="btn btn-secondary flex-1" onClick={() => void act(() => { return api<Plan>(`/plans/${id}/stop`, { method: "POST" }); }, t("plans.detail.stopped"))}>
+          <button type="button" className="btn btn-secondary flex-1" onClick={() => void act(() => api<Plan>(`/plans/${id}/stop`, { method: "POST" }), t("plans.detail.stopped"))}>
             <XCircle size={18} /> {t("plans.detail.stop")}
           </button>
         ) : (
           <>
-            <button type="button" className="btn btn-primary flex-1" onClick={() => void act(() => { return api<Plan>(`/plans/${id}/start`, { body: { when: "this" } }); }, t("plans.detail.started"))}>
+            <button type="button" className="btn btn-primary flex-1" onClick={() => void act(() => api<Plan>(`/plans/${id}/start`, { body: { when: "this" } }), t("plans.detail.started"))}>
               {t("plans.detail.startThis")}
             </button>
-            <button type="button" className="btn btn-secondary flex-1" onClick={() => void act(() => { return api<Plan>(`/plans/${id}/start`, { body: { when: "next" } }); }, t("plans.detail.startsNext"))}>
+            <button type="button" className="btn btn-secondary flex-1" onClick={() => void act(() => api<Plan>(`/plans/${id}/start`, { body: { when: "next" } }), t("plans.detail.startsNext"))}>
               {t("plans.detail.startNext")}
             </button>
           </>

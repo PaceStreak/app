@@ -248,7 +248,7 @@ export default function LiveWorkout({ editId }: { editId?: string }) {
   const gyms = useGyms();
   const notes = useExerciseNotes();
   const [noteFor, setNoteFor] = useState<{ exerciseId: string; text: string } | null>(null);
-  const block = useQuery({ queryKey: ["block-active"], queryFn: () => { return api<TrainingBlock | null>("/blocks/active"); }, staleTime: 300_000 });
+  const block = useQuery({ queryKey: ["block-active"], queryFn: () => api<TrainingBlock | null>("/blocks/active"), staleTime: 300_000 });
   const blockWeek = block.data?.now ?? null;
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -819,7 +819,7 @@ function ExerciseBlock({
   const last = useMemo(() => lastTime(workouts, ex.exercise_id, workoutId), [workouts, ex.exercise_id, workoutId]);
   const best = useMemo(() => bestKnown(workouts, ex.exercise_id, workoutId), [workouts, ex.exercise_id, workoutId]);
   const [cue, setCue] = useState(first && !last);
-  const [rpeFor, setRpeFor] = useState(null as string | null);
+  const [rpeFor, setRpeFor] = useState<string | null>(null);
   const earlier = useMemo(() => sessionTops(workouts, ex.exercise_id, workoutId).slice(1, 3), [workouts, ex.exercise_id, workoutId]);
   const nudge = useMemo(() => volumeNudge(workouts, ex.exercise_id, workoutId), [workouts, ex.exercise_id, workoutId]);
   const [quick, setQuick] = useState("");

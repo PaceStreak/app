@@ -46,7 +46,7 @@ export function MoodPicker({ day, value, onPick }: { day: string; value: number 
 }
 
 export function useJournal(days = 366) {
-  return useQuery({ queryKey: ["journal", days], queryFn: () => { return api<JournalDay[]>(`/journal?days=${days}`); } });
+  return useQuery({ queryKey: ["journal", days], queryFn: () => api<JournalDay[]>(`/journal?days=${days}`) });
 }
 
 

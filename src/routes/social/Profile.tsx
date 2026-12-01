@@ -41,11 +41,11 @@ export default function Profile() {
   const [menu, setMenu] = useState(false);
   const [report, setReport] = useState(false);
   const [confirmSheet, ask] = useConfirm();
-  const q = useQuery({ queryKey: ["person", handle], queryFn: () => { return api<ProfileData>(`/people/${handle}`); } });
+  const q = useQuery({ queryKey: ["person", handle], queryFn: () => api<ProfileData>(`/people/${handle}`) });
   const events = useInfiniteQuery({
     queryKey: ["person-events", handle],
     initialPageParam: null as string | null,
-    queryFn: ({ pageParam }) => { return api<{ events: FeedEvent[]; next: string | null }>(`/people/${handle}/events${pageParam ? `?before=${encodeURIComponent(pageParam)}` : ""}`); },
+    queryFn: ({ pageParam }) => api<{ events: FeedEvent[]; next: string | null }>(`/people/${handle}/events${pageParam ? `?before=${encodeURIComponent(pageParam)}` : ""}`),
     getNextPageParam: (last) => last.next,
     enabled: Boolean(q.data?.visible),
   });

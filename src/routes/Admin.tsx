@@ -60,7 +60,7 @@ export default function Admin() {
 
 function Reports() {
   const [status, setStatus] = useState("open");
-  const q = useQuery({ queryKey: ["admin-reports", status], queryFn: (): Promise<ReportRow[]> => api(`/admin/reports?status=${status}`) });
+  const q = useQuery({ queryKey: ["admin-reports", status], queryFn: () => api<ReportRow[]>(`/admin/reports?status=${status}`) });
   const resolve = async (id: string, action: string) => {
     try {
       const res = await api<{ grouped: number }>(`/admin/reports/${id}/resolve`, { body: { action } });
@@ -129,7 +129,7 @@ function Users({ admin }: { admin: boolean }) {
   // "Unverified" means nothing on a server that sends no email.
   const mail = useEmailEnabled();
   const [q, setQ] = useState("");
-  const users = useQuery({ queryKey: ["admin-users", q], queryFn: (): Promise<UserRow[]> => api(`/admin/users?q=${encodeURIComponent(q)}`) });
+  const users = useQuery({ queryKey: ["admin-users", q], queryFn: () => api<UserRow[]>(`/admin/users?q=${encodeURIComponent(q)}`) });
   const patch = async (id: string, body: Record<string, unknown>) => {
     try {
       await api(`/admin/users/${id}`, { method: "PATCH", body });
@@ -193,7 +193,7 @@ function Users({ admin }: { admin: boolean }) {
 }
 
 function Audit() {
-  const q = useQuery({ queryKey: ["admin-audit"], queryFn: (): Promise<{ id: string; action: string; target_type: string; target_id: string; actor: string | null; created_at: string; detail: unknown }[]> => api("/admin/audit") });
+  const q = useQuery({ queryKey: ["admin-audit"], queryFn: () => api<{ id: string; action: string; target_type: string; target_id: string; actor: string | null; created_at: string; detail: unknown }[]>("/admin/audit") });
   return (
     <ul className="card divide-y divide-line">
       {(q.data ?? []).map((a) => (
@@ -219,7 +219,7 @@ interface WorkerState {
 function Metrics() {
   const q = useQuery({
     queryKey: ["admin-metrics"],
-    queryFn: (): Promise<Record<string, number> & { worker: WorkerState }> => api("/admin/metrics"),
+    queryFn: () => api<Record<string, number> & { worker: WorkerState }>("/admin/metrics"),
     refetchInterval: 60_000,
   });
   if (!q.data) return <Loading />;
@@ -364,7 +364,7 @@ function MergeSheet({ source, onClose, onDone }: { source: UserRow | null; onClo
   }
   const found = useQuery({
     queryKey: ["admin-users", q],
-    queryFn: (): Promise<UserRow[]> => api(`/admin/users?q=${encodeURIComponent(q)}`),
+    queryFn: () => api<UserRow[]>(`/admin/users?q=${encodeURIComponent(q)}`),
     enabled: source !== null && into === null && q.trim().length >= 2,
   });
   const matches = typed.trim().toLowerCase() === (source?.email ?? "").toLowerCase();
@@ -470,8 +470,8 @@ interface AbuseView {
 /** Admin only: crashes reported by the app, and the last day's failed
     sign-ins and sign-ups. Nothing here is visible to moderators. */
 function Ops() {
-  const errors = useQuery({ queryKey: ["admin-client-errors"], queryFn: (): Promise<ClientErrorRow[]> => api("/admin/client-errors") });
-  const abuse = useQuery({ queryKey: ["admin-abuse"], queryFn: (): Promise<AbuseView> => api("/admin/abuse"), refetchInterval: 60_000 });
+  const errors = useQuery({ queryKey: ["admin-client-errors"], queryFn: () => api<ClientErrorRow[]>("/admin/client-errors") });
+  const abuse = useQuery({ queryKey: ["admin-abuse"], queryFn: () => api<AbuseView>("/admin/abuse"), refetchInterval: 60_000 });
   const [open, setOpen] = useState<string | null>(null);
   const resolve = async (e: ClientErrorRow) => {
     try {

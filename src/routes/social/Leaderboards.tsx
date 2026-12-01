@@ -28,11 +28,11 @@ export default function Leaderboards() {
   const { reloadMe } = useSession();
   const [board, setBoard] = usePersistentState<Board>("leaderboards.board", "consistency");
   const [scope, setScope] = usePersistentState<string>("leaderboards.scope", "following");
-  const groups = useQuery({ queryKey: ["groups"], queryFn: () => { return api<Group[]>("/groups"); } });
+  const groups = useQuery({ queryKey: ["groups"], queryFn: () => api<Group[]>("/groups") });
   const groupId = scope.startsWith("group:") ? scope.slice(6) : null;
   const q = useQuery({
     queryKey: ["leaderboard", board, scope],
-    queryFn: () => { return api<{ rows: Row[]; me: Row | null; participants: number; opted_in: boolean }>(`/leaderboards/${board}?scope=${groupId ? "group" : scope}${groupId ? `&group_id=${groupId}` : ""}`); },
+    queryFn: () => api<{ rows: Row[]; me: Row | null; participants: number; opted_in: boolean }>(`/leaderboards/${board}?scope=${groupId ? "group" : scope}${groupId ? `&group_id=${groupId}` : ""}`),
     enabled: me.social_allowed,
   });
 

@@ -48,7 +48,7 @@ export function PauseSection() {
   const today = localToday(me.profile.timezone);
   const location = useLocation();
   const ref = useRef<HTMLDivElement>(null);
-  const state = useQuery({ queryKey: ["pauses"], queryFn: (): Promise<PauseState> => api("/pauses") });
+  const state = useQuery({ queryKey: ["pauses"], queryFn: () => api<PauseState>("/pauses") });
   const [open, setOpen] = useState(false);
   const [confirmSheet, ask] = useConfirm();
 

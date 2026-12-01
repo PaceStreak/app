@@ -23,7 +23,7 @@ const hourLabel = (h: number) => new Date(2026, 0, 1, h).toLocaleTimeString(unde
 export function NotificationSettings() {
   const me = useMe();
   const save = useProfilePatch();
-  const q = useQuery({ queryKey: ["notification-prefs"], queryFn: (): Promise<Prefs> => api("/notifications/preferences") });
+  const q = useQuery({ queryKey: ["notification-prefs"], queryFn: () => api<Prefs>("/notifications/preferences") });
   const [pushOn, setPushOn] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const permission = typeof Notification !== "undefined" ? Notification.permission : "denied";

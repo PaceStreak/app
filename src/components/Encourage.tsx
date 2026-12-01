@@ -14,7 +14,7 @@ export function EncourageButton({ handle, className = "btn btn-secondary btn-sm"
   const [open, setOpen] = useState(false);
   const presets = useQuery({
     queryKey: ["encouragement-presets"],
-    queryFn: () => { return api<{ id: string; text: string }[]>("/encouragement/presets"); },
+    queryFn: () => api<{ id: string; text: string }[]>("/encouragement/presets"),
     enabled: open,
     staleTime: Infinity,
   });

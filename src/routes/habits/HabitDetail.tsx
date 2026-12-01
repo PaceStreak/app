@@ -14,7 +14,7 @@ import { kvSet } from "../../lib/db";
 import { deleteWithUndo } from "../../lib/undo";
 import { ErrorState, Loading, PageHeader, Section, Stat } from "../../components/ui";
 import { api, errorText } from "../../lib/api";
-import { WEEKDAYS, addDays, weekday, fmtFullDay, fmtMonthDay, fmtMonthYear, fmtProjected, localToday, weekStart } from "../../lib/dates";
+import { addDays, weekdayNames, weekday, fmtFullDay, fmtMonthDay, fmtMonthYear, fmtProjected, localToday, weekStart } from "../../lib/dates";
 import { isDone, markerFor, setHabitDay, skillProjection } from "../../lib/habits";
 import { MarkerRing, MarkerSlash, MarkerX } from "../../components/Marker";
 import { queryClient, useHabitCatalog } from "../../lib/queries";
@@ -34,8 +34,8 @@ export default function HabitDetail() {
   const me = useMe();
   const navigate = useNavigate();
   const today = localToday(me.profile.timezone);
-  const q = useQuery({ queryKey: ["habit", id], queryFn: () => { return api<Habit>(`/habits/${id}?days=365`); } });
-  const trend = useQuery({ queryKey: ["habit", id, "stats"], queryFn: () => { return api<HabitStats>(`/habits/${id}/stats?weeks=26`); } });
+  const q = useQuery({ queryKey: ["habit", id], queryFn: () => api<Habit>(`/habits/${id}?days=365`) });
+  const trend = useQuery({ queryKey: ["habit", id, "stats"], queryFn: () => api<HabitStats>(`/habits/${id}/stats?weeks=26`) });
   const catalog = useHabitCatalog();
   const [editing, setEditing] = useState<HabitDraft | null>(null);
   const [sheetDay, setSheetDay] = useState<string | null>(null);
@@ -287,7 +287,7 @@ export default function HabitDetail() {
             </div>
             <div className="grid grid-cols-7 gap-1 text-center text-[0.7rem] font-medium text-dim" aria-hidden>
               {heads.map((d) => (
-                <span key={d} className={d === 6 ? "text-accent-text" : ""}>{WEEKDAYS[d].slice(0, 2)}</span>
+                <span key={d} className={d === 6 ? "text-accent-text" : ""}>{weekdayNames("short")[d].slice(0, 2)}</span>
               ))}
             </div>
             <div className="mt-1 grid grid-cols-7 gap-px overflow-hidden rounded-sm border border-line bg-line [&>*]:bg-surface" role="grid" aria-label={t("habits.detail.gridLabel", { month: fmtMonthYear(month) })}>

@@ -18,7 +18,7 @@ interface Goal {
 /** A private target of active days for this month. Never ranked, never in
  * the streak - a shape for a quiet month. */
 export function MonthlyGoalCard() {
-  const q = useQuery({ queryKey: ["monthly-goal"], queryFn: () => { return api<Goal>("/me/monthly-goal"); } });
+  const q = useQuery({ queryKey: ["monthly-goal"], queryFn: () => api<Goal>("/me/monthly-goal") });
   const [editing, setEditing] = useState<number | null>(null);
   if (!q.data) return null;
   const g = q.data;

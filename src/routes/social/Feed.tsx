@@ -12,7 +12,7 @@ export default function Feed() {
   const q = useInfiniteQuery({
     queryKey: ["feed"],
     initialPageParam: null as string | null,
-    queryFn: ({ pageParam }) => { return api<{ events: FeedEvent[]; next: string | null }>(`/feed${pageParam ? `?before=${encodeURIComponent(pageParam)}` : ""}`); },
+    queryFn: ({ pageParam }) => api<{ events: FeedEvent[]; next: string | null }>(`/feed${pageParam ? `?before=${encodeURIComponent(pageParam)}` : ""}`),
     getNextPageParam: (last) => last.next,
   });
   const events = q.data?.pages.flatMap((p) => p.events) ?? [];

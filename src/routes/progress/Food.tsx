@@ -45,12 +45,12 @@ export default function Food() {
   const me = useMe();
   const today = localToday(me.profile.timezone);
   const [day, setDay] = useState(today);
-  const q = useQuery({ queryKey: ["nutrition", day], queryFn: () => { return api<NutritionDay>(`/nutrition/days/${day}`); } });
-  const history = useQuery({ queryKey: ["nutrition-history"], queryFn: () => { return api<(Macros & { date: string })[]>("/nutrition/history?days=30"); } });
-  const recent = useQuery({ queryKey: ["nutrition-recent"], queryFn: () => { return api<RecentFood[]>("/nutrition/recent"); } });
-  const recipes = useQuery({ queryKey: ["recipes"], queryFn: () => { return api<Recipe[]>("/nutrition/recipes"); } });
-  const foods = useQuery({ queryKey: ["foods"], queryFn: () => { return api<SavedFood[]>("/nutrition/foods"); } });
-  const burn = useQuery({ queryKey: ["expenditure"], queryFn: () => { return api<Expenditure>("/nutrition/expenditure"); }, staleTime: 10 * 60_000 });
+  const q = useQuery({ queryKey: ["nutrition", day], queryFn: () => api<NutritionDay>(`/nutrition/days/${day}`) });
+  const history = useQuery({ queryKey: ["nutrition-history"], queryFn: () => api<(Macros & { date: string })[]>("/nutrition/history?days=30") });
+  const recent = useQuery({ queryKey: ["nutrition-recent"], queryFn: () => api<RecentFood[]>("/nutrition/recent") });
+  const recipes = useQuery({ queryKey: ["recipes"], queryFn: () => api<Recipe[]>("/nutrition/recipes") });
+  const foods = useQuery({ queryKey: ["foods"], queryFn: () => api<SavedFood[]>("/nutrition/foods") });
+  const burn = useQuery({ queryKey: ["expenditure"], queryFn: () => api<Expenditure>("/nutrition/expenditure"), staleTime: 10 * 60_000 });
   const [adding, setAdding] = useState<Meal | null>(null);
   // /food?barcode=… (from a shared photo): open the add sheet already looking it up.
   const [params, setParams] = useSearchParams();
@@ -625,7 +625,7 @@ function FoodSheet({ food, onClose, onSaved }: { food: SavedFood; onClose: () =>
 }
 
 function RecipeSheet({ recipe, onClose, onSaved }: { recipe: Recipe | null; onClose: () => void; onSaved: () => void }) {
-  const foods = useQuery({ queryKey: ["foods"], queryFn: () => { return api<SavedFood[]>("/nutrition/foods"); } });
+  const foods = useQuery({ queryKey: ["foods"], queryFn: () => api<SavedFood[]>("/nutrition/foods") });
   const [name, setName] = useState(recipe?.name ?? "");
   const [serves, setServes] = useState(String(recipe?.serves ?? 1));
   const [items, setItems] = useState<Record<string, string>>(Object.fromEntries((recipe?.items ?? []).map((i) => [i.food_id, String(i.servings)])));

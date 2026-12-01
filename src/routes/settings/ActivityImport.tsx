@@ -128,7 +128,7 @@ export function ActivityImport() {
 }
 
 export function CalendarFeed() {
-  const status = useQuery({ queryKey: ["calendar"], queryFn: (): Promise<{ enabled: boolean; created_at: string | null }> => api("/me/calendar") });
+  const status = useQuery({ queryKey: ["calendar"], queryFn: () => api<{ enabled: boolean; created_at: string | null }>("/me/calendar") });
   const [url, setUrl] = useState<string | null>(null);
   const [confirmSheet, ask] = useConfirm();
   const enabled = status.data?.enabled ?? false;

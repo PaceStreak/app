@@ -44,7 +44,7 @@ export function ChallengeCard({ c }: { c: Challenge }) {
 }
 
 export default function Challenges() {
-  const q = useQuery({ queryKey: ["challenges"], queryFn: () => { return api<Challenge[]>("/challenges"); } });
+  const q = useQuery({ queryKey: ["challenges"], queryFn: () => api<Challenge[]>("/challenges") });
   const [creating, setCreating] = useState(false);
   const [joining, setJoining] = useState(false);
   const live = (q.data ?? []).filter((c) => c.status !== "finished");
@@ -221,8 +221,8 @@ export function NewChallengeSheet({ open, onClose, groupId }: { open: boolean; o
   const [title, setTitle] = useState("");
   const [kind, setKind] = useState<"active_days" | "weekly_target" | "plan_sessions">("active_days");
   const [planChoice, setPlanChoice] = useState("tpl:plan-two-a-week");
-  const templates = useQuery({ queryKey: ["plan-templates"], queryFn: () => { return api<PlanTemplate[]>("/plans/templates"); }, enabled: open && kind === "plan_sessions", staleTime: Infinity });
-  const myPlans = useQuery({ queryKey: ["plans"], queryFn: () => { return api<PlanSummary[]>("/plans"); }, enabled: open && kind === "plan_sessions" });
+  const templates = useQuery({ queryKey: ["plan-templates"], queryFn: () => api<PlanTemplate[]>("/plans/templates"), enabled: open && kind === "plan_sessions", staleTime: Infinity });
+  const myPlans = useQuery({ queryKey: ["plans"], queryFn: () => api<PlanSummary[]>("/plans"), enabled: open && kind === "plan_sessions" });
   const [length, setLength] = useState(14);
   const [target, setTarget] = useState("10");
   const [disciplines, setDisciplines] = useState<string[]>([]);

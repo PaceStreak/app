@@ -28,7 +28,7 @@ const GROUPS: [MessageKey, (r: RecordRow) => boolean][] = [
 
 export default function Records() {
   const me = useMe();
-  const q = useQuery({ queryKey: ["records"], queryFn: () => { return api<{ current: RecordRow[]; recent: RecordRow[] }>("/me/records"); } });
+  const q = useQuery({ queryKey: ["records"], queryFn: () => api<{ current: RecordRow[]; recent: RecordRow[] }>("/me/records") });
   const stats = useStats();
   const streak = stats.data?.pr_streak;
   const wu = me.profile.weight_unit;

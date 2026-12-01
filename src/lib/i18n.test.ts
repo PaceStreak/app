@@ -69,3 +69,12 @@ describe("catalogs", () => {
     });
   }
 });
+
+import { weekdayNames } from "./dates";
+
+describe("weekday names", () => {
+  it("come from Intl in the active language, Monday first", () => {
+    expect(weekdayNames("short")).toEqual(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]);
+    expect(weekdayNames("long")[6]).toBe("Sunday");
+  });
+});

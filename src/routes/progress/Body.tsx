@@ -44,12 +44,12 @@ export default function Body() {
   const me = useMe();
   const wu = me.profile.weight_unit;
   const today = localToday(me.profile.timezone);
-  const weighs = useQuery({ queryKey: ["weigh-ins"], queryFn: () => { return api<WeighIn[]>("/weigh-ins?days=730"); } });
-  const q = useQuery({ queryKey: ["body"], queryFn: () => { return api<BodyMetric[]>("/body-metrics?days=365"); } });
+  const weighs = useQuery({ queryKey: ["weigh-ins"], queryFn: () => api<WeighIn[]>("/weigh-ins?days=730") });
+  const q = useQuery({ queryKey: ["body"], queryFn: () => api<BodyMetric[]>("/body-metrics?days=365") });
   const [measureDay, setMeasureDay] = useState(today);
   const onDay = q.data?.find((m) => m.date === measureDay);
   const lu: LengthUnit = me.profile.distance_unit === "mi" ? "in" : "cm";
-  const goalQ = useQuery({ queryKey: ["weight-goal"], queryFn: () => { return api<WeightGoal | null>("/weight-goal"); } });
+  const goalQ = useQuery({ queryKey: ["weight-goal"], queryFn: () => api<WeightGoal | null>("/weight-goal") });
   // Writes made with no signal, shown straight away and sent later.
   const [queue, setQueue] = useState<QueuedRequest[]>([]);
   useEffect(() => { return onQueueChange(setQueue); }, []);

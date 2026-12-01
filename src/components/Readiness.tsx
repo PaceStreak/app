@@ -25,7 +25,7 @@ function readinessScore(r: Pick<ReadinessEntry, "sleep" | "energy" | "soreness">
  * Wearables aren't an option here, so it's three taps instead.
  */
 export function ReadinessCard({ today, onAdjust }: { today: string; onAdjust: () => void }) {
-  const q = useQuery({ queryKey: ["readiness"], queryFn: () => { return api<ReadinessEntry[]>("/readiness?days=14"); } });
+  const q = useQuery({ queryKey: ["readiness"], queryFn: () => api<ReadinessEntry[]>("/readiness?days=14") });
   const [answers, setAnswers] = useState<Partial<Record<(typeof QUESTIONS)[number]["key"], number>>>({});
   const [, bump] = useState(0);
   const [open, setOpen] = useState(false);

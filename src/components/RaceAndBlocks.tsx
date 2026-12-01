@@ -95,7 +95,7 @@ export function RacePlanButton() {
  * suggestions when a routine doesn't set its own.
  */
 export function BlockCard() {
-  const q = useQuery({ queryKey: ["block-active"], queryFn: () => { return api<TrainingBlock | null>("/blocks/active"); } });
+  const q = useQuery({ queryKey: ["block-active"], queryFn: () => api<TrainingBlock | null>("/blocks/active") });
   const [open, setOpen] = useState(false);
   const [weeks, setWeeks] = useState(5);
   const [when, setWhen] = useState<"this" | "next">("this");

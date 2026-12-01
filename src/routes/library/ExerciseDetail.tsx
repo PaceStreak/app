@@ -27,7 +27,7 @@ export default function ExerciseDetail() {
   const [editing, setEditing] = useState(false);
   const e = lib?.byId.get(id);
   const wu = me.profile.weight_unit;
-  const q = useQuery({ queryKey: ["exercise-history", id], queryFn: () => { return api<History>(`/exercises/${encodeURIComponent(id)}/history?limit=60`); } });
+  const q = useQuery({ queryKey: ["exercise-history", id], queryFn: () => api<History>(`/exercises/${encodeURIComponent(id)}/history?limit=60`) });
   const trend = [...(q.data?.sessions ?? [])].reverse().filter((s) => s.best_e1rm > 0).slice(-20);
   const best = q.data?.records.find((r) => { return r.current && r.key.startsWith("e1rm"); });
   const notes = useExerciseNotes();

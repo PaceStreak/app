@@ -31,7 +31,7 @@ export default function You() {
   const me = useMe();
   const stats = useStats().data;
   // Only coaches see the Coaching row; for everyone else this is an empty list.
-  const coaching = useQuery({ queryKey: ["coaching"], queryFn: () => { return api<{ groups: unknown[] }>("/coaching"); }, staleTime: 300_000 });
+  const coaching = useQuery({ queryKey: ["coaching"], queryFn: () => api<{ groups: unknown[] }>("/coaching"), staleTime: 300_000 });
   const main = stats?.chains[0];
   const staff = me.user.role !== "user";
   const name = me.profile.display_name || me.profile.handle || t("nav.you");

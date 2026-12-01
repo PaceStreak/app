@@ -2,9 +2,26 @@
 // own timezone (the API computes local_date the same way), and are only ever
 // turned into Date objects at noon UTC to dodge DST edges.
 
+import { getLocale } from "./i18n";
+
 const DAY = 86_400_000;
-export const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-export const WEEKDAYS_LONG = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+
+const weekdayCache = new Map<string, string[]>();
+/**
+ * Weekday names, Monday first (matching weekday() and days_mask), in the
+ * active language: "Mon" ... "Sun", or "Monday" ... "Sunday".
+ */
+export function weekdayNames(style: "short" | "long"): string[] {
+  const key = `${getLocale()}:${style}`;
+  let names = weekdayCache.get(key);
+  if (!names) {
+    const fmt = new Intl.DateTimeFormat(getLocale(), { weekday: style, timeZone: "UTC" });
+    // 2024-01-01 was a Monday.
+    names = Array.from({ length: 7 }, (_, i) => fmt.format(new Date(Date.UTC(2024, 0, 1 + i, 12))));
+    weekdayCache.set(key, names);
+  }
+  return names;
+}
 
 export function parseDay(iso: string): Date {
   return new Date(`${iso}T12:00:00Z`);

@@ -30,7 +30,7 @@ export default function Day() {
   const lib = useLibrary();
   const today = localToday(me.profile.timezone);
   const valid = /^\d{4}-\d{2}-\d{2}$/.test(date);
-  const q = useQuery({ queryKey: ["day", date], queryFn: () => { return api<DayView>(`/day/${date}`); }, enabled: valid });
+  const q = useQuery({ queryKey: ["day", date], queryFn: () => api<DayView>(`/day/${date}`), enabled: valid });
   const go = (d: string) => navigate(`/day/${d}`, { replace: true });
 
   if (!valid) return <ErrorState error={new Error(t("today.day.invalid"))} />;

@@ -100,10 +100,10 @@ export default function Today() {
     },
     enabled: me.social_allowed,
   });
-  const plan = useQuery({ queryKey: ["plan-active"], queryFn: () => { return api<Plan | null>("/plans/active"); } });
+  const plan = useQuery({ queryKey: ["plan-active"], queryFn: () => api<Plan | null>("/plans/active") });
   const routines = useRoutines();
   const [adjusting, setAdjusting] = useState(false);
-  const coach = useQuery({ queryKey: ["coach"], queryFn: () => { return api<{ notes: CoachNote[] }>("/coach/today"); }, staleTime: 10 * 60_000 });
+  const coach = useQuery({ queryKey: ["coach"], queryFn: () => api<{ notes: CoachNote[] }>("/coach/today"), staleTime: 10 * 60_000 });
   const firstFortnight = useMemo(() => {
     const from = me.profile.onboarded_at?.slice(0, 10);
     if (!from) return undefined;

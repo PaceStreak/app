@@ -93,13 +93,13 @@ export function Security() {
   const navigate = useNavigate();
   const { reloadMe, signOut } = useSession();
   const [confirmSheet, ask] = useConfirm();
-  const sessions = useQuery({ queryKey: ["sessions"], queryFn: (): Promise<SessionRow[]> => api("/auth/sessions") });
-  const events = useQuery({ queryKey: ["security-events"], queryFn: (): Promise<{ id: string; label: string; user_agent: string | null; created_at: string }[]> => api("/me/security-events") });
-  const twofa = useQuery({ queryKey: ["2fa"], queryFn: (): Promise<TwoFactor> => api("/auth/2fa") });
+  const sessions = useQuery({ queryKey: ["sessions"], queryFn: () => api<SessionRow[]>("/auth/sessions") });
+  const events = useQuery({ queryKey: ["security-events"], queryFn: () => api<{ id: string; label: string; user_agent: string | null; created_at: string }[]>("/me/security-events") });
+  const twofa = useQuery({ queryKey: ["2fa"], queryFn: () => api<TwoFactor>("/auth/2fa") });
   const emailCodesShown = Boolean(twofa.data?.email_available);
   const trusted = useQuery({
     queryKey: ["trusted-devices"],
-    queryFn: (): Promise<TrustedDevice[]> => api("/auth/trusted-devices"),
+    queryFn: () => api<TrustedDevice[]>("/auth/trusted-devices"),
     enabled: emailCodesShown,
   });
   const [emailCodes, setEmailCodes] = useState<{ enabled: boolean; password: string } | null>(null);

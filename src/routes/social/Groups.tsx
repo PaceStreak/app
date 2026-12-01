@@ -12,7 +12,7 @@ import type { Group } from "../../lib/types";
 import { SocialGate, SocialHeader } from "./SocialNav";
 
 export default function Groups() {
-  const q = useQuery({ queryKey: ["groups"], queryFn: () => { return api<Group[]>("/groups"); } });
+  const q = useQuery({ queryKey: ["groups"], queryFn: () => api<Group[]>("/groups") });
   const [sheet, setSheet] = useState<"create" | "join" | null>(null);
   return (
     <div>

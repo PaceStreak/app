@@ -28,7 +28,7 @@ const SOURCES: Record<string, { label: MessageKey; why: MessageKey }> = {
 };
 
 export default function Xp() {
-  const q = useQuery({ queryKey: ["xp"], queryFn: () => { return api<XpData>("/me/xp"); } });
+  const q = useQuery({ queryKey: ["xp"], queryFn: () => api<XpData>("/me/xp") });
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   const d = q.data;
   const total = d ? Object.values(d.by_source).reduce((a, b) => a + b, 0) || 1 : 1;

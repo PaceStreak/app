@@ -26,7 +26,7 @@ interface CoachedPerson {
  * sharing appear; turning it off removes them at once.
  */
 export default function Coaching() {
-  const q = useQuery({ queryKey: ["coaching"], queryFn: () => { return api<{ groups: { id: string; name: string }[]; people: CoachedPerson[] }>("/coaching"); } });
+  const q = useQuery({ queryKey: ["coaching"], queryFn: () => api<{ groups: { id: string; name: string }[]; people: CoachedPerson[] }>("/coaching") });
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   if (!q.data) return <Loading />;
   const { groups, people } = q.data;

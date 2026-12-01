@@ -402,6 +402,7 @@ export default {
   "social.groups.coachingHint": "You can see the training of members who choose to share it with you. Nobody else can.",
 
   // Feed
+  "social.feed.sets": { one: "{count} set", other: "{count} sets" },
   "social.feed.emptyTitle": "Training is better watched by friends",
   "social.feed.emptyBody": "Follow people you train with and their sessions, records and streaks show up here. Kudos only; no one-upping.",
 

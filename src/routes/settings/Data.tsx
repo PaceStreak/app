@@ -158,7 +158,7 @@ interface BackupPrefs {
 /** The monthly backup by email, with the export attached. Off by default
  * and confirmed with a plain warning: it puts everything in an inbox. */
 function BackupEmail() {
-  const q = useQuery({ queryKey: ["notification-prefs"], queryFn: (): Promise<BackupPrefs> => api("/notifications/preferences") });
+  const q = useQuery({ queryKey: ["notification-prefs"], queryFn: () => api<BackupPrefs>("/notifications/preferences") });
   const [confirmSheet, ask] = useConfirm();
   const on = !!q.data?.backup_attachment && !!q.data.categories.find((c) => c.id === "backup")?.email;
 

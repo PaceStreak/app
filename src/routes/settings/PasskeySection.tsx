@@ -12,12 +12,12 @@ import { t } from "../../lib/i18n";
 type Dialog = { kind: "add"; password: string; name: string } | { kind: "rename"; key: Passkey; name: string } | { kind: "remove"; key: Passkey; password: string };
 
 export function PasskeySection() {
-  const keys = useQuery({ queryKey: ["passkeys"], queryFn: (): Promise<Passkey[]> => api("/auth/passkeys") });
+  const keys = useQuery({ queryKey: ["passkeys"], queryFn: () => api<Passkey[]>("/auth/passkeys") });
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [busy, setBusy] = useState(false);
   const supported = passkeysSupported();
 
-  const run = async (fn: { (): Promise<unknown> }, success: string) => {
+  const run = async (fn: () => Promise<unknown>, success: string) => {
     setBusy(true);
     try {
       await fn();

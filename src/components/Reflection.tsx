@@ -11,7 +11,7 @@ import { toast } from "./toast";
 import { t } from "../lib/i18n";
 
 function useReflections() {
-  return useQuery({ queryKey: ["reflections"], queryFn: () => { return api<Reflection[]>("/reflections"); } });
+  return useQuery({ queryKey: ["reflections"], queryFn: () => api<Reflection[]>("/reflections") });
 }
 
 /**

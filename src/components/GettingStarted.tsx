@@ -24,7 +24,7 @@ export function GettingStarted({ sessions, onLog, firstFortnight }: { sessions: 
     void currentPushSubscription().then((s) => setPush(Boolean(s)));
   }, []);
   const habits = useHabits();
-  const passkeys = useQuery({ queryKey: ["passkeys"], queryFn: () => { return api<unknown[]>("/auth/passkeys"); }, enabled: !dismissed, staleTime: 300_000 });
+  const passkeys = useQuery({ queryKey: ["passkeys"], queryFn: () => api<unknown[]>("/auth/passkeys"), enabled: !dismissed, staleTime: 300_000 });
 
   const steps = [
     { id: "plan", done: me.profile.training_days != null, label: t("ui.start.plan"), detail: t("ui.start.planDetail"), to: "/settings/training" },
