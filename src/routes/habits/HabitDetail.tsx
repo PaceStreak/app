@@ -20,6 +20,7 @@ import { MarkerRing, MarkerSlash, MarkerX } from "../../components/Marker";
 import { queryClient, useHabitCatalog } from "../../lib/queries";
 import { useMe } from "../../lib/session";
 import type { Habit, HabitStats } from "../../lib/types";
+import { t } from "../../lib/i18n";
 
 const BACKFILL_DAYS = 60;
 
@@ -33,8 +34,8 @@ export default function HabitDetail() {
   const me = useMe();
   const navigate = useNavigate();
   const today = localToday(me.profile.timezone);
-  const q = useQuery({ queryKey: ["habit", id], queryFn: () => api<Habit>(`/habits/${id}?days=365`) });
-  const trend = useQuery({ queryKey: ["habit", id, "stats"], queryFn: () => api<HabitStats>(`/habits/${id}/stats?weeks=26`) });
+  const q = useQuery({ queryKey: ["habit", id], queryFn: () => { return api<Habit>(`/habits/${id}?days=365`); } });
+  const trend = useQuery({ queryKey: ["habit", id, "stats"], queryFn: () => { return api<HabitStats>(`/habits/${id}/stats?weeks=26`); } });
   const catalog = useHabitCatalog();
   const [editing, setEditing] = useState<HabitDraft | null>(null);
   const [sheetDay, setSheetDay] = useState<string | null>(null);
@@ -75,7 +76,7 @@ export default function HabitDetail() {
       setPausing(false);
       setPauseUntil("");
       await refresh();
-      toast.success(pauseUntil ? `Paused until ${fmtMonthDay(pauseUntil)}` : "Paused. Its streak waits for you.");
+      toast.success(pauseUntil ? t("habits.detail.pausedUntil", { date: fmtMonthDay(pauseUntil) }) : t("habits.detail.pausedToast"));
     } catch (err) {
       toast.error(errorText(err));
     }
@@ -84,7 +85,7 @@ export default function HabitDetail() {
     try {
       await api(`/habits/${h.id}/resume`, { method: "POST" });
       await refresh();
-      toast.success("Back on");
+      toast.success(t("habits.detail.resumed"));
     } catch (err) {
       toast.error(errorText(err));
     }
@@ -92,10 +93,10 @@ export default function HabitDetail() {
   const archive = async () => {
     await api(`/habits/${h.id}/${h.archived ? "unarchive" : "archive"}`, { method: "POST" });
     await refresh();
-    toast.success(h.archived ? "Back in your list" : "Archived. Its history is kept.");
+    toast.success(h.archived ? t("habits.detail.unarchived") : t("habits.detail.archived"));
   };
   const remove = async () => {
-    if (!(await ask({ title: `Delete ${h.name}?`, body: "It and its history move to the trash for 30 days, then go for good. Archive it instead to stop tracking but keep it in your records.", confirm: "Delete", danger: true }))) return;
+    if (!(await ask({ title: t("habits.detail.deleteTitle", { name: h.name }), body: t("habits.detail.deleteBody"), confirm: t("habits.detail.deleteConfirm"), danger: true }))) return;
     // Not "habit": this page is still mounted and would refetch a habit that
     // no longer exists. Its cached detail is dropped once we've left.
     if (await deleteWithUndo({ path: `/habits/${h.id}`, label: h.name, refresh: ["habits", "stats", "habit-routines"] })) {
@@ -113,7 +114,7 @@ export default function HabitDetail() {
     try {
       await api(`/habits/${h.id}/days`, { method: "PUT", body: { days: [...picked].sort().map((date) => ({ date, amount })) } });
       await refresh();
-      toast.success(`${picked.size} ${picked.size === 1 ? "day" : "days"} ${done ? "marked done" : "cleared"}`);
+      toast.success(done ? t("habits.detail.pickedDone", { count: picked.size }) : t("habits.detail.pickedCleared", { count: picked.size }));
       setPicked(new Set());
       setSelecting(false);
     } catch (err) {
@@ -122,7 +123,7 @@ export default function HabitDetail() {
   };
 
   const tapDay = (date: string) => {
-    if (date > today || date < addDays(today, -BACKFILL_DAYS)) return;
+    if (today < date || date < addDays(today, -BACKFILL_DAYS)) return;
     if (selecting) {
       setPicked((prev) => {
         const next = new Set(prev);
@@ -135,7 +136,7 @@ export default function HabitDetail() {
     const current = amounts.get(date) ?? 0;
     if (h.kind === "check") {
       void setHabitDay(h, date, current > 0 ? 0 : 1, today);
-      if (!current) toast.success(`${fmtMonthDay(date)}: done`, { action: { label: "Add a note", onClick: () => setSheetDay(date) }, duration: 5000 });
+      if (!current) toast.success(t("habits.detail.dayDone", { date: fmtMonthDay(date) }), { action: { label: t("habits.row.addNote"), onClick: () => setSheetDay(date) }, duration: 5000 });
       return;
     }
     setSheetDay(date);
@@ -146,21 +147,24 @@ export default function HabitDetail() {
   const monthEnd = addDays(`${addDays(month, 32).slice(0, 8)}01`, -1);
   const gridStart = weekStart(month, startsOn);
   const cells = Array.from({ length: Math.ceil((dayIndex(gridStart, monthEnd) + 1) / 7) * 7 }, (_, i) => addDays(gridStart, i));
-  const heads = Array.from({ length: 7 }, (_, i) => WEEKDAYS[(startsOn + i) % 7]);
+  const heads = Array.from({ length: 7 }, (_, i) => (startsOn + i) % 7);
   const earliest = `${addDays(today, -365).slice(0, 8)}01`;
   const prevMonth = `${addDays(month, -1).slice(0, 8)}01`;
   const nextMonth = `${addDays(monthEnd, 1).slice(0, 8)}01`;
-  const monthDone = cells.filter((d) => d.slice(0, 7) === month.slice(0, 7) && d <= today && d >= h.started_on && (h.kind === "quit" ? (amounts.get(d) ?? 0) <= 0 : isDone(h, amounts.get(d) ?? 0))).length;
+  const monthDone = cells.filter((d) => d.slice(0, 7) === month.slice(0, 7) && today >= d && d >= h.started_on && (h.kind === "quit" ? (amounts.get(d) ?? 0) <= 0 : isDone(h, amounts.get(d) ?? 0))).length;
   const weeks = (h.weeks ?? []).slice(-12);
   const s = h.streak;
   const nudge =
     h.kind === "quit"
       ? null
       : s.this_week_days >= s.this_week_target
-        ? `This week is kept (${s.this_week_days}/${s.this_week_target}). Anything more is a bonus.`
+        ? t("habits.detail.weekKept", { days: String(s.this_week_days), target: String(s.this_week_target) })
         : s.days_left != null && s.needed > s.days_left + (h.today.done ? 0 : 1)
-          ? `This week can't reach ${s.this_week_target} any more. A freeze covers it if you have one; otherwise a new streak starts next week.`
-          : `${s.needed} more ${s.needed === 1 ? "day" : "days"} this week keeps the streak${s.days_left != null ? `, with ${s.days_left} ${s.days_left === 1 ? "day" : "days"} left after today` : ""}.`;
+          ? t("habits.detail.weekLost", { target: String(s.this_week_target) })
+          : t("habits.detail.nudge", {
+              needed: t("habits.detail.needed", { count: s.needed }),
+              left: s.days_left != null ? t("habits.detail.daysLeft", { count: s.days_left }) : "",
+            });
 
   return (
     <div>
@@ -169,7 +173,7 @@ export default function HabitDetail() {
         back="/habits"
         subtitle={h.cue ? `${h.cue}.` : undefined}
         action={
-          <button type="button" className="btn btn-ghost btn-icon" aria-label="Edit habit" onClick={() => setEditing(draftFrom(h))}>
+          <button type="button" className="btn btn-ghost btn-icon" aria-label={t("habits.detail.edit")} onClick={() => setEditing(draftFrom(h))}>
             <PencilSimple size={20} />
           </button>
         }
@@ -181,63 +185,68 @@ export default function HabitDetail() {
       )}
       {!h.archived && h.kind === "duration" && <FocusTimer habit={h} today={today} />}
       {!h.archived && h.kind !== "quit" && h.remind_hour != null && !h.today.done && <SnoozeRow habit={h} onChange={refresh} />}
-      {h.why && <p className="mt-3 rounded-md bg-surface-2 px-4 py-3 text-sm text-muted">Why: {h.why}</p>}
+      {h.why && <p className="mt-3 rounded-md bg-surface-2 px-4 py-3 text-sm text-muted">{t("habits.detail.why", { why: h.why })}</p>}
 
       <div className="mt-5 grid grid-cols-3 divide-x divide-line border-y border-line [&>*]:px-3 [&>*]:py-3 [&>*:first-child]:pl-0">
         {h.kind === "quit" ? (
           <>
-            <Stat label="Clean days" value={h.clean_run ?? 0} sub={`best ${h.best_clean_run ?? 0}`} />
-            <Stat label="Week streak" value={`${h.streak.current} wk`} />
-            <Stat label="Strength" value={`${h.strength}%`} />
+            <Stat label={t("habits.detail.cleanDays")} value={h.clean_run ?? 0} sub={t("habits.detail.best", { n: String(h.best_clean_run ?? 0) })} />
+            <Stat label={t("habits.detail.weekStreak")} value={t("habits.detail.weeks", { n: String(h.streak.current) })} />
+            <Stat label={t("habits.detail.strength")} value={`${h.strength}%`} />
           </>
         ) : (
           <>
-            <Stat label="Streak" value={`${h.streak.current} wk`} sub={`best ${h.streak.longest} wk`} />
-            <Stat label="This week" value={`${h.streak.this_week_days}/${h.streak.this_week_target}`} />
-            <Stat label="Strength" value={`${h.strength}%`} />
+            <Stat label={t("habits.detail.streak")} value={t("habits.detail.weeks", { n: String(h.streak.current) })} sub={t("habits.detail.bestWeeks", { n: String(h.streak.longest) })} />
+            <Stat label={t("habits.detail.thisWeek")} value={`${h.streak.this_week_days}/${h.streak.this_week_target}`} />
+            <Stat label={t("habits.detail.strength")} value={`${h.strength}%`} />
           </>
         )}
       </div>
       {nudge && <p className="mt-3 border-l-0 text-[0.95rem] font-semibold text-accent-text">{nudge}</p>}
       {weeks.length > 1 && (
         <div className="mt-3">
-          <div className="flex gap-1" aria-label="The last weeks: kept, missed or in progress">
+          <div className="flex gap-1" aria-label={t("habits.detail.weeksLabel")}>
             {weeks.map((w) => (
               <span
                 key={w.week_start}
-                title={`Week of ${fmtMonthDay(w.week_start)}: ${w.days}/${w.target} · ${w.status}`}
+                title={t("habits.trend.bar", { week: fmtMonthDay(w.week_start), days: String(w.days), target: String(w.target), status: w.status })}
                 className={`h-2 flex-1 rounded-none ${w.status === "kept" || w.status === "repaired" ? "bg-accent" : w.status === "open" ? "bg-accent/35" : w.status === "missed" ? "bg-flame/60" : "bg-surface-2"}`}
               />
             ))}
           </div>
           <p className="mt-1.5 text-xs text-dim">
-            Each bar is a week. A week is kept when you reach {h.weekly_target === 7 ? "every day" : `${h.weekly_target} days`}; the first week only asks for the days left after you started.
+            {t("habits.detail.weeksHint", { target: h.weekly_target === 7 ? t("habits.detail.everyDay") : t("habits.detail.nDays", { n: String(h.weekly_target) }) })}
           </p>
         </div>
       )}
 
       {skill && (
-        <Section title="Long goal">
+        <Section title={t("habits.detail.longGoal")}>
           <div className="card p-4">
             <p className="num font-semibold">
-              {h.kind === "duration" ? `${Math.round(h.total / 6) / 10} of ${Math.round(h.total_goal! / 60)} hours` : `${h.total} of ${h.total_goal} ${h.unit ?? ""}`}
+              {h.kind === "duration"
+                ? t("habits.detail.goalHours", { total: String(Math.round(h.total / 6) / 10), goal: String(Math.round(h.total_goal! / 60)) })
+                : t("habits.detail.goalUnits", { total: String(h.total), goal: String(h.total_goal), unit: h.unit ?? "" })}
             </p>
-            <div className="mt-2 h-2 overflow-hidden rounded-none bg-surface-2" role="progressbar" aria-valuenow={skill.pct} aria-valuemin={0} aria-valuemax={100} aria-label="Progress to the long goal">
+            <div className="mt-2 h-2 overflow-hidden rounded-none bg-surface-2" role="progressbar" aria-valuenow={skill.pct} aria-valuemin={0} aria-valuemax={100} aria-label={t("habits.detail.goalProgress")}>
               <div className="h-full rounded-none bg-accent" style={{ width: `${skill.pct}%` }} />
             </div>
             <p className="mt-2 text-sm text-dim">
               {skill.pct >= 100
-                ? "Done. Set a new goal, or keep going for its own sake."
+                ? t("habits.detail.goalDone")
                 : skill.eta
-                  ? `About ${h.kind === "duration" ? `${Math.round(skill.perWeek / 6) / 10} hours` : `${skill.perWeek} ${h.unit ?? ""}`} a week lately. At that pace, ${fmtProjected(skill.eta, today)}.`
-                  : "A few weeks of practice and this shows when you'll get there."}
+                  ? t("habits.detail.goalPace", {
+                      rate: h.kind === "duration" ? t("habits.detail.hours", { n: String(Math.round(skill.perWeek / 6) / 10) }) : `${skill.perWeek} ${h.unit ?? ""}`,
+                      when: fmtProjected(skill.eta, today),
+                    })
+                  : t("habits.detail.goalNoPace")}
             </p>
           </div>
         </Section>
       )}
 
       {trend.data && (
-        <Section title="Trend">
+        <Section title={t("habits.detail.trend")}>
           <div className="card p-4">
             <HabitTrend stats={trend.data} />
           </div>
@@ -245,7 +254,7 @@ export default function HabitDetail() {
       )}
 
       <Section
-        title="Calendar"
+        title={t("habits.detail.calendar")}
         action={
           h.kind !== "quit" && (
             <button
@@ -257,7 +266,7 @@ export default function HabitDetail() {
                 setPicked(new Set());
               }}
             >
-              {selecting ? "Cancel" : "Select days"}
+              {selecting ? t("habits.detail.cancel") : t("habits.detail.select")}
             </button>
           )
         }
@@ -265,27 +274,27 @@ export default function HabitDetail() {
         <div className="card p-4">
           <div className="mx-auto max-w-sm">
             <div className="mb-3 flex items-center justify-between">
-              <button type="button" className="btn btn-ghost btn-icon btn-sm" aria-label="Previous month" disabled={prevMonth < earliest} onClick={() => setMonth(prevMonth)}>
+              <button type="button" className="btn btn-ghost btn-icon btn-sm" aria-label={t("habits.detail.prevMonth")} disabled={prevMonth < earliest} onClick={() => setMonth(prevMonth)}>
                 <CaretLeft size={18} />
               </button>
               <p className="text-center">
                 <span className="block font-semibold">{fmtMonthYear(month)}</span>
-                <span className="num block text-xs text-dim">{monthDone} {h.kind === "quit" ? "clean" : "done"}</span>
+                <span className="num block text-xs text-dim">{h.kind === "quit" ? t("habits.detail.monthClean", { n: String(monthDone) }) : t("habits.detail.monthDone", { n: String(monthDone) })}</span>
               </p>
-              <button type="button" className="btn btn-ghost btn-icon btn-sm" aria-label="Next month" disabled={nextMonth > today} onClick={() => setMonth(nextMonth)}>
+              <button type="button" className="btn btn-ghost btn-icon btn-sm" aria-label={t("habits.detail.nextMonth")} disabled={nextMonth > today} onClick={() => setMonth(nextMonth)}>
                 <CaretRight size={18} />
               </button>
             </div>
             <div className="grid grid-cols-7 gap-1 text-center text-[0.7rem] font-medium text-dim" aria-hidden>
               {heads.map((d) => (
-                <span key={d} className={d === "Sun" ? "text-accent-text" : ""}>{d.slice(0, 2)}</span>
+                <span key={d} className={d === 6 ? "text-accent-text" : ""}>{WEEKDAYS[d].slice(0, 2)}</span>
               ))}
             </div>
-            <div className="mt-1 grid grid-cols-7 gap-px overflow-hidden rounded-sm border border-line bg-line [&>*]:bg-surface" role="grid" aria-label={`${fmtMonthYear(month)}, tap a day to fill in or correct`}>
+            <div className="mt-1 grid grid-cols-7 gap-px overflow-hidden rounded-sm border border-line bg-line [&>*]:bg-surface" role="grid" aria-label={t("habits.detail.gridLabel", { month: fmtMonthYear(month) })}>
               {cells.map((date) => {
                 if (date.slice(0, 7) !== month.slice(0, 7)) return <span key={date} />;
                 const amount = amounts.get(date) ?? 0;
-                const future = date > today;
+                const future = today < date;
                 const before = date < h.started_on;
                 const done = !future && !before && (h.kind === "quit" ? amount <= 0 : isDone(h, amount));
                 const slipped = h.kind === "quit" && amount > 0;
@@ -298,7 +307,12 @@ export default function HabitDetail() {
                     disabled={!editable}
                     onClick={() => tapDay(date)}
                     aria-pressed={selecting ? picked.has(date) : undefined}
-                    aria-label={`${fmtFullDay(date)}${selecting && picked.has(date) ? ", selected" : ""}: ${slipped ? "slipped" : done ? "done" : partial ? `${amount}, partly done` : "not done"}${noted.has(date) ? ", has a note" : ""}`}
+                    aria-label={t("habits.detail.cell", {
+                      date: fmtFullDay(date),
+                      selected: selecting && picked.has(date) ? t("habits.detail.selected") : "",
+                      state: slipped ? t("habits.state.slipped") : done ? t("habits.state.done") : partial ? t("habits.detail.partly", { amount: String(amount) }) : t("habits.state.notDone"),
+                      note: noted.has(date) ? t("habits.detail.hasNote") : "",
+                    })}
                     className={`press num relative grid aspect-square place-items-center text-sm transition-colors hover:bg-surface-2 ${
                       future || before ? "text-dim/45" : done || slipped || partial ? "text-dim/50" : weekday(date) === 6 ? "text-accent-text" : "text-ink"
                     } ${date === today ? "ring-2 ring-accent" : ""} ${picked.has(date) ? "bg-accent-soft! ring-2 ring-inset ring-accent" : ""} disabled:cursor-default`}
@@ -316,26 +330,29 @@ export default function HabitDetail() {
           {selecting ? (
             <div className="mt-4 flex gap-2">
               <button type="button" className="btn btn-primary flex-1" disabled={!picked.size} onClick={() => void applyPicked(true)}>
-                Mark {picked.size || ""} done
+                {t("habits.detail.markDone", { n: String(picked.size || "") })}
               </button>
               <button type="button" className="btn flex-1" disabled={!picked.size} onClick={() => void applyPicked(false)}>
-                Clear {picked.size || ""}
+                {t("habits.detail.clear", { n: String(picked.size || "") })}
               </button>
             </div>
           ) : (
           <p className="mt-4 text-center text-xs text-dim">
-            Tap a day to {h.kind === "check" ? "tick or untick it" : h.kind === "quit" ? "log a slip or a note" : "set how much and add a note"}. A dot means a note. Up to {BACKFILL_DAYS} days back.
+            {t("habits.detail.tapHint", {
+              action: h.kind === "check" ? t("habits.detail.tapCheck") : h.kind === "quit" ? t("habits.detail.tapQuit") : t("habits.detail.tapAmount"),
+              days: String(BACKFILL_DAYS),
+            })}
           </p>
           )}
         </div>
       </Section>
-      <Section title="Notes" action={
+      <Section title={t("habits.detail.notes")} action={
         <button type="button" className="text-sm font-semibold text-accent-text" onClick={() => setSheetDay(today)}>
-          Note for today
+          {t("habits.detail.noteToday")}
         </button>
       }>
         {notes.length === 0 ? (
-          <p className="card p-4 text-sm text-dim">No notes yet. Open any day, or tap "Add a note" after ticking one, to write how it went.</p>
+          <p className="card p-4 text-sm text-dim">{t("habits.detail.noNotes")}</p>
         ) : (
           <ul className="card divide-y divide-line">
             {notes.slice(0, 30).map((d) => (
@@ -350,35 +367,35 @@ export default function HabitDetail() {
         )}
       </Section>
       <p className="mt-3 text-xs text-dim">
-        Strength ({h.strength}%) is a slow average of how much of each week's target you met: a missed week dents it; it doesn't erase months.
+        {t("habits.detail.strengthHint", { strength: String(h.strength) })}
       </p>
 
       {!h.archived && (
         <div className="card mt-8 p-4">
           {h.paused ? (
             <>
-              <p className="font-semibold">Paused{h.paused_until ? ` until ${fmtMonthDay(h.paused_until)}` : ""}</p>
-              <p className="mt-1 text-sm text-dim">Its streak neither breaks nor grows, and it sends no reminders. Everything else carries on.</p>
+              <p className="font-semibold">{h.paused_until ? t("habits.detail.pausedUntil", { date: fmtMonthDay(h.paused_until) }) : t("habits.detail.paused")}</p>
+              <p className="mt-1 text-sm text-dim">{t("habits.detail.pausedBody")}</p>
               <button type="button" className="btn btn-secondary mt-3 w-full" onClick={() => void resume()}>
-                <PlayCircle size={18} /> Resume now
+                <PlayCircle size={18} /> {t("habits.detail.resume")}
               </button>
             </>
           ) : pausing ? (
             <>
-              <label className="field-label" htmlFor="pause-until">Pause until (leave empty to resume yourself)</label>
+              <label className="field-label" htmlFor="pause-until">{t("habits.detail.pauseUntil")}</label>
               <input id="pause-until" type="date" className="input" min={today} max={addDays(today, 180)} value={pauseUntil} onChange={(e) => setPauseUntil(e.target.value)} />
               <div className="mt-3 flex gap-2">
-                <button type="button" className="btn btn-primary flex-1" onClick={() => void pause()}>Pause</button>
-                <button type="button" className="btn btn-ghost" onClick={() => setPausing(false)}>Cancel</button>
+                <button type="button" className="btn btn-primary flex-1" onClick={() => void pause()}>{t("habits.detail.pause")}</button>
+                <button type="button" className="btn btn-ghost" onClick={() => setPausing(false)}>{t("habits.detail.cancel")}</button>
               </div>
             </>
           ) : (
             <>
-              {scheduleLabel(h.days_mask) && <p className="mb-2 text-sm text-dim">Planned for {scheduleLabel(h.days_mask)}.</p>}
+              {scheduleLabel(h.days_mask) && <p className="mb-2 text-sm text-dim">{t("habits.detail.planned", { days: scheduleLabel(h.days_mask) ?? "" })}</p>}
               <button type="button" className="btn btn-secondary w-full" onClick={() => setPausing(true)}>
-                <PauseCircle size={18} /> Pause this habit
+                <PauseCircle size={18} /> {t("habits.detail.pauseHabit")}
               </button>
-              <p className="field-hint">For travel, illness or a busy stretch. Only this habit pauses; the rest carry on.</p>
+              <p className="field-hint">{t("habits.detail.pauseHint")}</p>
             </>
           )}
         </div>
@@ -386,24 +403,24 @@ export default function HabitDetail() {
 
       <div className="mt-4 flex gap-2">
         <button type="button" className="btn btn-secondary flex-1" onClick={() => void archive()}>
-          <Archive size={18} /> {h.archived ? "Unarchive" : "Archive"}
+          <Archive size={18} /> {h.archived ? t("habits.detail.unarchive") : t("habits.detail.archive")}
         </button>
         <button type="button" className="btn btn-ghost text-danger" onClick={() => void remove()}>
-          <Trash size={18} /> Delete
+          <Trash size={18} /> {t("habits.detail.delete")}
         </button>
       </div>
-      <p className="mt-3 text-center text-xs text-dim">Started {fmtMonthDay(h.started_on)}. Private: only you ever see it.</p>
+      <p className="mt-3 text-center text-xs text-dim">{t("habits.detail.started", { date: fmtMonthDay(h.started_on) })}</p>
 
       <HabitDaySheet habit={h} day={sheetDay} today={today} onClose={() => setSheetDay(null)} />
 
       <Sheet
         open={editing !== null}
         onClose={() => setEditing(null)}
-        title="Edit habit"
+        title={t("habits.detail.editTitle")}
         size="lg"
         footer={
           <button type="button" className="btn btn-primary w-full" disabled={!editing?.name.trim()} onClick={() => void save()}>
-            Save
+            {t("habits.detail.save")}
           </button>
         }
       >
@@ -414,11 +431,13 @@ export default function HabitDetail() {
   );
 }
 
+const snoozeLength = (minutes: number) => (minutes >= 60 ? t("habits.snooze.hours", { n: String(minutes / 60) }) : t("habits.snooze.minutes", { n: String(minutes) }));
+
 const dayIndex = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
 
 /** Push today's reminder back, or bring it forward again. The worker sends
  * it once when the snooze runs out, and only if the habit still isn't done. */
-function SnoozeRow({ habit, onChange }: { habit: Habit; onChange: () => Promise<unknown> }) {
+function SnoozeRow({ habit, onChange }: { habit: Habit; onChange(): Promise<unknown> }) {
   const until = habit.snoozed_until ? new Date(habit.snoozed_until) : null;
   const active = until && until.getTime() > Date.now();
   const snooze = async (minutes: number | null) => {
@@ -426,22 +445,22 @@ function SnoozeRow({ habit, onChange }: { habit: Habit; onChange: () => Promise<
       if (minutes == null) await api(`/habits/${habit.id}/snooze`, { method: "DELETE" });
       else await api(`/habits/${habit.id}/snooze`, { method: "POST", body: { minutes } });
       await onChange();
-      toast.success(minutes == null ? "Snooze cancelled" : `Reminding you again in ${minutes >= 60 ? `${minutes / 60} h` : `${minutes} min`}`);
+      toast.success(minutes == null ? t("habits.snooze.cancelled") : t("habits.snooze.again", { time: snoozeLength(minutes) }));
     } catch (err) {
       toast.error(errorText(err));
     }
   };
   return (
     <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
-      <span className="text-dim">{active ? `Reminder snoozed until ${until!.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : "Remind me again in"}</span>
+      <span className="text-dim">{active ? t("habits.snooze.until", { time: until!.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) }) : t("habits.snooze.prompt")}</span>
       {active ? (
         <button type="button" className="btn btn-ghost btn-sm" onClick={() => void snooze(null)}>
-          Cancel snooze
+          {t("habits.snooze.cancel")}
         </button>
       ) : (
         [30, 60, 180].map((m) => (
           <button key={m} type="button" className="btn btn-ghost btn-sm border border-line" onClick={() => void snooze(m)}>
-            {m >= 60 ? `${m / 60} h` : `${m} min`}
+            {snoozeLength(m)}
           </button>
         ))
       )}

@@ -4,6 +4,7 @@ import { useSearchParams } from "react-router";
 import { Check, PencilSimple, Play, Plus } from "./phosphor";
 import { Sheet } from "./Sheet";
 import { toast } from "./toast";
+import { t } from "../lib/i18n";
 import { Field, Section, Segmented } from "./ui";
 import { api, errorText, post, put } from "../lib/api";
 import { TIMES, isDone, partOfDay, setHabitDay } from "../lib/habits";
@@ -17,12 +18,13 @@ import type { Habit, HabitRoutine, TimeOfDay } from "../lib/types";
  * itself, so streaks and XP work exactly as they do one by one.
  */
 export function HabitRoutines({ habits, today }: { habits: Habit[]; today: string }) {
-  const q = useQuery({ queryKey: ["habit-routines"], queryFn: () => api<HabitRoutine[]>("/habit-routines") });
+  const q = useQuery({ queryKey: ["habit-routines"], queryFn: () => { return api<HabitRoutine[]>("/habit-routines"); } });
   const [editing, setEditing] = useState<HabitRoutine | "new" | null>(null);
   const [running, setRunning] = useState<HabitRoutine | null>(null);
   const byId = new Map(habits.map((h) => [h.id, h]));
   const routines = q.data ?? [];
   const [params, setParams] = useSearchParams();
+  const doable = habits.filter((h) => h.kind !== "quit");
 
   // ?routine=next (the home-screen shortcut): start the routine for this part
   // of the day, else the first one with steps left.
@@ -33,22 +35,21 @@ export function HabitRoutines({ habits, today }: { habits: Habit[]; today: strin
     const now = partOfDay(new Date().getHours());
     const pick = open.find((r) => r.time_of_day === now) ?? open[0];
     if (pick) setRunning(pick);
-    else toast(q.data.length ? "Every routine is done for today" : "Make a routine first: tap New under Routines");
+    else toast(q.data.length ? t("habits.routines.allDone") : t("habits.routines.noneYet"));
   }, [params, setParams, q.data, habits]);
-  const doable = habits.filter((h) => h.kind !== "quit");
   if (doable.length < 2 && !routines.length) return null;
 
   return (
     <Section
-      title="Routines"
+      title={t("habits.routines.title")}
       action={
         <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing("new")}>
-          <Plus size={16} /> New
+          <Plus size={16} /> {t("habits.routines.new")}
         </button>
       }
     >
       {routines.length === 0 ? (
-        <p className="text-sm text-dim">String habits into a run you do in order, like a morning routine. Each step still counts on its own habit.</p>
+        <p className="text-sm text-dim">{t("habits.routines.empty")}</p>
       ) : (
         <ul className="card divide-y divide-line">
           {routines.map((r) => {
@@ -60,14 +61,14 @@ export function HabitRoutines({ habits, today }: { habits: Habit[]; today: strin
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium">{r.name}</p>
                   <p className="text-sm text-dim">
-                    {done} of {steps.length} done today
+                    {t("habits.routines.progress", { done: String(done), total: String(steps.length) })}
                   </p>
                 </div>
-                <button type="button" className="btn btn-ghost btn-icon" aria-label={`Edit ${r.name}`} onClick={() => setEditing(r)}>
+                <button type="button" className="btn btn-ghost btn-icon" aria-label={t("habits.routines.edit", { name: r.name })} onClick={() => setEditing(r)}>
                   <PencilSimple size={18} />
                 </button>
                 <button type="button" className="btn btn-primary btn-sm" disabled={!steps.length || done === steps.length} onClick={() => setRunning(r)}>
-                  <Play size={14} weight="fill" /> {done ? "Resume" : "Start"}
+                  <Play size={14} weight="fill" /> {done ? t("habits.routines.resume") : t("habits.routines.start")}
                 </button>
               </li>
             );
@@ -81,7 +82,7 @@ export function HabitRoutines({ habits, today }: { habits: Habit[]; today: strin
 }
 
 function RoutineEditor({ routine, habits, onClose }: { routine: HabitRoutine | null; habits: Habit[]; onClose: () => void }) {
-  const [name, setName] = useState(routine?.name ?? "Morning");
+  const [name, setName] = useState(routine?.name ?? t("habits.routines.defaultName"));
   const [emoji, setEmoji] = useState(routine?.emoji ?? "🌅");
   const [time, setTime] = useState<TimeOfDay>(routine?.time_of_day ?? "morning");
   const [ids, setIds] = useState<string[]>(routine?.habit_ids ?? []);
@@ -109,15 +110,15 @@ function RoutineEditor({ routine, habits, onClose }: { routine: HabitRoutine | n
   };
 
   return (
-    <Sheet open onClose={onClose} title={routine ? "Edit routine" : "New routine"}>
+    <Sheet open onClose={onClose} title={routine ? t("habits.routines.editTitle") : t("habits.routines.newTitle")}>
       <div className="space-y-4">
         <div className="grid grid-cols-[5rem_1fr] gap-3">
-          <Field label="Emoji" value={emoji} maxLength={8} onChange={(e) => setEmoji(e.target.value)} />
-          <Field label="Name" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
+          <Field label={t("habits.routines.emoji")} value={emoji} maxLength={8} onChange={(e) => setEmoji(e.target.value)} />
+          <Field label={t("habits.routines.name")} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
         </div>
-        <Segmented label="When" value={time} onChange={setTime} options={TIMES} />
+        <Segmented label={t("habits.routines.when")} value={time} onChange={setTime} options={TIMES} />
         <div>
-          <p className="field-label">Steps, in the order you tap them</p>
+          <p className="field-label">{t("habits.routines.steps")}</p>
           <ul className="card divide-y divide-line">
             {habits.map((h) => {
               const at = ids.indexOf(h.id);
@@ -134,11 +135,11 @@ function RoutineEditor({ routine, habits, onClose }: { routine: HabitRoutine | n
           </ul>
         </div>
         <button type="button" className="btn btn-primary w-full" disabled={busy || !name.trim() || !ids.length} onClick={() => void save()}>
-          Save routine
+          {t("habits.routines.save")}
         </button>
         {routine && (
           <button type="button" className="btn btn-ghost w-full text-danger" onClick={() => void remove()}>
-            Delete routine
+            {t("habits.routines.delete")}
           </button>
         )}
       </div>
@@ -171,7 +172,7 @@ function RoutineRunner({ routine, steps, today, onClose }: { routine: HabitRouti
 
   return (
     <Sheet open onClose={onClose} title={`${routine.emoji} ${routine.name}`}>
-      <div className="flex gap-1" aria-label={`Step ${Math.min(index + 1, steps.length)} of ${steps.length}`}>
+      <div className="flex gap-1" aria-label={t("habits.routines.step", { step: String(Math.min(index + 1, steps.length)), total: String(steps.length) })}>
         {steps.map((s, i) => (
           <span key={s.id} className={`h-1.5 flex-1 rounded-full ${i < index ? "bg-accent" : i === index ? "bg-accent/40" : "bg-surface-2"}`} />
         ))}
@@ -179,15 +180,15 @@ function RoutineRunner({ routine, steps, today, onClose }: { routine: HabitRouti
       {finished ? (
         <div className="py-8 text-center">
           <Check size={40} className="mx-auto text-accent-text" aria-hidden />
-          <p className="mt-3 text-lg font-semibold">Routine done</p>
+          <p className="mt-3 text-lg font-semibold">{t("habits.routines.finished")}</p>
           <button type="button" className="btn btn-primary mt-6 w-full" onClick={onClose}>
-            Close
+            {t("habits.routines.close")}
           </button>
         </div>
       ) : (
         <div className="py-6 text-center">
           <p className="text-sm text-dim">
-            Step {index + 1} of {steps.length}
+            {t("habits.routines.step", { step: String(index + 1), total: String(steps.length) })}
           </p>
           <p className="mt-2 text-4xl" aria-hidden>
             {step.emoji}
@@ -201,10 +202,10 @@ function RoutineRunner({ routine, steps, today, onClose }: { routine: HabitRouti
           {step.cue && <p className="mt-2 text-sm text-dim">{step.cue}.</p>}
           <div className="mt-6 flex gap-2">
             <button type="button" className="btn btn-ghost flex-1" onClick={next}>
-              Skip
+              {t("habits.routines.skip")}
             </button>
             <button type="button" className="btn btn-primary flex-[2]" disabled={busy} onClick={() => void done()}>
-              {step.today.done ? "Already done, next" : "Done"}
+              {step.today.done ? t("habits.routines.alreadyDone") : t("habits.routines.done")}
             </button>
           </div>
         </div>

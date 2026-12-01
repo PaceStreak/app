@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { api, errorText } from "../lib/api";
+import { WEEKDAYS, WEEKDAYS_LONG } from "../lib/dates";
 import { TIMES } from "../lib/habits";
 import { queryClient, useHabitCatalog } from "../lib/queries";
 import type { Habit, HabitKind, HabitTemplate, TimeOfDay } from "../lib/types";
@@ -8,12 +9,13 @@ import { MagnifyingGlass, Plus } from "./phosphor";
 import { Sheet } from "./Sheet";
 import { toast } from "./toast";
 import { Field, Segmented } from "./ui";
+import { t, type MessageKey } from "../lib/i18n";
 
-const KINDS: { value: HabitKind; label: string; hint: string }[] = [
-  { value: "check", label: "Done / not", hint: "A tick each day you do it." },
-  { value: "duration", label: "Minutes", hint: "Counts once you reach a number of minutes." },
-  { value: "count", label: "A number", hint: "Pages, glasses, reps: counts once you reach it." },
-  { value: "quit", label: "Breaking", hint: "Something you're cutting out. Every day is clean unless you log a slip." },
+const KINDS: { value: HabitKind; label: MessageKey; hint: MessageKey }[] = [
+  { value: "check", label: "habits.kind.check", hint: "habits.kind.checkHint" },
+  { value: "duration", label: "habits.kind.duration", hint: "habits.kind.durationHint" },
+  { value: "count", label: "habits.kind.count", hint: "habits.kind.countHint" },
+  { value: "quit", label: "habits.kind.quit", hint: "habits.kind.quitHint" },
 ];
 
 export interface HabitDraft {
@@ -33,17 +35,13 @@ export interface HabitDraft {
   days_mask: number | null;
 }
 
-/** Monday-first, matching days_mask's bit order. */
-const WEEKDAY_LETTERS = ["M", "T", "W", "T", "F", "S", "S"];
-const WEEKDAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+/** WEEKDAYS and WEEKDAYS_LONG are Monday-first, matching days_mask's bit order. */
 const countDays = (mask: number | null) => (mask == null ? 7 : mask.toString(2).split("1").length - 1);
 
 /** "Mon, Wed, Fri" for a schedule, or null for any day. */
 export function scheduleLabel(mask: number | null | undefined): string | null {
   if (mask == null) return null;
-  return WEEKDAY_NAMES.filter((_, i) => mask & (1 << i))
-    .map((n) => n.slice(0, 3))
-    .join(", ");
+  return WEEKDAYS.filter((_, i) => mask & (1 << i)).join(", ");
 }
 
 export function draftFrom(h?: Partial<Habit> | HabitTemplate): HabitDraft {
@@ -90,30 +88,31 @@ export function payloadFrom(d: HabitDraft) {
 
 /** The fields of a habit, shared by "custom" and "edit". The kind is fixed
  * once a habit exists, so editing hides it. */
-export function HabitFields({ draft, onChange, categories, editing }: { draft: HabitDraft; onChange: (d: HabitDraft) => void; categories: Record<string, string>; editing?: boolean }) {
+export function HabitFields({ draft, onChange, categories, editing }: { draft: HabitDraft; categories: Record<string, string>; onChange: (d: HabitDraft) => void; editing?: boolean }) {
   const set = (patch: Partial<HabitDraft>) => onChange({ ...draft, ...patch });
   const measured = draft.kind === "count" || draft.kind === "duration";
+  const kindHint = KINDS.find((k) => k.value === draft.kind)?.hint;
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-[72px_1fr] gap-3">
-        <Field label="Icon" value={draft.emoji} maxLength={8} onChange={(e) => set({ emoji: e.target.value })} />
-        <Field label="Name" value={draft.name} maxLength={60} placeholder="Practise guitar" onChange={(e) => set({ name: e.target.value })} />
+        <Field label={t("habits.form.icon")} value={draft.emoji} maxLength={8} onChange={(e) => set({ emoji: e.target.value })} />
+        <Field label={t("habits.form.name")} value={draft.name} maxLength={60} placeholder={t("habits.form.namePlaceholder")} onChange={(e) => set({ name: e.target.value })} />
       </div>
       {!editing && (
         <fieldset>
-          <legend className="field-label">What counts</legend>
-          <Segmented label="What counts" value={draft.kind} onChange={(kind) => set({ kind })} options={KINDS.map((k) => ({ value: k.value, label: k.label }))} />
-          <p className="field-hint">{KINDS.find((k) => k.value === draft.kind)?.hint}</p>
+          <legend className="field-label">{t("habits.form.kind")}</legend>
+          <Segmented label={t("habits.form.kind")} value={draft.kind} onChange={(kind) => set({ kind })} options={KINDS.map((k) => ({ value: k.value, label: t(k.label) }))} />
+          <p className="field-hint">{kindHint && t(kindHint)}</p>
         </fieldset>
       )}
       {measured && (
         <div className="grid grid-cols-2 gap-3">
-          <Field label={draft.kind === "duration" ? "Minutes a day" : "A day's goal"} inputMode="decimal" value={draft.daily_goal} onChange={(e) => set({ daily_goal: e.target.value })} />
-          {draft.kind === "count" ? <Field label="Unit" value={draft.unit} maxLength={20} placeholder="pages" onChange={(e) => set({ unit: e.target.value })} /> : <span />}
+          <Field label={draft.kind === "duration" ? t("habits.form.minutesADay") : t("habits.form.dailyGoal")} inputMode="decimal" value={draft.daily_goal} onChange={(e) => set({ daily_goal: e.target.value })} />
+          {draft.kind === "count" ? <Field label={t("habits.form.unit")} value={draft.unit} maxLength={20} placeholder={t("habits.form.unitPlaceholder")} onChange={(e) => set({ unit: e.target.value })} /> : <span />}
         </div>
       )}
       <fieldset>
-        <legend className="field-label">{draft.kind === "quit" ? "Clean days a week to keep the week" : "Days a week"}</legend>
+        <legend className="field-label">{draft.kind === "quit" ? t("habits.form.cleanDays") : t("habits.form.daysAWeek")}</legend>
         <div className="grid grid-cols-7 gap-1.5">
           {[1, 2, 3, 4, 5, 6, 7].map((n) => (
             <button
@@ -128,20 +127,20 @@ export function HabitFields({ draft, onChange, categories, editing }: { draft: H
             </button>
           ))}
         </div>
-        <p className="field-hint">Start smaller than you think. You can raise it once it's easy.</p>
+        <p className="field-hint">{t("habits.form.targetHint")}</p>
       </fieldset>
       {draft.kind !== "quit" && (
         <fieldset>
-          <legend className="field-label">Which days</legend>
+          <legend className="field-label">{t("habits.form.whichDays")}</legend>
           <div className="grid grid-cols-7 gap-1.5">
-            {WEEKDAY_LETTERS.map((letter, i) => {
+            {WEEKDAYS.map((day, i) => {
               const on = draft.days_mask == null || (draft.days_mask & (1 << i)) !== 0;
               return (
                 <button
                   key={i}
                   type="button"
                   aria-pressed={draft.days_mask != null && on}
-                  aria-label={WEEKDAY_NAMES[i]}
+                  aria-label={WEEKDAYS_LONG[i]}
                   className={`chip h-10 justify-center px-0 ${draft.days_mask != null && on ? "chip-accent" : ""}`}
                   onClick={() => {
                     const current = draft.days_mask ?? 0;
@@ -154,53 +153,53 @@ export function HabitFields({ draft, onChange, categories, editing }: { draft: H
                     set({ days_mask: mask, weekly_target: following ? countDays(mask) : Math.min(draft.weekly_target, countDays(mask)) });
                   }}
                 >
-                  {letter}
+                  {day[0]}
                 </button>
               );
             })}
           </div>
           <p className="field-hint">
             {draft.days_mask == null
-              ? "Any day. Pick days to plan it for those only: reminders and Today follow them, and a day done off-plan still counts."
-              : `Planned for ${scheduleLabel(draft.days_mask)}. Reminders and Today follow these days; a day done off-plan still counts.`}
+              ? t("habits.form.anyDay")
+              : t("habits.form.planned", { days: scheduleLabel(draft.days_mask) ?? "" })}
           </p>
         </fieldset>
       )}
       {draft.kind !== "quit" && (
         <>
           <fieldset>
-            <legend className="field-label">When</legend>
-            <Segmented label="When" value={draft.time_of_day} onChange={(time_of_day) => set({ time_of_day })} options={TIMES} />
+            <legend className="field-label">{t("habits.form.when")}</legend>
+            <Segmented label={t("habits.form.when")} value={draft.time_of_day} onChange={(time_of_day) => set({ time_of_day })} options={TIMES} />
           </fieldset>
-          <Field label="After I… (optional)" value={draft.cue} maxLength={120} placeholder="After I pour my morning coffee" hint="Tying a habit to something you already do is one of the best-evidenced ways to make it stick." onChange={(e) => set({ cue: e.target.value })} />
+          <Field label={t("habits.form.cue")} value={draft.cue} maxLength={120} placeholder={t("habits.form.cuePlaceholder")} hint={t("habits.form.cueHint")} onChange={(e) => set({ cue: e.target.value })} />
           <div>
-            <label className="field-label" htmlFor="remind">Reminder (optional)</label>
+            <label className="field-label" htmlFor="remind">{t("habits.form.reminder")}</label>
             <select id="remind" className="input" value={draft.remind_hour ?? ""} onChange={(e) => set({ remind_hour: e.target.value === "" ? null : Number(e.target.value) })}>
-              <option value="">No reminder</option>
+              <option value="">{t("habits.form.noReminder")}</option>
               {Array.from({ length: 24 }, (_, h) => (
                 <option key={h} value={h}>
                   {new Date(2000, 0, 1, h).toLocaleTimeString(undefined, { hour: "numeric" })}
                 </option>
               ))}
             </select>
-            <p className="field-hint">Only if it isn't done yet that day, and never in your quiet hours.</p>
+            <p className="field-hint">{t("habits.form.reminderHint")}</p>
           </div>
         </>
       )}
       {measured && (
         <Field
-          label={draft.kind === "duration" ? "Long goal, in hours (optional)" : `Long goal, in ${draft.unit || "units"} (optional)`}
+          label={draft.kind === "duration" ? t("habits.form.longGoalHours") : t("habits.form.longGoalUnit", { unit: draft.unit || t("habits.form.units") })}
           inputMode="decimal"
           value={draft.total_goal}
           placeholder={draft.kind === "duration" ? "100" : ""}
-          hint="For a skill: see the total climb and when you'll get there at your current pace."
+          hint={t("habits.form.longGoalHint")}
           onChange={(e) => set({ total_goal: e.target.value })}
         />
       )}
-      <Field label="Why it matters (optional)" value={draft.why} maxLength={200} placeholder="So I can play with my kids" hint="Shown on the habit's page, for the days it's hard." onChange={(e) => set({ why: e.target.value })} />
+      <Field label={t("habits.form.why")} value={draft.why} maxLength={200} placeholder={t("habits.form.whyPlaceholder")} hint={t("habits.form.whyHint")} onChange={(e) => set({ why: e.target.value })} />
       {draft.kind !== "quit" && (
         <div>
-          <label className="field-label" htmlFor="cat">Area of life</label>
+          <label className="field-label" htmlFor="cat">{t("habits.form.area")}</label>
           <select id="cat" className="input" value={draft.category} onChange={(e) => set({ category: e.target.value })}>
             {Object.entries(categories)
               .filter(([id]) => id !== "break")
@@ -230,7 +229,7 @@ export function AddHabit({ open, onClose }: { open: boolean; onClose: () => void
 
   const shown = useMemo(() => {
     const term = q.trim().toLowerCase();
-    return (catalog.data?.templates ?? []).filter((t) => (!cat || t.category === cat) && (!term || `${t.name} ${t.blurb} ${categories[t.category] ?? ""}`.toLowerCase().includes(term)));
+    return (catalog.data?.templates ?? []).filter((tpl) => (!cat || tpl.category === cat) && (!term || `${tpl.name} ${tpl.blurb} ${categories[tpl.category] ?? ""}`.toLowerCase().includes(term)));
   }, [catalog.data, cat, q, categories]);
 
   const create = async (body: object) => {
@@ -238,7 +237,7 @@ export function AddHabit({ open, onClose }: { open: boolean; onClose: () => void
     try {
       const habit = await api<Habit>("/habits", { body });
       await Promise.all(["habits", "stats"].map((k) => queryClient.invalidateQueries({ queryKey: [k] })));
-      toast.success(`${habit.emoji} ${habit.name} added`);
+      toast.success(t("habits.add.added", { emoji: habit.emoji, name: habit.name }));
       setCustom(null);
       onClose();
       navigate(`/habits/${habit.id}`);
@@ -251,15 +250,15 @@ export function AddHabit({ open, onClose }: { open: boolean; onClose: () => void
 
   return (
     <>
-      <Sheet open={open && !custom} onClose={onClose} title="Add a habit" size="full">
+      <Sheet open={open && !custom} onClose={onClose} title={t("habits.add.title")} size="full">
         <div className="sticky top-0 z-10 -mx-5 bg-surface px-5 pb-3">
           <div className="relative">
             <MagnifyingGlass size={18} className="absolute top-1/2 left-4 -translate-y-1/2 text-dim" aria-hidden />
-            <input className="input pl-11" placeholder="Search: read, water, guitar, meditate…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search habits" />
+            <input className="input pl-11" placeholder={t("habits.add.searchPlaceholder")} value={q} onChange={(e) => setQ(e.target.value)} aria-label={t("habits.add.search")} />
           </div>
           <div className="-mx-5 mt-3 flex gap-2 overflow-x-auto px-5 pb-1">
             <button type="button" className={`chip h-8 ${cat === null ? "chip-accent" : ""}`} onClick={() => setCat(null)}>
-              All
+              {t("habits.add.all")}
             </button>
             {Object.entries(categories).filter(([id]) => id !== "other").map(([id, name]) => (
               <button key={id} type="button" className={`chip h-8 whitespace-nowrap ${cat === id ? "chip-accent" : ""}`} onClick={() => setCat(cat === id ? null : id)}>
@@ -269,21 +268,21 @@ export function AddHabit({ open, onClose }: { open: boolean; onClose: () => void
           </div>
         </div>
         <button type="button" className="btn btn-secondary mb-3 w-full" onClick={() => setCustom({ ...draftFrom(), name: q.trim() })}>
-          <Plus size={18} /> Make your own{q.trim() ? `: "${q.trim()}"` : ""}
+          <Plus size={18} /> {q.trim() ? t("habits.add.ownNamed", { name: q.trim() }) : t("habits.add.own")}
         </button>
         <ul className="divide-y divide-line">
-          {shown.map((t) => (
-            <li key={t.id}>
-              <button type="button" disabled={busy} className="press flex w-full items-start gap-3 py-3 text-left" onClick={() => void create({ template_id: t.id })}>
+          {shown.map((tpl) => (
+            <li key={tpl.id}>
+              <button type="button" disabled={busy} className="press flex w-full items-start gap-3 py-3 text-left" onClick={() => void create({ template_id: tpl.id })}>
                 <span className="grid size-10 shrink-0 place-items-center rounded-md bg-surface-2 text-xl" aria-hidden>
-                  {t.emoji}
+                  {tpl.emoji}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block font-medium">{t.name}</span>
-                  <span className="block text-sm text-dim">{t.blurb}</span>
+                  <span className="block font-medium">{tpl.name}</span>
+                  <span className="block text-sm text-dim">{tpl.blurb}</span>
                   <span className="mt-0.5 block text-xs text-dim">
-                    {categories[t.category]} · {t.kind === "quit" ? `${t.weekly_target} clean days a week` : `${t.weekly_target === 7 ? "daily" : `${t.weekly_target} days a week`}`}
-                    {t.daily_goal ? ` · ${t.daily_goal} ${t.kind === "duration" ? "min" : (t.unit ?? "")}` : ""}
+                    {categories[tpl.category]} · {tpl.kind === "quit" ? t("habits.add.cleanDays", { n: String(tpl.weekly_target) }) : tpl.weekly_target === 7 ? t("habits.add.daily") : t("habits.add.daysAWeek", { n: String(tpl.weekly_target) })}
+                    {tpl.daily_goal ? t("habits.add.goal", { goal: String(tpl.daily_goal), unit: tpl.kind === "duration" ? t("habits.unit.min") : (tpl.unit ?? "") }) : ""}
                   </span>
                 </span>
                 <Plus size={18} className="mt-1 shrink-0 text-dim" aria-hidden />
@@ -291,16 +290,16 @@ export function AddHabit({ open, onClose }: { open: boolean; onClose: () => void
             </li>
           ))}
         </ul>
-        {shown.length === 0 && <p className="py-8 text-center text-muted">Nothing like that yet. Make your own above.</p>}
+        {shown.length === 0 && <p className="py-8 text-center text-muted">{t("habits.add.empty")}</p>}
       </Sheet>
       <Sheet
         open={custom !== null}
         onClose={() => setCustom(null)}
-        title="Your own habit"
+        title={t("habits.add.customTitle")}
         size="lg"
         footer={
           <button type="button" className="btn btn-primary w-full" disabled={busy || !custom?.name.trim()} onClick={() => custom && void create(payloadFrom(custom))}>
-            Add habit
+            {t("habits.add.submit")}
           </button>
         }
       >

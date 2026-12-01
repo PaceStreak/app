@@ -7,43 +7,7 @@ import { describe, expect, it } from "vitest";
  * English string is a string a future translation silently misses, so the
  * build fails instead. The check is deliberately simple: JSX text between
  * tags, and the visible props below given a literal.
- *
- * NOT_YET lists the files still being moved, by catalog area; take a file
- * off when it is migrated. The list only ever shrinks.
  */
-const NOT_YET = new Set([
-
-  // log (src/locales/en/log.ts)
-  "src/components/AdjustToday.tsx",
-  "src/components/FocusTimer.tsx",
-  "src/components/HabitDaySheet.tsx",
-  "src/components/HabitForm.tsx",
-  "src/components/HabitImport.tsx",
-  "src/components/HabitOrder.tsx",
-  "src/components/HabitRoutines.tsx",
-  "src/components/HabitTrend.tsx",
-  "src/components/HabitsToday.tsx",
-  "src/components/IntervalTimer.tsx",
-  "src/components/MonthlyGoal.tsx",
-  "src/components/Mood.tsx",
-  "src/components/Readiness.tsx",
-  "src/components/Recovery.tsx",
-  "src/components/RestTimer.tsx",
-  "src/components/TagsGear.tsx",
-  "src/components/TodayChecklist.tsx",
-  "src/components/WeekDots.tsx",
-  "src/components/WorkoutRow.tsx",
-  "src/routes/Day.tsx",
-  "src/routes/Today.tsx",
-  "src/routes/habits/HabitDetail.tsx",
-  "src/routes/habits/Habits.tsx",
-  "src/routes/log/EditWorkout.tsx",
-  "src/routes/log/LiveWorkout.tsx",
-  "src/routes/log/LogSheet.tsx",
-  "src/routes/log/QuickEdit.tsx",
-  "src/routes/log/WorkoutDetail.tsx",
-]);
-
 // Brand and product names are not translated.
 const ALLOWED = new Set(["PaceStreak"]);
 
@@ -83,16 +47,9 @@ describe("the guard's own check", () => {
 
 describe("translation guard", () => {
   const files = tsx("src");
-  for (const file of files.filter((f) => !NOT_YET.has(f))) {
+  for (const file of files) {
     it(`${file} has no hard-coded text`, () => {
       expect(offenders(readFileSync(file, "utf8"))).toEqual([]);
     });
   }
-
-  it("NOT_YET names only files that exist and still need moving", () => {
-    for (const file of NOT_YET) {
-      expect(files, file).toContain(file);
-      expect(offenders(readFileSync(file, "utf8")), `${file} is clean: take it off NOT_YET`).not.toEqual([]);
-    }
-  });
 });

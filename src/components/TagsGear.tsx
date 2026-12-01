@@ -2,6 +2,7 @@ import { useMemo, useState, type KeyboardEvent } from "react";
 import { useGear, useWorkouts } from "../lib/queries";
 import { cleanTag } from "../lib/training";
 import { Hash, X } from "./phosphor";
+import { t } from "../lib/i18n";
 
 const MAX_TAGS = 8;
 
@@ -11,11 +12,11 @@ export function TagInput({ value, onChange }: { value: string[]; onChange: (tags
   const [text, setText] = useState("");
   const recent = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const w of (workouts ?? []).slice(0, 200)) for (const t of w.tags ?? []) counts.set(t, (counts.get(t) ?? 0) + 1);
-    return [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([t]) => t);
+    for (const w of (workouts ?? []).slice(0, 200)) for (const tag of w.tags ?? []) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+    return [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([tag]) => tag);
   }, [workouts]);
   const typed = cleanTag(text);
-  const suggestions = recent.filter((t) => !value.includes(t) && (!typed || t.startsWith(typed))).slice(0, 6);
+  const suggestions = recent.filter((tag) => !value.includes(tag) && (!typed || tag.startsWith(typed))).slice(0, 6);
 
   const add = (raw: string) => {
     const tag = cleanTag(raw);
@@ -36,13 +37,13 @@ export function TagInput({ value, onChange }: { value: string[]; onChange: (tags
   return (
     <div>
       <label className="field-label" htmlFor="tag-input">
-        Tags <span className="font-normal text-dim">(private)</span>
+        {t("log.tags.label")} <span className="font-normal text-dim">{t("log.tags.private")}</span>
       </label>
       <div className="input flex h-auto min-h-12 flex-wrap items-center gap-1.5 py-2">
-        {value.map((t) => (
-          <span key={t} className="chip chip-accent h-7 gap-1 pr-1">
-            #{t}
-            <button type="button" className="rounded-full p-0.5 hover:bg-black/10" aria-label={`Remove tag ${t}`} onClick={() => onChange(value.filter((x) => x !== t))}>
+        {value.map((tag) => (
+          <span key={tag} className="chip chip-accent h-7 gap-1 pr-1">
+            #{tag}
+            <button type="button" className="rounded-full p-0.5 hover:bg-black/10" aria-label={t("log.tags.remove", { tag })} onClick={() => onChange(value.filter((x) => x !== tag))}>
               <X size={12} />
             </button>
           </span>
@@ -51,7 +52,7 @@ export function TagInput({ value, onChange }: { value: string[]; onChange: (tags
           <input
             id="tag-input"
             className="min-w-24 flex-1 bg-transparent outline-none"
-            placeholder={value.length ? "" : "e.g. hills, with-sam"}
+            placeholder={value.length ? "" : t("log.tags.placeholder")}
             value={text}
             maxLength={30}
             onChange={(e) => setText(e.target.value)}
@@ -63,11 +64,11 @@ export function TagInput({ value, onChange }: { value: string[]; onChange: (tags
         )}
       </div>
       {suggestions.length > 0 && (
-        <div className="mt-2 flex flex-wrap gap-1.5" aria-label="Tags you've used">
-          {suggestions.map((t) => (
-            <button key={t} type="button" className="press chip h-7" onClick={() => add(t)}>
+        <div className="mt-2 flex flex-wrap gap-1.5" aria-label={t("log.tags.used")}>
+          {suggestions.map((tag) => (
+            <button key={tag} type="button" className="press chip h-7" onClick={() => add(tag)}>
               <Hash size={12} aria-hidden />
-              {t}
+              {tag}
             </button>
           ))}
         </div>
@@ -85,14 +86,14 @@ export function GearPicker({ value, onChange, discipline }: { value: string | nu
   return (
     <div>
       <label className="field-label" htmlFor="gear-pick">
-        Gear
+        {t("log.gear.label")}
       </label>
       <select id="gear-pick" className="input" value={value ?? ""} onChange={(e) => onChange(e.target.value || null)}>
-        <option value="">None</option>
+        <option value="">{t("log.gear.none")}</option>
         {sorted.map((g) => (
           <option key={g.id} value={g.id}>
             {g.name}
-            {g.retired ? " (retired)" : ""}
+            {g.retired ? t("log.gear.retired") : ""}
           </option>
         ))}
       </select>

@@ -9,9 +9,18 @@ import { useLibrary } from "../lib/queries";
 import { useMe } from "../lib/session";
 import type { DayView } from "../lib/types";
 import { distance, duration, fromKg } from "../lib/units";
+import { t, type MessageKey } from "../lib/i18n";
 
-const MEAL_LABEL: Record<string, string> = { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner", snack: "Snacks" };
-const SCORE = ["", "very low", "low", "okay", "good", "great"];
+const MEAL_LABEL: Record<string, MessageKey | undefined> = { breakfast: "today.day.breakfast", lunch: "today.day.lunch", dinner: "today.day.dinner", snack: "today.day.snack" };
+const SCORE: (MessageKey | null)[] = [null, "today.day.score1", "today.day.score2", "today.day.score3", "today.day.score4", "today.day.score5"];
+const score = (n: number) => {
+  const key = SCORE[n];
+  return key ? t(key) : "";
+};
+const mealLabel = (meal: string) => {
+  const key = MEAL_LABEL[meal];
+  return key ? t(key) : meal;
+};
 
 /** One date, everything on it: sessions, habits, food, mood and body. */
 export default function Day() {
@@ -21,10 +30,10 @@ export default function Day() {
   const lib = useLibrary();
   const today = localToday(me.profile.timezone);
   const valid = /^\d{4}-\d{2}-\d{2}$/.test(date);
-  const q = useQuery({ queryKey: ["day", date], queryFn: () => api<DayView>(`/day/${date}`), enabled: valid });
+  const q = useQuery({ queryKey: ["day", date], queryFn: () => { return api<DayView>(`/day/${date}`); }, enabled: valid });
   const go = (d: string) => navigate(`/day/${d}`, { replace: true });
 
-  if (!valid) return <ErrorState error={new Error("That isn't a date")} />;
+  if (!valid) return <ErrorState error={new Error(t("today.day.invalid"))} />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   const d = q.data;
   const mood = MOODS.find((m) => m.value === d?.journal?.mood);
@@ -33,19 +42,19 @@ export default function Day() {
   return (
     <div>
       <PageHeader
-        title={date === today ? "Today" : date === addDays(today, -1) ? "Yesterday" : fmtMonthDay(date)}
+        title={date === today ? t("today.day.today") : date === addDays(today, -1) ? t("today.day.yesterday") : fmtMonthDay(date)}
         back
         subtitle={
           <span className="inline-flex items-center gap-1.5">
-            <Lock size={14} aria-hidden /> Only you see this
+            <Lock size={14} aria-hidden /> {t("today.day.private")}
           </span>
         }
         action={
           <span className="flex">
-            <button type="button" className="btn btn-ghost btn-icon" aria-label="Previous day" onClick={() => go(addDays(date, -1))}>
+            <button type="button" className="btn btn-ghost btn-icon" aria-label={t("today.day.previous")} onClick={() => go(addDays(date, -1))}>
               <CaretLeft size={20} />
             </button>
-            <button type="button" className="btn btn-ghost btn-icon" aria-label="Next day" disabled={date >= today} onClick={() => go(addDays(date, 1))}>
+            <button type="button" className="btn btn-ghost btn-icon" aria-label={t("today.day.next")} disabled={date >= today} onClick={() => go(addDays(date, 1))}>
               <CaretRight size={20} />
             </button>
           </span>
@@ -54,7 +63,7 @@ export default function Day() {
       {!d ? (
         <Loading />
       ) : nothing ? (
-        <p className="card p-4 text-muted">Nothing was logged on this day.</p>
+        <p className="card p-4 text-muted">{t("today.day.nothing")}</p>
       ) : (
         <>
           {(d.journal || d.readiness || d.rest) && (
@@ -67,15 +76,15 @@ export default function Day() {
               {d.journal?.note && <p className="whitespace-pre-line">{d.journal.note}</p>}
               {d.readiness && (
                 <p className="text-sm text-dim">
-                  Sleep {SCORE[d.readiness.sleep]}, energy {SCORE[d.readiness.energy]}, soreness {SCORE[d.readiness.soreness]}
+                  {t("today.day.readiness", { sleep: score(d.readiness.sleep), energy: score(d.readiness.energy), soreness: score(d.readiness.soreness) })}
                 </p>
               )}
-              {d.rest && <p className="text-sm text-dim">Rest day ({d.rest.kind}){d.rest.note ? `: ${d.rest.note}` : ""}</p>}
+              {d.rest && <p className="text-sm text-dim">{d.rest.note ? t("today.day.restNote", { kind: d.rest.kind, note: d.rest.note }) : t("today.day.rest", { kind: d.rest.kind })}</p>}
             </div>
           )}
 
           {d.workouts.length > 0 && (
-            <Section title="Training">
+            <Section title={t("today.day.training")}>
               <ul className="card divide-y divide-line">
                 {d.workouts.map((w) => (
                   <li key={w.id}>
@@ -92,7 +101,7 @@ export default function Day() {
           )}
 
           {d.habits.length > 0 && (
-            <Section title={`Habits · ${d.habits.filter((h) => h.done && h.kind !== "quit").length} of ${d.habits.filter((h) => h.kind !== "quit").length}`}>
+            <Section title={t("today.day.habits", { done: String(d.habits.filter((h) => h.done && h.kind !== "quit").length), total: String(d.habits.filter((h) => h.kind !== "quit").length) })}>
               <ul className="card divide-y divide-line">
                 {d.habits.map((h) => (
                   <li key={h.id}>
@@ -103,7 +112,7 @@ export default function Day() {
                         {h.note && <span className="block truncate text-sm text-dim">{h.note}</span>}
                       </span>
                       <span className={`shrink-0 text-sm ${h.done ? "text-accent-text" : "text-dim"}`}>
-                        {h.kind === "quit" ? (h.amount > 0 ? `${h.amount} slip${h.amount === 1 ? "" : "s"}` : "Clean") : h.done ? "Done" : h.amount > 0 ? `${h.amount} ${h.unit ?? ""}` : "Not done"}
+                        {h.kind === "quit" ? (h.amount > 0 ? t("today.day.slips", { count: h.amount, n: String(h.amount) }) : t("today.day.clean")) : h.done ? t("today.day.done") : h.amount > 0 ? `${h.amount} ${h.unit ?? ""}` : t("today.day.notDone")}
                       </span>
                     </Link>
                   </li>
@@ -113,12 +122,12 @@ export default function Day() {
           )}
 
           {d.food.kcal > 0 && (
-            <Section title={`Food · ${Math.round(d.food.kcal)} kcal, ${Math.round(d.food.protein_g)} g protein`}>
+            <Section title={t("today.day.food", { kcal: String(Math.round(d.food.kcal)), protein: String(Math.round(d.food.protein_g)) })}>
               <ul className="card divide-y divide-line">
                 {d.food.meals.map((m) => (
                   <li key={m.meal} className="flex justify-between px-4 py-3">
-                    <span>{MEAL_LABEL[m.meal] ?? m.meal}</span>
-                    <span className="num text-dim">{Math.round(m.kcal)} kcal</span>
+                    <span>{mealLabel(m.meal)}</span>
+                    <span className="num text-dim">{t("today.day.kcal", { kcal: String(Math.round(m.kcal)) })}</span>
                   </li>
                 ))}
               </ul>
@@ -126,7 +135,7 @@ export default function Day() {
           )}
 
           {d.weigh_ins.length > 0 && (
-            <Section title="Weigh-ins">
+            <Section title={t("today.day.weighIns")}>
               <p className="card p-4 num">
                 {d.weigh_ins.map((w) => `${fromKg(w.weight_kg, me.profile.weight_unit).toFixed(1)} ${me.profile.weight_unit}`).join(" · ")}
               </p>

@@ -38,19 +38,22 @@ import { useMe } from "../../lib/session";
 import { saveWorkout } from "../../lib/sync";
 import { EFFORT, FEEL, adjustRoutineItems, blankWorkout, parseShorthand, sessionTops, suggestNext, volumeNudge, warmupSets } from "../../lib/training";
 import type { BlockWeek, Exercise, SetKind, TrainingBlock, Workout, WorkoutSet } from "../../lib/types";
-import { clock, e1rm, fromKg, parseDuration, parseNumber, toKg, weight as fmtWeight, plural, type WeightUnit } from "../../lib/units";
+import { clock, e1rm, fromKg, parseDuration, parseNumber, toKg, weight as fmtWeight, type WeightUnit } from "../../lib/units";
 import { FeelIcon } from "./FeelIcon";
+import { t, type MessageKey } from "../../lib/i18n";
 
 const DRAFT_KEY = "active-workout";
 
 const SET_ORDER: SetKind[] = ["work", "warmup", "drop", "failure"];
 /** Spelled out when the kind changes, since a lone letter is easy to misread. */
-const KIND_NAMES: Record<SetKind, string> = {
-  work: "Working set",
-  warmup: "Warm-up set (doesn't count toward records)",
-  drop: "Drop set",
-  failure: "To failure / AMRAP: as many reps as possible",
+const KIND_NAMES: Record<SetKind, MessageKey> = {
+  work: "log.live.kind.work",
+  warmup: "log.live.kind.warmup",
+  drop: "log.live.kind.drop",
+  failure: "log.live.kind.failure",
 };
+const SORENESS: MessageKey[] = ["log.live.soreness0", "log.live.soreness1", "log.live.soreness2", "log.live.soreness3"];
+const PUMP: MessageKey[] = ["log.live.pump0", "log.live.pump1", "log.live.pump2"];
 
 interface DraftSet {
   key: string;
@@ -159,7 +162,7 @@ function supersetLabel(list: DraftExercise[], index: number): string | undefined
   if (group == null) return undefined;
   const groups: number[] = [];
   for (const e of list) if (e.superset != null && !groups.includes(e.superset)) groups.push(e.superset);
-  return `Superset ${String.fromCharCode(65 + groups.indexOf(group))}`;
+  return t("log.live.superset", { letter: String.fromCharCode(65 + groups.indexOf(group)) });
 }
 
 type MenuItem = { icon: typeof Link2; label: string; run: () => void; danger?: boolean; keep?: boolean };
@@ -172,7 +175,7 @@ function supersetActions(list: DraftExercise[], key: string, update: (fn: (d: Dr
   if (next && (ex.superset == null || ex.superset !== next.superset)) {
     items.push({
       icon: Link2,
-      label: "Superset with the next exercise",
+      label: t("log.live.supersetNext"),
       run: () =>
         update((d) => {
           const used = d.exercises.map((e) => e.superset ?? -1);
@@ -188,7 +191,7 @@ function supersetActions(list: DraftExercise[], key: string, update: (fn: (d: Dr
   if (ex.superset != null) {
     items.push({
       icon: LinkBreak,
-      label: "Take out of the superset",
+      label: t("log.live.supersetLeave"),
       run: () =>
         update((d) => {
           const exercises = d.exercises.map((e) => (e.key === key ? { ...e, superset: null } : e));
@@ -215,7 +218,7 @@ function warmupAction(ex: DraftExercise | undefined, lib: NonNullable<ReturnType
   return [
     {
       icon: Thermometer,
-      label: `Add ${ramp.length} warm-up set${ramp.length === 1 ? "" : "s"} up to ${fmtWeight(working, unit)}`,
+      label: t("log.live.warmup", { count: ramp.length, weight: fmtWeight(working, unit) }),
       run: () =>
         change((e) => ({
           ...e,
@@ -245,7 +248,7 @@ export default function LiveWorkout({ editId }: { editId?: string }) {
   const gyms = useGyms();
   const notes = useExerciseNotes();
   const [noteFor, setNoteFor] = useState<{ exerciseId: string; text: string } | null>(null);
-  const block = useQuery({ queryKey: ["block-active"], queryFn: () => api<TrainingBlock | null>("/blocks/active"), staleTime: 300_000 });
+  const block = useQuery({ queryKey: ["block-active"], queryFn: () => { return api<TrainingBlock | null>("/blocks/active"); }, staleTime: 300_000 });
   const blockWeek = block.data?.now ?? null;
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -304,7 +307,7 @@ export default function LiveWorkout({ editId }: { editId?: string }) {
           const easy = params.get("easy") === "1" || Boolean(blockWeek?.deload);
           const short = params.get("short") === "1";
           const tag = params.get("tag");
-          fresh.title = easy || short ? `${routine.name} (${short ? "short" : "lighter"})`.slice(0, 80) : routine.name;
+          fresh.title = easy || short ? t(short ? "log.live.titleShort" : "log.live.titleLighter", { name: routine.name }).slice(0, 80) : routine.name;
           fresh.routine_id = routine.id;
           if (tag && /^[a-z-]{1,24}$/.test(tag)) fresh.tags = [tag];
           fresh.exercises = adjustRoutineItems(routine.items, { easy, short }).map((it) => ({
@@ -343,8 +346,8 @@ export default function LiveWorkout({ editId }: { editId?: string }) {
   // Every change is on disk within a beat: a crash or a closed tab loses nothing.
   useEffect(() => {
     if (!draft) return;
-    const t = setTimeout(() => void kvSet(storeKey, draft), 250);
-    return () => clearTimeout(t);
+    const id = setTimeout(() => void kvSet(storeKey, draft), 250);
+    return () => clearTimeout(id);
   }, [draft, storeKey]);
 
   useEffect(() => {
@@ -437,7 +440,7 @@ export default function LiveWorkout({ editId }: { editId?: string }) {
     const previous = draft.editing ? await getWorkout(draft.id) : undefined;
     await saveWorkout(workout);
     await kvSet(storeKey, undefined);
-    if (previous) toast.success("Saved", { action: { label: "Undo", onClick: () => void saveWorkout(previous).then(() => toast("Edit undone")) } });
+    if (previous) toast.success(t("log.live.saved"), { action: { label: t("log.live.undo"), onClick: () => void saveWorkout(previous).then(() => toast(t("log.live.undone"))) } });
     haptic([12, 30, 18]);
     navigate(`/workouts/${draft.id}${draft.editing ? "" : "?done=1"}`, { replace: true });
   };
@@ -445,9 +448,9 @@ export default function LiveWorkout({ editId }: { editId?: string }) {
   const discard = async () => {
     if (
       !(await ask({
-        title: draft?.editing ? "Discard changes?" : "Discard this workout?",
-        body: draft?.editing ? "The saved session stays as it was." : "Nothing from it will be saved.",
-        confirm: "Discard",
+        title: draft?.editing ? t("log.live.discardChanges") : t("log.live.discardWorkout"),
+        body: draft?.editing ? t("log.live.discardChangesBody") : t("log.live.discardWorkoutBody"),
+        confirm: t("log.live.discard"),
         danger: true,
       }))
     )
@@ -471,24 +474,24 @@ export default function LiveWorkout({ editId }: { editId?: string }) {
   return (
     <div className="pt-3 pb-28">
       <header className="safe-top sticky top-0 z-30 -mx-4 mb-4 flex items-center gap-2 bg-bg/90 px-4 py-2 backdrop-blur-md sm:-mx-6 sm:px-6">
-        <button type="button" className="btn btn-ghost btn-icon -ml-3" onClick={discard} aria-label="Discard">
+        <button type="button" className="btn btn-ghost btn-icon -ml-3" onClick={discard} aria-label={t("log.live.discard")}>
           <X size={22} />
         </button>
         <div className="min-w-0 flex-1">
           <input
             className="w-full truncate bg-transparent text-lg font-semibold tracking-tight outline-none placeholder:text-ink"
-            placeholder={draft.editing ? "Workout" : "Workout"}
+            placeholder={t("log.live.workout")}
             value={draft.title ?? ""}
             onChange={(e) => update((d) => ({ ...d, title: e.target.value }))}
-            aria-label="Workout name"
+            aria-label={t("log.live.name")}
             maxLength={80}
           />
           <p className="num text-sm text-dim">
-            {draft.editing ? "Editing" : clock(elapsed)} · {completedSets} {completedSets === 1 ? "set" : "sets"}
+            {draft.editing ? t("log.live.editing") : clock(elapsed)} · {t("log.live.sets", { count: completedSets })}
           </p>
         </div>
         <button type="button" className="btn btn-primary" onClick={() => setFinishing(true)} disabled={completedSets === 0 && !draft.editing}>
-          {draft.editing ? "Save" : "Finish"}
+          {draft.editing ? t("log.live.save") : t("log.live.finish")}
         </button>
       </header>
 
@@ -497,8 +500,8 @@ export default function LiveWorkout({ editId }: { editId?: string }) {
           <span className="mb-4 grid size-14 place-items-center rounded-md bg-surface-2">
             <Barbell size={28} />
           </span>
-          <p className="font-semibold">Add your first exercise</p>
-          <p className="mt-1 text-[0.95rem] text-muted">Or start from a routine next time.</p>
+          <p className="font-semibold">{t("log.live.emptyTitle")}</p>
+          <p className="mt-1 text-[0.95rem] text-muted">{t("log.live.emptyBody")}</p>
         </div>
       )}
 
@@ -531,11 +534,11 @@ export default function LiveWorkout({ editId }: { editId?: string }) {
       </div>
 
       <button type="button" className="btn btn-secondary mt-4 h-14 w-full" onClick={() => setPicker({ mode: "add" })}>
-        <Plus size={20} /> Add exercise
+        <Plus size={20} /> {t("log.live.addExercise")}
       </button>
       {!draft.editing && !rest.running && (
         <button type="button" className="btn btn-ghost mt-2 w-full text-muted" onClick={() => rest.start(90)}>
-          <Timer size={18} /> Start a rest timer
+          <Timer size={18} /> {t("log.live.restTimer")}
         </button>
       )}
 
@@ -543,7 +546,7 @@ export default function LiveWorkout({ editId }: { editId?: string }) {
 
       <ExercisePicker
         open={picker !== null}
-        title={picker?.mode === "swap" ? "Swap for" : "Add exercise"}
+        title={picker?.mode === "swap" ? t("log.live.swapFor") : t("log.live.addExercise")}
         similarTo={picker?.mode === "swap" ? draft.exercises.find((x) => x.key === picker.key)?.exercise_id : undefined}
         gymId={draft.gym_id}
         onClose={() => setPicker(null)}
@@ -559,14 +562,14 @@ export default function LiveWorkout({ editId }: { editId?: string }) {
         {menu && (
           <div className="-mx-2 flex flex-col">
             {[
-              { icon: ArrowsClockwise, label: "Swap exercise", run: () => setPicker({ mode: "swap", key: menu }) },
+              { icon: ArrowsClockwise, label: t("log.live.swap"), run: () => setPicker({ mode: "swap", key: menu }) },
               {
                 icon: ArrowUp,
-                label: "Move up",
+                label: t("log.live.moveUp"),
                 run: () =>
                   update((d) => {
                     const i = d.exercises.findIndex((e) => e.key === menu);
-                    if (i <= 0) return d;
+                    if (i === -1 || i === 0) return d;
                     const list = [...d.exercises];
                     [list[i - 1], list[i]] = [list[i], list[i - 1]];
                     return { ...d, exercises: list };
@@ -574,11 +577,11 @@ export default function LiveWorkout({ editId }: { editId?: string }) {
               },
               {
                 icon: ArrowDown,
-                label: "Move down",
+                label: t("log.live.moveDown"),
                 run: () =>
                   update((d) => {
                     const i = d.exercises.findIndex((e) => e.key === menu);
-                    if (i < 0 || i >= d.exercises.length - 1) return d;
+                    if (i === -1 || i >= d.exercises.length - 1) return d;
                     const list = [...d.exercises];
                     [list[i + 1], list[i]] = [list[i], list[i + 1]];
                     return { ...d, exercises: list };
@@ -587,7 +590,7 @@ export default function LiveWorkout({ editId }: { editId?: string }) {
               ...supersetActions(draft.exercises, menu, update),
               {
                 icon: PushPin,
-                label: notes.data?.[draft.exercises.find((e) => e.key === menu)?.exercise_id ?? ""] ? "Edit pinned note" : "Pin a note to this exercise",
+                label: notes.data?.[draft.exercises.find((e) => e.key === menu)?.exercise_id ?? ""] ? t("log.live.editNote") : t("log.live.pinNote"),
                 run: () => {
                   const id = draft.exercises.find((e) => e.key === menu)?.exercise_id ?? "";
                   setNoteFor({ exerciseId: id, text: notes.data?.[id] ?? "" });
@@ -596,7 +599,7 @@ export default function LiveWorkout({ editId }: { editId?: string }) {
               ...warmupAction(draft.exercises.find((e) => e.key === menu), lib, unit, workouts ?? [], draft.id, (fn) => updateExercise(menu, fn)),
               {
                 icon: Timer,
-                label: `Rest: ${clock(draft.exercises.find((e) => e.key === menu)?.rest_sec ?? 90)} (tap to change)`,
+                label: t("log.live.rest", { time: clock(draft.exercises.find((e) => e.key === menu)?.rest_sec ?? 90) }),
                 run: () =>
                   updateExercise(menu, (e) => {
                     const steps = [45, 60, 90, 120, 150, 180, 240];
@@ -606,7 +609,7 @@ export default function LiveWorkout({ editId }: { editId?: string }) {
                   }),
                 keep: true,
               },
-              { icon: Trash, label: "Remove exercise", danger: true, run: () => update((d) => ({ ...d, exercises: d.exercises.filter((e) => e.key !== menu) })) },
+              { icon: Trash, label: t("log.live.remove"), danger: true, run: () => update((d) => ({ ...d, exercises: d.exercises.filter((e) => e.key !== menu) })) },
             ].map((item) => (
               <button
                 key={item.label}
@@ -624,7 +627,7 @@ export default function LiveWorkout({ editId }: { editId?: string }) {
         )}
       </Sheet>
 
-      <Sheet open={plates !== null} onClose={() => setPlates(null)} title="Plate calculator">
+      <Sheet open={plates !== null} onClose={() => setPlates(null)} title={t("log.live.plates")}>
         {plates !== null && (() => {
           const gym = gyms.data?.find((g) => g.id === draft.gym_id);
           return (
@@ -652,7 +655,7 @@ export default function LiveWorkout({ editId }: { editId?: string }) {
       <Sheet
         open={noteFor !== null}
         onClose={() => setNoteFor(null)}
-        title={`Note for ${lib.byId.get(noteFor?.exerciseId ?? "")?.name ?? "this exercise"}`}
+        title={t("log.live.noteFor", { name: lib.byId.get(noteFor?.exerciseId ?? "")?.name ?? t("log.live.thisExercise") })}
         footer={
           <button
             type="button"
@@ -670,11 +673,11 @@ export default function LiveWorkout({ editId }: { editId?: string }) {
               try {
                 await sendOrQueue(`/exercise-notes/${encodeURIComponent(noteFor.exerciseId)}`, "PUT", { note: text });
               } catch (err) {
-                toast.error(err instanceof Error ? err.message : "Couldn't save the note");
+                toast.error(err instanceof Error ? err.message : t("log.live.noteFailed"));
               }
             }}
           >
-            Save note
+            {t("log.live.saveNote")}
           </button>
         }
       >
@@ -682,32 +685,32 @@ export default function LiveWorkout({ editId }: { editId?: string }) {
           className="input"
           rows={3}
           maxLength={500}
-          placeholder="Seat height, grip, a cue that works. Shown every time you do this exercise."
+          placeholder={t("log.live.notePlaceholder")}
           value={noteFor?.text ?? ""}
           onChange={(e) => setNoteFor((n) => (n ? { ...n, text: e.target.value } : n))}
-          aria-label="Pinned note"
+          aria-label={t("log.live.pinned")}
         />
-        <p className="field-hint">Private. Leave it empty to remove the note.</p>
+        <p className="field-hint">{t("log.live.noteHint")}</p>
       </Sheet>
 
       <Sheet
         open={finishing}
         onClose={() => setFinishing(false)}
-        title={draft.editing ? "Save changes" : "Nice work."}
+        title={draft.editing ? t("log.live.saveChanges") : t("log.live.niceWork")}
         footer={
           <button type="button" className="btn btn-primary h-13 w-full" onClick={finish}>
-            {draft.editing ? "Save" : "Save workout"}
+            {draft.editing ? t("log.live.save") : t("log.live.saveWorkout")}
           </button>
         }
       >
         {!draft.editing && (
           <p className="num -mt-1 mb-5 text-muted">
-            {clock(elapsed)} · {plural(completedSets, "set")} · {plural(draft.exercises.length, "exercise")}
+            {clock(elapsed)} · {t("log.live.sets", { count: completedSets })} · {t("log.live.exercises", { count: draft.exercises.length })}
           </p>
         )}
         <fieldset>
-          <legend className="field-label">Effort</legend>
-          <div className="seg" role="group" aria-label="Effort">
+          <legend className="field-label">{t("log.live.effort")}</legend>
+          <div className="seg" role="group" aria-label={t("log.live.effort")}>
             {EFFORT.map((e) => (
               <button key={e.value} type="button" aria-pressed={draft.effort === e.value} onClick={() => update((d) => ({ ...d, effort: d.effort === e.value ? null : e.value }))}>
                 {e.label}
@@ -716,7 +719,7 @@ export default function LiveWorkout({ editId }: { editId?: string }) {
           </div>
         </fieldset>
         <fieldset className="mt-5">
-          <legend className="field-label">How it felt</legend>
+          <legend className="field-label">{t("log.live.feel")}</legend>
           <div className="grid grid-cols-5 gap-2">
             {FEEL.map((f) => (
               <button
@@ -733,29 +736,29 @@ export default function LiveWorkout({ editId }: { editId?: string }) {
           </div>
         </fieldset>
         <fieldset className="mt-5">
-          <legend className="field-label">Soreness coming into today (optional)</legend>
-          <div className="seg" role="group" aria-label="Soreness coming into today">
-            {["None", "A little", "Sore", "Very"].map((label, v) => (
+          <legend className="field-label">{t("log.live.sorenessOptional")}</legend>
+          <div className="seg" role="group" aria-label={t("log.live.soreness")}>
+            {SORENESS.map((label, v) => (
               <button key={label} type="button" aria-pressed={draft.soreness === v} onClick={() => update((d) => ({ ...d, soreness: d.soreness === v ? null : v }))}>
-                {label}
+                {t(label)}
               </button>
             ))}
           </div>
         </fieldset>
         <fieldset className="mt-4">
-          <legend className="field-label">Pump (optional)</legend>
-          <div className="seg" role="group" aria-label="Pump">
-            {["Low", "Decent", "Great"].map((label, v) => (
+          <legend className="field-label">{t("log.live.pumpOptional")}</legend>
+          <div className="seg" role="group" aria-label={t("log.live.pump")}>
+            {PUMP.map((label, v) => (
               <button key={label} type="button" aria-pressed={draft.pump === v} onClick={() => update((d) => ({ ...d, pump: d.pump === v ? null : v }))}>
-                {label}
+                {t(label)}
               </button>
             ))}
           </div>
-          <p className="field-hint">Two check-ins in a row suggest a set more or fewer next time. Skip them if you're not sure.</p>
+          <p className="field-hint">{t("log.live.checkInHint")}</p>
         </fieldset>
         {(gyms.data?.length ?? 0) > 0 && (
           <fieldset className="mt-5">
-            <legend className="field-label">Where</legend>
+            <legend className="field-label">{t("log.live.where")}</legend>
             <div className="flex flex-wrap gap-2">
               {gyms.data!.map((g) => (
                 <button key={g.id} type="button" aria-pressed={draft.gym_id === g.id} className={`chip h-8 ${draft.gym_id === g.id ? "chip-accent" : ""}`} onClick={() => update((d) => ({ ...d, gym_id: d.gym_id === g.id ? null : g.id }))}>
@@ -767,11 +770,11 @@ export default function LiveWorkout({ editId }: { editId?: string }) {
         )}
         <textarea
           className="input mt-5"
-          placeholder="Notes. Private: only you ever see these."
+          placeholder={t("log.live.notesPlaceholder")}
           value={draft.notes ?? ""}
           maxLength={1000}
           onChange={(e) => update((d) => ({ ...d, notes: e.target.value }))}
-          aria-label="Private notes"
+          aria-label={t("log.live.notes")}
         />
         <div className="mt-5">
           <TagInput value={draft.tags ?? []} onChange={(tags) => update((d) => ({ ...d, tags }))} />
@@ -816,10 +819,11 @@ function ExerciseBlock({
   const last = useMemo(() => lastTime(workouts, ex.exercise_id, workoutId), [workouts, ex.exercise_id, workoutId]);
   const best = useMemo(() => bestKnown(workouts, ex.exercise_id, workoutId), [workouts, ex.exercise_id, workoutId]);
   const [cue, setCue] = useState(first && !last);
-  const [rpeFor, setRpeFor] = useState<string | null>(null);
+  const [rpeFor, setRpeFor] = useState(null as string | null);
   const earlier = useMemo(() => sessionTops(workouts, ex.exercise_id, workoutId).slice(1, 3), [workouts, ex.exercise_id, workoutId]);
   const nudge = useMemo(() => volumeNudge(workouts, ex.exercise_id, workoutId), [workouts, ex.exercise_id, workoutId]);
   const [quick, setQuick] = useState("");
+  const lastWork = last?.sets.filter((s) => s.kind !== "warmup") ?? [];
   const suggestion = last
     ? suggestNext(last.sets.map((s) => ({ weight_kg: s.weight_kg, reps: s.reps, rpe: s.rpe, kind: s.kind, duration_sec: s.duration_sec })), {
         repsMin: ex.reps_min,
@@ -832,7 +836,6 @@ function ExerciseBlock({
         exercise: meta,
       })
     : null;
-  const lastWork = last?.sets.filter((s) => s.kind !== "warmup") ?? [];
   const blockRef = useRef<HTMLElement>(null);
 
   const setSet = (key: string, patch: Partial<DraftSet>) =>
@@ -863,19 +866,19 @@ function ExerciseBlock({
     const r = parseNumber(patch.reps ?? s.reps);
     if (w && r && best > 0 && s.kind !== "warmup" && e1rm(toKg(w, unit), r) > best) {
       haptic([20, 40, 20, 40, 60]);
-      toast.celebrate(`PR on ${meta?.name ?? "this lift"}`, { icon: <Trophy size={20} weight="fill" className="text-accent-text" />, body: "Estimated 1RM just went up." });
+      toast.celebrate(t("log.live.pr", { name: meta?.name ?? t("log.live.thisLift") }), { icon: <Trophy size={20} weight="fill" className="text-accent-text" />, body: t("log.live.prBody") });
     }
   };
 
   const cycleKind = (s: DraftSet) => {
     const next = SET_ORDER[(SET_ORDER.indexOf(s.kind) + 1) % SET_ORDER.length];
-    toast(KIND_NAMES[next], { duration: 1500 });
+    toast(t(KIND_NAMES[next]), { duration: 1500 });
     setSet(s.key, { kind: next });
   };
 
   let workNumber = 0;
   return (
-    <section ref={blockRef} className={`card overflow-hidden ${supersetLabel ? "superset-block" : ""}`} aria-label={supersetLabel ? `${meta?.name}, ${supersetLabel}` : meta?.name}>
+    <section ref={blockRef} className={`card overflow-hidden ${supersetLabel ? "superset-block" : ""}`} aria-label={supersetLabel ? t("log.live.blockLabel", { name: String(meta?.name), superset: supersetLabel }) : meta?.name}>
       <div className="flex items-start gap-2 p-4 pb-2">
         <div className="min-w-0 flex-1">
           {supersetLabel && (
@@ -883,57 +886,56 @@ function ExerciseBlock({
               <Link2 size={12} aria-hidden /> {supersetLabel}
             </p>
           )}
-          <h2 className="text-[1.05rem] font-semibold tracking-tight">{meta?.name ?? "Exercise"}</h2>
+          <h2 className="text-[1.05rem] font-semibold tracking-tight">{meta?.name ?? t("log.live.exercise")}</h2>
           <p className="num mt-0.5 text-sm text-dim">
-            {last ? (
-              <>
-                Last: {lastWork.map((s) => (loadType === "bodyweight" ? `${s.reps}` : loadType === "time" ? `${s.duration_sec}s` : `${fmtWeight(s.weight_kg, unit, false)}×${s.reps}`)).join(", ")}
-              </>
-            ) : ex.target_kg != null && loadType === "weight" ? (
-              `First time: start at ${fmtWeight(ex.target_kg, unit)}, and adjust if it's too easy or too hard.`
-            ) : (
-              "First time: pick a weight that leaves 2-3 reps in the tank."
-            )}
+            {last
+              ? t("log.live.last", {
+                  sets: lastWork.map((s) => (loadType === "bodyweight" ? `${s.reps}` : loadType === "time" ? t("log.live.secondsShort", { n: String(s.duration_sec) }) : `${fmtWeight(s.weight_kg, unit, false)}×${s.reps}`)).join(", "),
+                })
+              : ex.target_kg != null && loadType === "weight"
+                ? t("log.live.firstTimeAt", { weight: fmtWeight(ex.target_kg, unit) })
+                : t("log.live.firstTime")}
           </p>
           {suggestion && (
             <p className={`mt-1 text-sm ${suggestion.reset ? "text-flame-text" : "text-accent-text"}`}>
-              Try{" "}
-              {suggestion.duration_sec
-                ? clock(suggestion.duration_sec)
-                : !suggestion.weight_kg
-                  ? `${suggestion.reps} reps`
-                  : `${fmtWeight(suggestion.weight_kg, unit)}${suggestion.reps ? ` × ${suggestion.reps}` : ""}`}{" "}
-              · {suggestion.reason.toLowerCase()}
+              {t("log.live.try", {
+                what: suggestion.duration_sec
+                  ? clock(suggestion.duration_sec)
+                  : !suggestion.weight_kg
+                    ? t("log.live.reps", { n: String(suggestion.reps) })
+                    : `${fmtWeight(suggestion.weight_kg, unit)}${suggestion.reps ? ` × ${suggestion.reps}` : ""}`,
+                reason: suggestion.reason.toLowerCase(),
+              })}
             </p>
           )}
           {ex.reps_min || ex.reps_max ? (
             <p className="mt-1 text-sm text-muted">
-              Target {ex.reps_min && ex.reps_max && ex.reps_min !== ex.reps_max ? `${ex.reps_min}-${ex.reps_max}` : (ex.reps_max ?? ex.reps_min)} reps
-              {ex.target_kg != null && loadType === "weight" ? ` at ${fmtWeight(ex.target_kg, unit)}` : ""}
-              {ex.target_rpe ? ` · RPE ${ex.target_rpe}` : ""}
+              {t("log.live.target", { reps: ex.reps_min && ex.reps_max && ex.reps_min !== ex.reps_max ? `${ex.reps_min}-${ex.reps_max}` : String(ex.reps_max ?? ex.reps_min) })}
+              {ex.target_kg != null && loadType === "weight" ? t("log.live.targetAt", { weight: fmtWeight(ex.target_kg, unit) }) : ""}
+              {ex.target_rpe ? t("log.live.targetRpe", { rpe: String(ex.target_rpe) }) : ""}
             </p>
           ) : null}
           {ex.note && <p className="mt-1 text-sm text-muted italic">{ex.note}</p>}
           {blockWeek && (
             <p className="mt-1 text-sm text-muted">
               {blockWeek.deload
-                ? `Lighter week (${blockWeek.week} of ${blockWeek.weeks}): fewer sets, about ${blockWeek.rir} reps in reserve.`
-                : `Block week ${blockWeek.week} of ${blockWeek.weeks}: stop with about ${blockWeek.rir} ${blockWeek.rir === 1 ? "rep" : "reps"} in reserve.`}
+                ? t("log.live.deload", { week: String(blockWeek.week), weeks: String(blockWeek.weeks), rir: String(blockWeek.rir) })
+                : t("log.live.blockWeek", { week: String(blockWeek.week), weeks: String(blockWeek.weeks), count: blockWeek.rir })}
             </p>
           )}
           {nudge && (
             <p className="mt-1 text-sm text-muted">
-              {nudge === "fewer" ? "Still very sore after the last two sessions: try one set fewer today." : "Recovered easily with a good pump twice: there's room for one more set."}
+              {nudge === "fewer" ? t("log.live.nudgeFewer") : t("log.live.nudgeMore")}
             </p>
           )}
           {pinned && (
             <p className="mt-1 flex items-start gap-1.5 text-sm text-muted">
-              <PushPin size={14} className="mt-0.5 shrink-0 text-dim" aria-label="Pinned note" /> {pinned}
+              <PushPin size={14} className="mt-0.5 shrink-0 text-dim" aria-label={t("log.live.pinned")} /> {pinned}
             </p>
           )}
         </div>
         {meta?.cue && (
-          <button type="button" className="btn btn-ghost btn-icon btn-sm text-dim" aria-expanded={cue} aria-label="How to do it" onClick={() => setCue(!cue)}>
+          <button type="button" className="btn btn-ghost btn-icon btn-sm text-dim" aria-expanded={cue} aria-label={t("log.live.howTo")} onClick={() => setCue(!cue)}>
             <Info size={18} />
           </button>
         )}
@@ -941,7 +943,7 @@ function ExerciseBlock({
           <button
             type="button"
             className="btn btn-ghost btn-icon btn-sm text-dim"
-            aria-label="Plate calculator"
+            aria-label={t("log.live.plates")}
             onClick={() => {
               // Open on the set about to be done, so the bar shows what's on it now.
               const next = ex.sets.find((s) => !s.done) ?? ex.sets[ex.sets.length - 1];
@@ -951,7 +953,7 @@ function ExerciseBlock({
             <Barbell size={18} />
           </button>
         )}
-        <button type="button" className="btn btn-ghost btn-icon btn-sm text-dim" aria-label="Exercise options" onClick={onMenu}>
+        <button type="button" className="btn btn-ghost btn-icon btn-sm text-dim" aria-label={t("log.live.options")} onClick={onMenu}>
           <DotsThreeVertical size={20} weight="bold" />
         </button>
       </div>
@@ -959,9 +961,9 @@ function ExerciseBlock({
 
       <div className="px-2 pb-2">
         <div className="set-grid px-2 pb-1 text-[0.7rem] font-semibold tracking-wide text-dim uppercase">
-          <span>Set</span>
+          <span>{t("log.live.set")}</span>
           <span>{loadType === "bodyweight" ? "" : loadType === "time" ? "" : loadType === "weighted_bw" ? `+${unit}` : unit}</span>
-          <span>{loadType === "time" ? "Seconds" : "Reps"}</span>
+          <span>{loadType === "time" ? t("log.live.seconds") : t("log.live.repsHeader")}</span>
           <span />
         </div>
         {ex.sets.map((s, i) => {
@@ -970,11 +972,11 @@ function ExerciseBlock({
           return (
             <div key={s.key}>
               <div className={`set-grid set-row items-center rounded-md px-2 py-1 ${s.done ? "is-done" : ""}`}>
-                <button type="button" onClick={() => cycleKind(s)} className="set-kind" data-kind={s.kind} aria-label={`Set type: ${KIND_NAMES[s.kind]}. Tap to change.`} title={KIND_NAMES[s.kind]}>
-                  {s.kind === "work" ? workNumber : s.kind === "warmup" ? "W" : s.kind === "drop" ? "D" : "F"}
+                <button type="button" onClick={() => cycleKind(s)} className="set-kind" data-kind={s.kind} aria-label={t("log.live.kindLabel", { kind: t(KIND_NAMES[s.kind]) })} title={t(KIND_NAMES[s.kind])}>
+                  {s.kind === "work" ? workNumber : s.kind === "warmup" ? t("log.live.kindShort.warmup") : s.kind === "drop" ? t("log.live.kindShort.drop") : t("log.live.kindShort.failure")}
                 </button>
                 {loadType === "bodyweight" || loadType === "time" ? (
-                  <span className="text-center text-sm text-dim">{loadType === "bodyweight" ? "BW" : ""}</span>
+                  <span className="text-center text-sm text-dim">{loadType === "bodyweight" ? t("log.live.bodyweight") : ""}</span>
                 ) : (
                   <input
                     className="set-input num"
@@ -982,7 +984,7 @@ function ExerciseBlock({
                     placeholder={ghost?.weight_kg != null ? fmtWeight(ghost.weight_kg, unit, false) : ex.target_kg != null && s.kind !== "warmup" ? fmtWeight(ex.target_kg, unit, false) : "0"}
                     value={s.weight}
                     onChange={(e) => setSet(s.key, { weight: e.target.value.replace(/[^\d.,]/g, "") })}
-                    aria-label={`Set ${i + 1} weight in ${unit}`}
+                    aria-label={t("log.live.setWeight", { n: String(i + 1), unit })}
                   />
                 )}
                 {loadType === "time" ? (
@@ -992,7 +994,7 @@ function ExerciseBlock({
                     placeholder={ghost?.duration_sec != null ? String(ghost.duration_sec) : "30"}
                     value={s.time}
                     onChange={(e) => setSet(s.key, { time: e.target.value.replace(/[^\d]/g, "") })}
-                    aria-label={`Set ${i + 1} seconds`}
+                    aria-label={t("log.live.setSeconds", { n: String(i + 1) })}
                   />
                 ) : (
                   <input
@@ -1001,10 +1003,10 @@ function ExerciseBlock({
                     placeholder={ghost?.reps != null ? String(ghost.reps) : String(ex.reps_max ?? 8)}
                     value={s.reps}
                     onChange={(e) => setSet(s.key, { reps: e.target.value.replace(/[^\d]/g, "") })}
-                    aria-label={`Set ${i + 1} reps`}
+                    aria-label={t("log.live.setReps", { n: String(i + 1) })}
                   />
                 )}
-                <button type="button" onClick={() => toggleDone(s, i)} className="set-check press" aria-pressed={s.done} aria-label={s.done ? `Set ${i + 1} done. Tap to undo.` : `Complete set ${i + 1}`}>
+                <button type="button" onClick={() => toggleDone(s, i)} className="set-check press" aria-pressed={s.done} aria-label={s.done ? t("log.live.setUndo", { n: String(i + 1) }) : t("log.live.setComplete", { n: String(i + 1) })}>
                   <Check size={20} weight="bold" />
                 </button>
               </div>
@@ -1012,7 +1014,7 @@ function ExerciseBlock({
                 <div className="flex items-center gap-1.5 px-2 pb-1 pl-12">
                   {rpeFor === s.key ? (
                     <>
-                      <span className="text-xs text-dim">RPE</span>
+                      <span className="text-xs text-dim">{t("log.live.rpe")}</span>
                       {[6, 7, 8, 9, 10].map((v) => (
                         <button
                           key={v}
@@ -1029,7 +1031,7 @@ function ExerciseBlock({
                     </>
                   ) : (
                     <button type="button" className="text-xs font-semibold text-dim" onClick={() => setRpeFor(s.key)}>
-                      {s.rpe ? `RPE ${s.rpe}` : "+ How hard (RPE)"}
+                      {s.rpe ? t("log.live.rpeValue", { rpe: String(s.rpe) }) : t("log.live.rpeAdd")}
                     </button>
                   )}
                 </div>
@@ -1043,16 +1045,16 @@ function ExerciseBlock({
             className="btn btn-ghost btn-sm flex-1 text-muted"
             onClick={() => onChange((e) => ({ ...e, sets: [...e.sets, blankSet(e.sets[e.sets.length - 1])] }))}
           >
-            <Plus size={16} /> Add set
+            <Plus size={16} /> {t("log.live.addSet")}
           </button>
           {ex.sets.length > 1 && (
             <button
               type="button"
               className="btn btn-ghost btn-sm text-dim"
               onClick={() => onChange((e) => ({ ...e, sets: e.sets.slice(0, -1) }))}
-              aria-label="Remove last set"
+              aria-label={t("log.live.removeSet")}
             >
-              Remove last
+              {t("log.live.removeLast")}
             </button>
           )}
         </div>
@@ -1062,7 +1064,7 @@ function ExerciseBlock({
             onSubmit={(e) => {
               e.preventDefault();
               const parsed = parseShorthand(quick);
-              if (!parsed) return toast.error("Try 100x5, 100x5x3 or 3x5@100");
+              if (!parsed) return toast.error(t("log.live.shorthandError"));
               const weight = loadType === "bodyweight" ? "" : parsed.weight != null ? String(parsed.weight) : "";
               onChange((cur) => {
                 // Fill empty rows first, then add more.
@@ -1086,14 +1088,14 @@ function ExerciseBlock({
               className="input h-9 flex-1 py-1 text-sm"
               value={quick}
               onChange={(e) => setQuick(e.target.value)}
-              placeholder={loadType === "bodyweight" ? "Type reps, e.g. 12" : `Type it: 100x5x3 (${unit})`}
-              aria-label={`Log ${meta?.name ?? "sets"} by typing, for example 100x5x3`}
+              placeholder={loadType === "bodyweight" ? t("log.live.typeReps") : t("log.live.typeSets", { unit })}
+              aria-label={t("log.live.typeLabel", { name: meta?.name ?? t("log.live.setsWord") })}
               enterKeyHint="done"
               autoComplete="off"
             />
             {quick && (
               <button type="submit" className="btn btn-secondary btn-sm">
-                Log
+                {t("log.live.log")}
               </button>
             )}
           </form>

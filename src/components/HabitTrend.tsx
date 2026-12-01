@@ -1,5 +1,7 @@
 import { fmtMonthDay } from "../lib/dates";
 import type { HabitStats } from "../lib/types";
+import { t } from "../lib/i18n";
+import { rich } from "../lib/i18n-rich";
 
 /**
  * A small per-habit trend: one bar per week, colour-coded the same way the
@@ -16,12 +18,14 @@ export function HabitTrend({ stats }: { stats: HabitStats }) {
     <div>
       <div className="flex items-baseline justify-between gap-2">
         <p className="text-sm text-dim">
-          Kept <span className="num font-semibold text-ink">{stats.weeks_kept}</span> of{" "}
-          <span className="num">{stats.weeks_counted}</span> weeks judged so far
+          {rich("habits.trend.kept", {
+            kept: () => <span className="num font-semibold text-ink">{stats.weeks_kept}</span>,
+            counted: () => <span className="num">{stats.weeks_counted}</span>,
+          })}
         </p>
         <p className="num text-lg font-semibold text-accent-text">{stats.keep_rate}%</p>
       </div>
-      <div className="mt-2 flex h-8 items-end gap-[3px]" aria-label={`Weekly keep rate over the last ${weeks.length} weeks: ${stats.keep_rate}% kept`}>
+      <div className="mt-2 flex h-8 items-end gap-[3px]" aria-label={t("habits.trend.label", { weeks: String(weeks.length), rate: String(stats.keep_rate) })}>
         {weeks.map((w) => {
           const kept = w.status === "kept" || w.status === "frozen" || w.status === "repaired";
           const missed = w.status === "missed";
@@ -29,7 +33,7 @@ export function HabitTrend({ stats }: { stats: HabitStats }) {
           return (
             <span
               key={w.week_start}
-              title={`Week of ${fmtMonthDay(w.week_start)}: ${w.days}/${w.target} · ${w.status}`}
+              title={t("habits.trend.bar", { week: fmtMonthDay(w.week_start), days: String(w.days), target: String(w.target), status: w.status })}
               className={`min-w-[2px] flex-1 rounded-none ${
                 kept ? "bg-accent" : missed ? "bg-flame/70" : w.status === "open" ? "bg-accent/35" : "bg-surface-2"
               }`}
@@ -39,7 +43,7 @@ export function HabitTrend({ stats }: { stats: HabitStats }) {
         })}
       </div>
       <p className="mt-1.5 text-xs text-dim">
-        Each bar is a week, oldest first. Lime means kept, flame means missed; the rate only counts weeks that have closed.
+        {t("habits.trend.legend")}
       </p>
     </div>
   );

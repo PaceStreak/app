@@ -3,7 +3,8 @@ import { relativeDay, timeOfDay } from "../lib/dates";
 import type { LibraryIndex } from "../lib/queries";
 import { exerciseOrder, workedSets } from "../lib/training";
 import type { Profile, Workout } from "../lib/types";
-import { distance, duration, pace, plural } from "../lib/units";
+import { distance, duration, pace } from "../lib/units";
+import { t } from "../lib/i18n";
 import { DisciplineIcon } from "./icons";
 import { CloudArrowUp, WarningCircle } from "./phosphor";
 
@@ -18,8 +19,8 @@ function workoutSummary(w: Workout, lib: LibraryIndex | null, profile: Pick<Prof
   if (sets.length) {
     const names = exerciseOrder(w)
       .slice(0, 3)
-      .map((id) => lib?.byId.get(id)?.name ?? "Exercise");
-    bits.push(plural(sets.length, "set"), names.join(", "));
+      .map((id) => lib?.byId.get(id)?.name ?? t("log.row.exercise"));
+    bits.push(t("log.row.sets", { count: sets.length }), names.join(", "));
   }
   if (w.distance_m) bits.push(distance(w.distance_m, profile.distance_unit));
   if (w.duration_sec) bits.push(duration(w.duration_sec));
@@ -47,12 +48,12 @@ export function WorkoutRow({
         <span className="flex items-center gap-2">
           <span className="truncate font-semibold">{workoutTitle(w, lib)}</span>
           {w._error ? (
-            <WarningCircle size={16} className="shrink-0 text-danger" aria-label="Not saved" />
+            <WarningCircle size={16} className="shrink-0 text-danger" aria-label={t("log.row.notSaved")} />
           ) : w._pending ? (
-            <CloudArrowUp size={16} className="shrink-0 text-dim" aria-label="Waiting to sync" />
+            <CloudArrowUp size={16} className="shrink-0 text-dim" aria-label={t("log.row.pending")} />
           ) : null}
         </span>
-        <span className="num block truncate text-sm text-dim">{workoutSummary(w, lib, profile) || "Logged"}</span>
+        <span className="num block truncate text-sm text-dim">{workoutSummary(w, lib, profile) || t("log.row.logged")}</span>
       </span>
       <span className="shrink-0 text-right text-sm text-dim">
         <span className="block">{relativeDay(w.local_date, today)}</span>

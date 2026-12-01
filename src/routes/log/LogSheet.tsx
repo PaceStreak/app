@@ -17,6 +17,7 @@ import { parseDuration, parseNumber, pace, toMetres, type DistanceUnit } from ".
 import type { Workout } from "../../lib/types";
 import type { LogRequest } from "../../shell/LogContext";
 import { FeelIcon } from "./FeelIcon";
+import { t } from "../../lib/i18n";
 
 const DURATIONS = [20, 30, 45, 60, 90];
 
@@ -29,7 +30,7 @@ export function LogSheet({ request, onClose }: { request: LogRequest | null; onC
     <Sheet
       open={request !== null}
       onClose={onClose}
-      title={discipline ? undefined : "Log a session"}
+      title={discipline ? undefined : t("log.sheet.title")}
       size="md"
     >
       {request &&
@@ -75,7 +76,7 @@ function Chooser({ onPick, onClose }: { onPick: (d: string) => void; onClose: ()
     if (!last) return;
     onClose();
     const copy = await repeatWorkout(last, today);
-    toast.success("Logged again", { body: "Same session, today.", action: { label: "Undo", onClick: () => void deleteWorkout(copy.id) } });
+    toast.success(t("log.sheet.again"), { body: t("log.sheet.againBody"), action: { label: t("log.sheet.undo"), onClick: () => void deleteWorkout(copy.id) } });
   };
 
   return (
@@ -104,8 +105,8 @@ function Chooser({ onPick, onClose }: { onPick: (d: string) => void; onClose: ()
               <ArrowCounterClockwise size={20} />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block truncate font-semibold">Log again: {last.title || lib?.discipline(last.discipline)?.name || last.discipline}</span>
-              <span className="block text-sm text-dim">Same as {last.local_date === today ? "earlier today" : fmtMonthDay(last.local_date)}, logged for today</span>
+              <span className="block truncate font-semibold">{t("log.sheet.logAgain", { name: last.title || lib?.discipline(last.discipline)?.name || last.discipline })}</span>
+              <span className="block text-sm text-dim">{t("log.sheet.sameAs", { when: last.local_date === today ? t("log.sheet.earlierToday") : fmtMonthDay(last.local_date) })}</span>
             </span>
           </button>
         )}
@@ -114,8 +115,8 @@ function Chooser({ onPick, onClose }: { onPick: (d: string) => void; onClose: ()
             <Play size={20} weight="fill" />
           </span>
           <span className="flex-1">
-            <span className="block font-semibold">Start a workout</span>
-            <span className="block text-sm text-muted">Sets, reps, rest timer, PRs as they happen.</span>
+            <span className="block font-semibold">{t("log.sheet.start")}</span>
+            <span className="block text-sm text-muted">{t("log.sheet.startBody")}</span>
           </span>
         </button>
         {recentRoutines.map((r) => (
@@ -125,12 +126,12 @@ function Chooser({ onPick, onClose }: { onPick: (d: string) => void; onClose: ()
             </span>
             <span className="min-w-0 flex-1">
               <span className="block truncate font-semibold">{r.name}</span>
-              <span className="block text-sm text-dim">{r.items.length} exercises</span>
+              <span className="block text-sm text-dim">{t("log.sheet.exercises", { n: String(r.items.length) })}</span>
             </span>
           </button>
         ))}
         <button type="button" onClick={() => go("/routines")} className="btn btn-ghost w-full">
-          <ListBullets size={18} /> Routines
+          <ListBullets size={18} /> {t("log.sheet.routines")}
         </button>
         <RestToday onDone={onClose} />
       </div>
@@ -139,10 +140,10 @@ function Chooser({ onPick, onClose }: { onPick: (d: string) => void; onClose: ()
 }
 
 const REST_KINDS = [
-  { value: "rest", label: "Rest" },
-  { value: "sleep", label: "Sleep" },
-  { value: "mobility", label: "Mobility" },
-  { value: "sick", label: "Unwell" },
+  { value: "rest", label: "log.rest.rest" },
+  { value: "sleep", label: "log.rest.sleep" },
+  { value: "mobility", label: "log.rest.mobility" },
+  { value: "sick", label: "log.rest.sick" },
 ] as const;
 
 /** Log today as a rest day on purpose. It shows on the grid as a choice and
@@ -156,7 +157,7 @@ function RestToday({ onDone }: { onDone: () => void }) {
     try {
       await api(`/me/rest-days/${today}`, { method: "PUT", body: { kind } });
       await queryClient.invalidateQueries({ queryKey: ["rest-days"] });
-      toast.success("Rest day logged", { body: "It shows on your grid. Rest never costs you the streak." });
+      toast.success(t("log.rest.logged"), { body: t("log.rest.loggedBody") });
       onDone();
     } catch (err) {
       toast.error(errorText(err));
@@ -165,25 +166,25 @@ function RestToday({ onDone }: { onDone: () => void }) {
   if (!open) {
     return (
       <button type="button" onClick={() => setOpen(true)} className="btn btn-ghost w-full">
-        <Moon size={18} /> Resting today
+        <Moon size={18} /> {t("log.rest.open")}
       </button>
     );
   }
   return (
     <div className="rounded-md border border-line p-3">
-      <Segmented label="Kind of rest" value={kind} onChange={setKind} options={REST_KINDS.map((k) => ({ ...k }))} />
+      <Segmented label={t("log.rest.kind")} value={kind} onChange={setKind} options={REST_KINDS.map((k) => ({ value: k.value, label: t(k.label) }))} />
       <button type="button" className="btn btn-secondary mt-3 w-full" onClick={() => void save()}>
-        Log rest day
+        {t("log.rest.save")}
       </button>
     </div>
   );
 }
 
 const WHEN = [
-  { id: "now", label: "Now" },
-  { id: "earlier", label: "Earlier today" },
-  { id: "yesterday", label: "Yesterday" },
-  { id: "custom", label: "Pick a time" },
+  { id: "now", label: "log.when.now" },
+  { id: "earlier", label: "log.when.earlier" },
+  { id: "yesterday", label: "log.when.yesterday" },
+  { id: "custom", label: "log.when.custom" },
 ] as const;
 
 function Details({ discipline, when, prefill, onBack, onDone }: { discipline: string; when?: string; prefill?: LogRequest; onBack: () => void; onDone: () => void }) {
@@ -258,9 +259,9 @@ function Details({ discipline, when, prefill, onBack, onDone }: { discipline: st
     const saved = await saveWorkout(workout);
     haptic([12, 30, 18]);
     const week = localWeek([saved, ...(workouts ?? [])], null, today, me.profile.week_starts_on);
-    toast.success(`${d?.verb ?? "Logged"}. ${week.count} ${week.count === 1 ? "day" : "days"} this week.`, {
-      body: navigator.onLine ? undefined : "Saved on this phone. It'll sync when you're back online.",
-      action: { label: "Undo", onClick: () => void deleteWorkout(saved.id) },
+    toast.success(t("log.sheet.saved", { verb: d?.verb ?? t("log.sheet.logged"), count: week.count }), {
+      body: navigator.onLine ? undefined : t("log.sheet.offline"),
+      action: { label: t("log.sheet.undo"), onClick: () => void deleteWorkout(saved.id) },
     });
     onDone();
   };
@@ -268,7 +269,7 @@ function Details({ discipline, when, prefill, onBack, onDone }: { discipline: st
   return (
     <div className="pb-2">
       <div className="-mt-1 mb-5 flex items-center gap-3">
-        <button type="button" className="btn btn-ghost btn-icon -ml-3" onClick={onBack} aria-label="Pick a different activity">
+        <button type="button" className="btn btn-ghost btn-icon -ml-3" onClick={onBack} aria-label={t("log.sheet.back")}>
           <ArrowLeft size={20} />
         </button>
         <span className="grid size-11 place-items-center rounded-md bg-accent text-accent-ink">
@@ -288,18 +289,18 @@ function Details({ discipline, when, prefill, onBack, onDone }: { discipline: st
         >
           <Play size={20} weight="fill" className="text-accent-text" />
           <span className="flex-1 text-[0.95rem]">
-            <span className="font-semibold">Track sets as you go</span>
-            <span className="block text-sm text-dim">Or just save below - a session counts either way.</span>
+            <span className="font-semibold">{t("log.sheet.track")}</span>
+            <span className="block text-sm text-dim">{t("log.sheet.trackBody")}</span>
           </span>
         </button>
       )}
 
       <fieldset>
-        <legend className="field-label">When</legend>
+        <legend className="field-label">{t("log.sheet.when")}</legend>
         <div className="flex flex-wrap gap-2">
           {WHEN.map((o) => (
             <button key={o.id} type="button" aria-pressed={whenId === o.id} onClick={() => setWhenId(o.id)} className={`chip h-9 px-3.5 ${whenId === o.id ? "chip-accent" : ""}`}>
-              {o.label}
+              {t(o.label)}
             </button>
           ))}
         </div>
@@ -311,14 +312,14 @@ function Details({ discipline, when, prefill, onBack, onDone }: { discipline: st
             max={toLocalInput(new Date().toISOString())}
             min={toLocalInput(new Date(Date.now() - 30 * 86_400_000).toISOString())}
             onChange={(e) => setCustom(e.target.value)}
-            aria-label="Date and time"
+            aria-label={t("log.sheet.dateTime")}
           />
         )}
       </fieldset>
 
       {metrics.has("duration") && (
         <fieldset className="mt-5">
-          <legend className="field-label">How long</legend>
+          <legend className="field-label">{t("log.sheet.howLong")}</legend>
           <div className="flex flex-wrap gap-2">
             {DURATIONS.map((m) => (
               <button
@@ -331,14 +332,14 @@ function Details({ discipline, when, prefill, onBack, onDone }: { discipline: st
                 }}
                 className={`chip num h-9 px-3.5 ${minutes === m && !durationText ? "chip-accent" : ""}`}
               >
-                {m < 60 ? `${m} min` : `${m / 60} h`}
+                {m < 60 ? t("log.sheet.minutes", { n: String(m) }) : t("log.sheet.hours", { n: String(m / 60) })}
               </button>
             ))}
             <input
               className="input h-9 min-h-0 w-28 rounded-full text-sm"
-              placeholder="h:mm"
+              placeholder={t("log.sheet.durationPlaceholder")}
               inputMode="numeric"
-              aria-label="Custom duration, minutes or h:mm"
+              aria-label={t("log.sheet.duration")}
               value={durationText}
               onChange={(e) => setDurationText(e.target.value.replace(/[^\d:]/g, ""))}
             />
@@ -350,7 +351,7 @@ function Details({ discipline, when, prefill, onBack, onDone }: { discipline: st
         <div className="mt-5 grid grid-cols-2 gap-3">
           <div>
             <label className="field-label" htmlFor="log-distance">
-              Distance
+              {t("log.sheet.distance")}
             </label>
             <div className="relative">
               <input id="log-distance" className="input pr-12" inputMode="decimal" placeholder="0" value={distanceText} onChange={(e) => setDistanceText(e.target.value)} />
@@ -364,8 +365,8 @@ function Details({ discipline, when, prefill, onBack, onDone }: { discipline: st
       )}
 
       <fieldset className="mt-5">
-        <legend className="field-label">Effort</legend>
-        <div className="seg" role="group" aria-label="Effort">
+        <legend className="field-label">{t("log.sheet.effort")}</legend>
+        <div className="seg" role="group" aria-label={t("log.sheet.effort")}>
           {EFFORT.map((e) => (
             <button key={e.value} type="button" aria-pressed={effort === e.value} onClick={() => setEffort(effort === e.value ? null : e.value)}>
               {e.label}
@@ -375,7 +376,7 @@ function Details({ discipline, when, prefill, onBack, onDone }: { discipline: st
       </fieldset>
 
       <fieldset className="mt-5">
-        <legend className="field-label">How it felt</legend>
+        <legend className="field-label">{t("log.sheet.feel")}</legend>
         <div className="grid grid-cols-5 gap-2">
           {FEEL.map((f) => (
             <button
@@ -393,19 +394,19 @@ function Details({ discipline, when, prefill, onBack, onDone }: { discipline: st
       </fieldset>
 
       <div className="mt-5">
-        <label className="field-label" htmlFor="log-notes">Note</label>
-        <textarea id="log-notes" className="input min-h-20" placeholder="How did it go? Private: nobody else ever sees this." maxLength={1000} value={notes} onChange={(e) => setNotes(e.target.value)} />
+        <label className="field-label" htmlFor="log-notes">{t("log.sheet.note")}</label>
+        <textarea id="log-notes" className="input min-h-20" placeholder={t("log.sheet.notePlaceholder")} maxLength={1000} value={notes} onChange={(e) => setNotes(e.target.value)} />
       </div>
       <button type="button" className="mt-5 flex items-center gap-1.5 text-sm font-semibold text-muted" aria-expanded={more} onClick={() => setMore(!more)}>
-        <CaretDown size={14} className={`transition-transform duration-200 ${more ? "rotate-180" : ""}`} /> Title, tags, heart rate{metrics.has("elevation") ? ", elevation" : ""}
+        <CaretDown size={14} className={`transition-transform duration-200 ${more ? "rotate-180" : ""}`} /> {metrics.has("elevation") ? t("log.sheet.moreElevation") : t("log.sheet.more")}
       </button>
       {more && (
         <div className="mt-3 space-y-4">
-          <input className="input" placeholder="Title (optional)" maxLength={80} value={title} onChange={(e) => setTitle(e.target.value)} aria-label="Title" />
+          <input className="input" placeholder={t("log.sheet.titlePlaceholder")} maxLength={80} value={title} onChange={(e) => setTitle(e.target.value)} aria-label={t("log.sheet.titleLabel")} />
           {metrics.has("elevation") && (
-            <input className="input" inputMode="decimal" placeholder="Elevation gain (m)" value={elevationText} onChange={(e) => setElevationText(e.target.value)} aria-label="Elevation gain in metres" />
+            <input className="input" inputMode="decimal" placeholder={t("log.sheet.elevationPlaceholder")} value={elevationText} onChange={(e) => setElevationText(e.target.value)} aria-label={t("log.sheet.elevation")} />
           )}
-          <input className="input num" inputMode="numeric" placeholder="Average heart rate (bpm, optional)" value={avgHr} onChange={(e) => setAvgHr(e.target.value.replace(/[^\d]/g, ""))} aria-label="Average heart rate in beats per minute" />
+          <input className="input num" inputMode="numeric" placeholder={t("log.sheet.hrPlaceholder")} value={avgHr} onChange={(e) => setAvgHr(e.target.value.replace(/[^\d]/g, ""))} aria-label={t("log.sheet.hr")} />
           <TagInput value={tags} onChange={setTags} />
         </div>
       )}
@@ -415,7 +416,7 @@ function Details({ discipline, when, prefill, onBack, onDone }: { discipline: st
 
       <div className="sticky bottom-0 -mx-5 mt-6 bg-surface px-5 pt-3 pb-1">
         <button type="button" className="btn btn-primary h-14 w-full text-base" disabled={saving} onClick={save}>
-          Save {d?.name.toLowerCase() ?? "session"}
+          {t("log.sheet.save", { name: d?.name.toLowerCase() ?? t("log.sheet.session") })}
         </button>
       </div>
     </div>

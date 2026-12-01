@@ -11,6 +11,7 @@ import { HabitDaySheet } from "./HabitDaySheet";
 import { MarkerRing, MarkerSlash, MarkerX } from "./Marker";
 import { Plus } from "./phosphor";
 import { toast } from "./toast";
+import { t } from "../lib/i18n";
 
 const letter = new Intl.DateTimeFormat(undefined, { weekday: "narrow", timeZone: "UTC" });
 
@@ -54,10 +55,10 @@ export function HabitsToday({ today }: { today: string }) {
     if (next) haptic([10, 30, 14]);
     try {
       const result = await setHabitDay(h, day, next, today);
-      if (result === "queued") toast("Saved on this phone. It syncs when you're back online.");
-      else if (next) toast.success(`${h.name}: crossed off`, { action: { label: "Add a note", onClick: () => setSheet({ habit: h, day }) }, duration: 5000 });
+      if (result === "queued") toast(t("habits.day.queued"));
+      else if (next) toast.success(t("habits.today.crossed", { name: h.name }), { action: { label: t("habits.row.addNote"), onClick: () => setSheet({ habit: h, day }) }, duration: 5000 });
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "That didn't save");
+      toast.error(err instanceof Error ? err.message : t("habits.day.notSaved"));
     }
   };
 
@@ -65,11 +66,11 @@ export function HabitsToday({ today }: { today: string }) {
     <section aria-labelledby="habits-today">
       <div className="mb-2.5 flex items-baseline justify-between">
         <h2 id="habits-today" className="text-[1.15rem] font-bold">
-          This week
+          {t("habits.today.title")}
         </h2>
         {ordered.length > 0 && (
           <Link to="/habits" className="num text-sm font-semibold text-accent-text">
-            {done} of {doing.length} today
+            {t("habits.today.progress", { done: String(done), total: String(doing.length) })}
           </Link>
         )}
       </div>
@@ -79,13 +80,13 @@ export function HabitsToday({ today }: { today: string }) {
             <Plus size={20} />
           </span>
           <span>
-            <span className="block font-semibold">Add a habit to the calendar</span>
-            <span className="block text-sm text-dim">Reading, water, a language, meditation, or something you're giving up.</span>
+            <span className="block font-semibold">{t("habits.today.add")}</span>
+            <span className="block text-sm text-dim">{t("habits.today.addBody")}</span>
           </span>
         </button>
       ) : (
         <div className="card overflow-hidden">
-          <div className="board" role="grid" aria-label="This week's habits">
+          <div className="board" role="grid" aria-label={t("habits.today.grid")}>
             {days.map((d) => (
               <div key={d} role="columnheader" className="board-day !h-auto flex-col py-1.5 text-[0.68rem] leading-tight" data-today={d === today} aria-label={fmtFullDay(d)}>
                 <span className={`font-bold uppercase ${weekday(d) === 6 ? "text-accent-text" : ""}`}>{letter.format(parseDay(d))}</span>
@@ -96,7 +97,7 @@ export function HabitsToday({ today }: { today: string }) {
               ? groups.map((g) => (
                   <div key={g.category} role="rowgroup" className="col-span-full [&:not(:first-child)]:border-t [&:not(:first-child)]:border-line">
                     <p className="board-name px-3 pt-2 pb-1 text-xs font-bold tracking-wide text-dim uppercase">{categoryNames[g.category] ?? g.category}</p>
-                    <div className="board" role="grid" aria-label={`${categoryNames[g.category] ?? g.category} habits this week`}>
+                    <div className="board" role="grid" aria-label={t("habits.today.gridCategory", { category: categoryNames[g.category] ?? g.category })}>
                       {g.habits.map((h) => (
                         <BoardRow key={h.id} habit={h} days={days} today={today} onTap={tap} />
                       ))}
@@ -126,19 +127,27 @@ function BoardRow({ habit: h, days, today, onTap }: { habit: Habit; days: string
         <span className="flex min-w-0 flex-1 items-baseline justify-between gap-3">
           <span className="truncate text-[0.95rem] font-semibold">{h.name}</span>
           <span className="num shrink-0 text-xs text-dim">
-            {h.paused ? "paused" : h.kind === "quit" ? `${h.clean_run ?? 0} clean` : `${h.streak.this_week_days}/${h.streak.this_week_target}${h.streak.current ? ` · ${h.streak.current} wk` : ""}`}
+            {h.paused
+              ? t("habits.today.paused")
+              : h.kind === "quit"
+                ? t("habits.today.clean", { n: String(h.clean_run ?? 0) })
+                : `${h.streak.this_week_days}/${h.streak.this_week_target}${h.streak.current ? t("habits.today.streak", { n: String(h.streak.current) }) : ""}`}
           </span>
         </span>
       </Link>
       {days.map((d) => {
-        const future = d > today;
+        const future = today < d;
         const before = d < h.started_on;
         const amount = amounts.get(d) ?? 0;
         const ok = !future && !before && h.kind !== "quit" && isDone(h, amount);
         const partial = !ok && h.kind !== "quit" && amount > 0;
         const slipped = h.kind === "quit" && amount > 0;
         const clean = h.kind === "quit" && !future && !before && amount <= 0;
-        const label = `${h.name}, ${fmtFullDay(d)}: ${slipped ? "slipped" : ok || clean ? "done" : partial ? "part done" : future ? "to come" : "not done"}`;
+        const label = t("habits.today.cell", {
+          name: h.name,
+          date: fmtFullDay(d),
+          state: slipped ? t("habits.state.slipped") : ok || clean ? t("habits.state.done") : partial ? t("habits.state.partDone") : future ? t("habits.state.future") : t("habits.state.notDone"),
+        });
         return (
           <button key={d} type="button" className="board-day" data-today={d === today} data-future={future} data-partial={partial} disabled={future} aria-label={label} onClick={() => onTap(h, d, amount)}>
             <span className={ok || partial || slipped ? "opacity-35" : clean ? "text-ink" : ""}>{Number(d.slice(8))}</span>
