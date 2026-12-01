@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { fmtFullDay, parseDay } from "../lib/dates";
 import { useRowGestures } from "../lib/gestures";
 import { haptic } from "../lib/prefs";
-import { isDone, markerFor, progressText, setHabitDay, stepFor } from "../lib/habits";
+import { amountToday, isDone, markerFor, progressText, setHabitDay, stepFor } from "../lib/habits";
 import { MarkerRing, MarkerSlash, MarkerX } from "./Marker";
 import type { Habit } from "../lib/types";
 import { useConfirm } from "./Confirm";
@@ -25,7 +25,7 @@ export function HabitRow({ habit, today, strip = true }: { habit: Habit; today: 
   const [confirmSheet, ask] = useConfirm();
   const [busy, setBusy] = useState(false);
   const [sheetDay, setSheetDay] = useState<string | null>(null);
-  const amount = habit.today.amount;
+  const amount = amountToday(habit, today);
   const done = isDone(habit, amount);
   const measured = habit.kind === "count" || habit.kind === "duration";
 

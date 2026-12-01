@@ -214,6 +214,7 @@ export default {
   "body.weighIn.time": "Time",
   "body.weighIn.save": "Save weigh-in",
   "body.weighIn.saved": "Saved · {moment}",
+  "body.weighIn.badTime": "Pick a date and time that isn't in the future.",
   "body.weighIn.pendingTitle": "Saved on this phone, waiting for signal",
   "body.weighIn.pending": "Waiting",
   "body.weighIn.delete": "Delete the {time} weigh-in",

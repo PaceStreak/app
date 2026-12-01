@@ -55,9 +55,13 @@ export default function Profile() {
     const p = q.data;
     if (!p) return;
     if (p.relationship?.blocked) {
-      await api(`/people/${handle}/block`, { method: "DELETE" });
-      toast(t("social.profile.unblocked"));
-      void q.refetch();
+      try {
+        await api(`/people/${handle}/block`, { method: "DELETE" });
+        toast(t("social.profile.unblocked"));
+        void q.refetch();
+      } catch (err) {
+        toast.error(errorText(err));
+      }
       return;
     }
     if (!(await ask({ title: t("social.profile.blockTitle", { name: personName(p) }), body: t("social.profile.blockBody"), confirm: t("social.profile.block"), danger: true }))) return;
@@ -72,9 +76,13 @@ export default function Profile() {
 
   const removeFollower = async () => {
     setMenu(false);
-    await api(`/people/${handle}/follower`, { method: "DELETE" });
-    toast(t("social.profile.removed"));
-    void q.refetch();
+    try {
+      await api(`/people/${handle}/follower`, { method: "DELETE" });
+      toast(t("social.profile.removed"));
+      void q.refetch();
+    } catch (err) {
+      toast.error(errorText(err));
+    }
   };
 
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;

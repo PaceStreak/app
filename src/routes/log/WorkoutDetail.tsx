@@ -8,7 +8,7 @@ import { toast } from "../../components/toast";
 import { Banner, PageHeader } from "../../components/ui";
 import { workoutTitle } from "../../components/WorkoutRow";
 import { api } from "../../lib/api";
-import { fmtFullDay, localToday, timeOfDay } from "../../lib/dates";
+import { currentDay, fmtFullDay, timeOfDay } from "../../lib/dates";
 import { getWorkout, onWorkoutsChanged } from "../../lib/db";
 import { useGear, useLibrary, useStats, useWorkouts } from "../../lib/queries";
 import { useMe } from "../../lib/session";
@@ -72,7 +72,7 @@ export default function WorkoutDetail() {
 
   const order = exerciseOrder(w);
   const volume = volumeKg(w);
-  const today = stats.data?.today ?? localToday(me.profile.timezone);
+  const today = currentDay(stats.data?.today, me.profile.timezone);
   const week = localWeek(all ?? [], stats.data?.chains[0] ?? null, today, me.profile.week_starts_on);
   const target = stats.data?.chains[0]?.this_week_target ?? 3;
 

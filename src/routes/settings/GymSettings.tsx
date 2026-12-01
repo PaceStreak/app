@@ -54,9 +54,13 @@ export function GymSettings() {
 
   const remove = async (g: Gym) => {
     if (!(await ask({ title: t("settings.gyms.deleteAsk", { name: g.name }), body: t("settings.gyms.deleteAskBody"), confirm: t("settings.delete"), danger: true }))) return;
-    await api(`/gyms/${g.id}`, { method: "DELETE" });
-    setDraft(null);
-    await queryClient.invalidateQueries({ queryKey: ["gyms"] });
+    try {
+      await api(`/gyms/${g.id}`, { method: "DELETE" });
+      setDraft(null);
+      await queryClient.invalidateQueries({ queryKey: ["gyms"] });
+    } catch (err) {
+      toast.error(errorText(err));
+    }
   };
 
   const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);

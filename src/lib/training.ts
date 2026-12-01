@@ -20,6 +20,23 @@ export const EFFORT = [
   { value: 9, get label() { return t("library.training.effort.allOut"); } },
 ] as const;
 
+/**
+ * A session's sets as the exercises it was done in, in order. One entry per
+ * slot (position), not per exercise: bench, squat, bench again is three
+ * entries, and editing the session must not fold the second bench into the
+ * first.
+ */
+export function setsBySlot<S extends { exercise_id: string; position: number; set_index: number }>(sets: readonly S[]): { exercise_id: string; sets: S[] }[] {
+  const slots = new Map<string, { exercise_id: string; sets: S[] }>();
+  for (const s of [...sets].sort((a, b) => a.position - b.position || a.set_index - b.set_index)) {
+    const key = `${s.position}:${s.exercise_id}`;
+    const slot = slots.get(key) ?? { exercise_id: s.exercise_id, sets: [] };
+    slot.sets.push(s);
+    slots.set(key, slot);
+  }
+  return [...slots.values()];
+}
+
 export function blankWorkout(id: string, discipline: string, startedAt = new Date()): Workout {
   return {
     id,

@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { addDays, fmtFullDay, parseDay, weekday, weekStart } from "../lib/dates";
-import { isDone, markerFor, orderForToday, partOfDay, setHabitDay } from "../lib/habits";
+import { amountToday, isDone, markerFor, orderForToday, partOfDay, setHabitDay } from "../lib/habits";
 import { haptic } from "../lib/prefs";
 import { useHabitCatalog, useHabits } from "../lib/queries";
 import { useMe } from "../lib/session";
@@ -118,7 +118,7 @@ export function HabitsToday({ today }: { today: string }) {
 
 function BoardRow({ habit: h, days, today, onTap }: { habit: Habit; days: string[]; today: string; onTap: (h: Habit, day: string, amount: number) => void }) {
   const amounts = new Map((h.recent ?? []).map((d) => [d.date, d.amount]));
-  amounts.set(today, h.today.amount);
+  amounts.set(today, amountToday(h, today));
   const tone = markerFor(h.category);
   return (
     <>

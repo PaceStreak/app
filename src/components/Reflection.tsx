@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { api } from "../lib/api";
+import { api, errorText } from "../lib/api";
 import { fmtMonthDay } from "../lib/dates";
 import { queryClient } from "../lib/queries";
 import { sendOrQueue } from "../lib/requests";
@@ -32,12 +32,16 @@ export function ReflectionBox({ week }: { week: string }) {
   const dirty = wentWell !== (saved?.went_well ?? "") || change !== (saved?.change ?? "");
 
   const save = async () => {
-    const result = await sendOrQueue(`/reflections/${week}`, "PUT", { went_well: wentWell, change });
-    queryClient.setQueryData<Reflection[]>(["reflections"], (old) => {
-      const rest = (old ?? []).filter((r) => r.week_start !== week);
-      return wentWell.trim() || change.trim() ? [{ week_start: week, went_well: wentWell.trim() || null, change: change.trim() || null }, ...rest].sort((a, b) => (a.week_start < b.week_start ? 1 : -1)) : rest;
-    });
-    toast.success(result === "queued" ? t("review.reflect.queued") : t("review.reflect.saved"));
+    try {
+      const result = await sendOrQueue(`/reflections/${week}`, "PUT", { went_well: wentWell, change });
+      queryClient.setQueryData<Reflection[]>(["reflections"], (old) => {
+        const rest = (old ?? []).filter((r) => r.week_start !== week);
+        return wentWell.trim() || change.trim() ? [{ week_start: week, went_well: wentWell.trim() || null, change: change.trim() || null }, ...rest].sort((a, b) => (a.week_start < b.week_start ? 1 : -1)) : rest;
+      });
+      toast.success(result === "queued" ? t("review.reflect.queued") : t("review.reflect.saved"));
+    } catch (err) {
+      toast.error(errorText(err));
+    }
   };
 
   return (

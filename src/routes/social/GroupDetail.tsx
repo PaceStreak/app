@@ -109,9 +109,13 @@ export default function GroupDetail() {
   const remove = async () => {
     setMenu(false);
     if (!(await ask({ title: t("social.group.deleteTitle", { name: group?.name ?? "" }), body: t("social.group.deleteBody"), confirm: t("social.group.delete"), danger: true }))) return;
-    await api(`/groups/${id}`, { method: "DELETE" });
-    await queryClient.invalidateQueries({ queryKey: ["groups"] });
-    navigate("/groups", { replace: true });
+    try {
+      await api(`/groups/${id}`, { method: "DELETE" });
+      await queryClient.invalidateQueries({ queryKey: ["groups"] });
+      navigate("/groups", { replace: true });
+    } catch (err) {
+      toast.error(errorText(err));
+    }
   };
 
   return (

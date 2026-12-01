@@ -36,9 +36,9 @@ import { queryClient, useExerciseNotes, useGyms, useLibrary, useRoutines, useWor
 import { sendOrQueue } from "../../lib/requests";
 import { useMe } from "../../lib/session";
 import { saveWorkout } from "../../lib/sync";
-import { EFFORT, FEEL, adjustRoutineItems, blankWorkout, parseShorthand, sessionTops, suggestNext, volumeNudge, warmupSets } from "../../lib/training";
+import { EFFORT, FEEL, adjustRoutineItems, blankWorkout, parseShorthand, sessionTops, setsBySlot, suggestNext, volumeNudge, warmupSets } from "../../lib/training";
 import type { BlockWeek, Exercise, SetKind, TrainingBlock, Workout, WorkoutSet } from "../../lib/types";
-import { clock, e1rm, fromKg, parseDuration, parseNumber, toKg, weight as fmtWeight, type WeightUnit } from "../../lib/units";
+import { clock, e1rm, fromKg, parseDuration, parseNumber, toKg, weight as fmtWeight, weightField, type WeightUnit } from "../../lib/units";
 import { FeelIcon } from "./FeelIcon";
 import { t, type MessageKey } from "../../lib/i18n";
 
@@ -110,23 +110,23 @@ const blankSet = (from?: DraftSet): DraftSet => ({
 });
 
 function fromWorkout(w: Workout, unit: WeightUnit): Draft {
-  const byExercise = new Map<string, DraftExercise>();
-  for (const s of [...w.sets].sort((a, b) => a.position - b.position || a.set_index - b.set_index)) {
-    const ex =
-      byExercise.get(s.exercise_id) ??
-      ({ key: uuid(), exercise_id: s.exercise_id, rest_sec: 90, reps_min: null, reps_max: null, target_rpe: null, note: null, sets: [] } as DraftExercise);
-    if (s.superset != null) ex.superset = s.superset;
-    ex.sets.push({
-      key: uuid(),
-      kind: s.kind,
-      weight: s.weight_kg != null ? fmtWeight(s.weight_kg, unit, false) : "",
-      reps: s.reps != null ? String(s.reps) : "",
-      rpe: s.rpe,
-      time: s.duration_sec != null ? String(s.duration_sec) : "",
-      done: s.completed,
-    });
-    byExercise.set(s.exercise_id, ex);
-  }
+  const exercises = setsBySlot(w.sets).map(({ exercise_id, sets }) => {
+    const ex = { key: uuid(), exercise_id, rest_sec: 90, reps_min: null, reps_max: null, target_rpe: null, note: null, sets: [] } as DraftExercise;
+    for (const s of sets) {
+      if (s.superset != null) ex.superset = s.superset;
+      ex.sets.push({
+        key: uuid(),
+        kind: s.kind,
+        // Exact, not rounded to a plate: 61.25 kg must not become 61.5 on an edit.
+        weight: s.weight_kg != null ? weightField(s.weight_kg, unit) : "",
+        reps: s.reps != null ? String(s.reps) : "",
+        rpe: s.rpe,
+        time: s.duration_sec != null ? String(s.duration_sec) : "",
+        done: s.completed,
+      });
+    }
+    return ex;
+  });
   return {
     id: w.id,
     started_at: w.started_at,
@@ -142,7 +142,7 @@ function fromWorkout(w: Workout, unit: WeightUnit): Draft {
     soreness: w.soreness ?? null,
     pump: w.pump ?? null,
     duration_sec: w.duration_sec,
-    exercises: [...byExercise.values()],
+    exercises,
   };
 }
 
@@ -851,11 +851,11 @@ function ExerciseBlock({
       if (!s.weight && suggestion.weight_kg && loadType === "weight") patch.weight = fmtWeight(suggestion.weight_kg, unit, false);
       if (!s.reps && suggestion.reps != null && loadType !== "time") patch.reps = String(suggestion.reps);
     }
-    if (!s.weight && !patch.weight && ghost?.weight_kg != null && loadType !== "bodyweight" && loadType !== "time") patch.weight = fmtWeight(ghost.weight_kg, unit, false);
+    if (!s.weight && !patch.weight && ghost?.weight_kg != null && loadType !== "bodyweight" && loadType !== "time") patch.weight = weightField(ghost.weight_kg, unit);
     if (!s.reps && !patch.reps && ghost?.reps != null) patch.reps = String(ghost.reps);
     // No history: the routine's own targets stand in for last time.
     if (!ghost && s.kind !== "warmup") {
-      if (!s.weight && ex.target_kg != null && loadType === "weight") patch.weight = fmtWeight(ex.target_kg, unit, false);
+      if (!s.weight && ex.target_kg != null && loadType === "weight") patch.weight = weightField(ex.target_kg, unit);
       const reps = ex.reps_max ?? ex.reps_min;
       if (!s.reps && reps != null && loadType !== "time") patch.reps = String(reps);
     }
@@ -981,7 +981,7 @@ function ExerciseBlock({
                   <input
                     className="set-input num"
                     inputMode="decimal"
-                    placeholder={ghost?.weight_kg != null ? fmtWeight(ghost.weight_kg, unit, false) : ex.target_kg != null && s.kind !== "warmup" ? fmtWeight(ex.target_kg, unit, false) : "0"}
+                    placeholder={ghost?.weight_kg != null ? weightField(ghost.weight_kg, unit) : ex.target_kg != null && s.kind !== "warmup" ? weightField(ex.target_kg, unit) : "0"}
                     value={s.weight}
                     onChange={(e) => setSet(s.key, { weight: e.target.value.replace(/[^\d.,]/g, "") })}
                     aria-label={t("log.live.setWeight", { n: String(i + 1), unit })}

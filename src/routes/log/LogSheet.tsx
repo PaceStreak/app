@@ -6,7 +6,7 @@ import { Sheet } from "../../components/Sheet";
 import { toast } from "../../components/toast";
 import { Segmented } from "../../components/ui";
 import { api, errorText } from "../../lib/api";
-import { fmtMonthDay, localDateOf, localToday, toLocalInput, uuid } from "../../lib/dates";
+import { addDays, fmtMonthDay, instantFromInput, localDateOf, localToday, toLocalInput, uuid, zonedTime } from "../../lib/dates";
 import { haptic } from "../../lib/prefs";
 import { queryClient, useGear, useLibrary, useRoutines, useWorkouts } from "../../lib/queries";
 import { useMe } from "../../lib/session";
@@ -223,22 +223,21 @@ function Details({ discipline, when, prefill, onBack, onDone }: { discipline: st
     return v != null && v > 0 ? toMetres(v, distanceUnit) : null;
   })();
 
-  const startedAt = (): Date => {
+  const startedAt = (): Date | null => {
     const now = Date.now();
     const back = durationSec ? durationSec * 1000 : 0;
     if (whenId === "earlier") return new Date(now - Math.max(back, 2 * 3600_000));
-    if (whenId === "yesterday") {
-      const y = new Date(now - 86_400_000);
-      y.setHours(18, 0, 0, 0);
-      return y;
-    }
-    if (whenId === "custom") return new Date(custom);
+    if (whenId === "yesterday") return zonedTime(addDays(today, -1), 18, me.profile.timezone);
+    if (whenId === "custom") return instantFromInput(custom);
     return new Date(now - back);
   };
 
   const save = async () => {
-    setSaving(true);
     const start = startedAt();
+    // A cleared or future custom time: say so, rather than throw with the
+    // button stuck disabled.
+    if (!start) return void toast.error(t("log.sheet.badTime"));
+    setSaving(true);
     const workout: Workout = {
       ...blankWorkout(uuid(), discipline, start),
       local_date: localDateOf(start, me.profile.timezone),

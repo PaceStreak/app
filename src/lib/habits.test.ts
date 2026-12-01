@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isDone, moveItem, orderForToday, orderGroups, partOfDay, progressText, skillProjection, stepFor } from "./habits";
+import { amountToday, focusElapsed, isDone, moveItem, orderForToday, orderGroups, partOfDay, progressText, skillProjection, stepFor } from "./habits";
 import type { Habit } from "./types";
 
 const h = (over: Partial<Habit>) => ({ id: "x", kind: "check", daily_goal: null, unit: null, time_of_day: "anytime", position: 0, today: { amount: 0, done: false }, ...over }) as Habit;
@@ -63,5 +63,31 @@ describe("reordering", () => {
       ["evening", ["e1"]],
       ["quit", ["q"]],
     ]);
+  });
+});
+
+describe("amountToday", () => {
+  const recent = (last: string, amount: number) => [{ date: "2026-11-29", amount: 0 }, { date: last, amount }];
+  it("is the server's today when the copy is from today", () => {
+    expect(amountToday({ today: { amount: 4, done: false }, recent: recent("2026-11-30", 4) }, "2026-11-30")).toBe(4);
+  });
+  it("is 0, not yesterday's amount, for a copy kept from before midnight", () => {
+    // Yesterday's 6 glasses used to show on today's row, and + saved 7 for today.
+    expect(amountToday({ today: { amount: 6, done: true }, recent: recent("2026-11-30", 6) }, "2026-12-01")).toBe(0);
+  });
+  it("falls back to today when there are no recent days", () => {
+    expect(amountToday({ today: { amount: 2, done: false } }, "2026-12-01")).toBe(2);
+  });
+});
+
+describe("focusElapsed", () => {
+  it("counts nothing, not minus the wait, when Start is newer than the last tick", () => {
+    // Opened at 0, Start pressed five minutes later: the old sum showed -5:00.
+    expect(focusElapsed({ startedAt: 300_000, banked: 0 }, 0)).toBe(0);
+    expect(focusElapsed({ startedAt: 300_000, banked: 60_000 }, 0)).toBe(60_000);
+  });
+  it("adds the running stretch to what was banked", () => {
+    expect(focusElapsed({ startedAt: 1_000, banked: 60_000 }, 61_000)).toBe(120_000);
+    expect(focusElapsed({ startedAt: null, banked: 60_000 }, 999_999)).toBe(60_000);
   });
 });

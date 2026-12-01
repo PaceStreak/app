@@ -40,6 +40,28 @@ export function isDone(h: Pick<Habit, "kind" | "daily_goal">, amount: number): b
   return amount >= (h.daily_goal ?? 1);
 }
 
+/**
+ * Today's amount. `h.today` is the server's today when the list was fetched;
+ * a copy kept from before midnight (offline, or before the refetch lands)
+ * carries yesterday's amount there, and + on today's row added to it. The
+ * seven `recent` days end on the day the copy was made, so that tells.
+ */
+export function amountToday(h: Pick<Habit, "today" | "recent">, today: string): number {
+  const recent = h.recent ?? [];
+  const last = recent[recent.length - 1];
+  if (!last || last.date === today) return h.today.amount;
+  return recent.find((d) => d.date === today)?.amount ?? 0;
+}
+
+/**
+ * A focus timer's running total. `now` is the last tick, which is stale the
+ * moment Start is pressed (the clock isn't ticking while stopped), so a
+ * start later than it counts as no time yet rather than minus the wait.
+ */
+export function focusElapsed(s: { startedAt: number | null; banked: number }, now: number): number {
+  return s.banked + (s.startedAt != null ? Math.max(0, now - s.startedAt) : 0);
+}
+
 /** "3 / 6 glasses", "12 / 20 min", or nothing for a check. */
 export function progressText(h: Pick<Habit, "kind" | "daily_goal" | "unit">, amount: number): string | null {
   if (h.kind !== "count" && h.kind !== "duration") return null;
@@ -78,6 +100,7 @@ export async function setHabitDay(habit: Habit, day: string, amount: number, tod
   if (day === today && before && allDoneToday(queryClient.getQueryData<Habit[]>(["habits"]) ?? []) && !allDoneToday(before)) {
     toast.celebrate(t("habits.allDone.title"), { body: t("habits.allDone.body") });
   }
+  const beforeDetail = queryClient.getQueryData<Habit>(["habit", habit.id]);
   queryClient.setQueryData<Habit>(["habit", habit.id], (old) => {
     if (!old) return old;
     const prev = (old.days ?? []).find((d) => d.date === day);
@@ -87,7 +110,16 @@ export async function setHabitDay(habit: Habit, day: string, amount: number, tod
     days.sort((a, b) => (a.date < b.date ? -1 : 1));
     return { ...old, days, today: day === today ? { amount, done: isDone(old, amount) } : old.today };
   });
-  const result = await sendOrQueue(`/habits/${habit.id}/days/${day}`, "PUT", note === undefined ? { amount } : { amount, note: note ?? "" });
+  let result: "sent" | "queued";
+  try {
+    result = await sendOrQueue(`/habits/${habit.id}/days/${day}`, "PUT", note === undefined ? { amount } : { amount, note: note ?? "" });
+  } catch (err) {
+    // Refused (a 4xx, a 5xx): it isn't saved, so stop showing it as if it were.
+    queryClient.setQueryData(["habits"], before);
+    queryClient.setQueryData(["habit", habit.id], beforeDetail);
+    for (const key of ["habits", "habit"]) void queryClient.invalidateQueries({ queryKey: [key] });
+    throw err;
+  }
   if (result === "sent") {
     for (const key of ["habits", "habit", "stats"]) void queryClient.invalidateQueries({ queryKey: [key] });
   }

@@ -111,8 +111,12 @@ export function BlockCard() {
     }
   };
   const end = async (id: string) => {
-    await api(`/blocks/${id}/end`, { method: "POST" });
-    await refresh();
+    try {
+      await api(`/blocks/${id}/end`, { method: "POST" });
+      await refresh();
+    } catch (err) {
+      toast.error(errorText(err));
+    }
   };
 
   const b = q.data;

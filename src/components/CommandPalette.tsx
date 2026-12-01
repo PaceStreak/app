@@ -5,7 +5,7 @@ import { Sheet } from "./Sheet";
 import { toast } from "./toast";
 import { errorText } from "../lib/api";
 import { localToday } from "../lib/dates";
-import { isDone, setHabitDay } from "../lib/habits";
+import { amountToday, isDone, setHabitDay } from "../lib/habits";
 import { useHabits } from "../lib/queries";
 import { SEARCH_KIND, useSearch } from "../lib/search";
 import { useMe } from "../lib/session";
@@ -177,7 +177,7 @@ function Palette({ onClose, onHelp }: { onClose: () => void; onHelp: () => void 
           }
           const goal = h.kind === "check" ? 1 : (h.daily_goal ?? 1);
           try {
-            await setHabitDay(h, today, Math.max(goal, h.today.amount), today);
+            await setHabitDay(h, today, Math.max(goal, amountToday(h, today)), today);
             if (isDone(h, goal)) toast.success(t("palette.ticked", { name: h.name }));
           } catch (err) {
             toast.error(errorText(err));
