@@ -69,7 +69,9 @@ interface Schema extends DBSchema {
 let dbPromise: Promise<IDBPDatabase<Schema>> | null = null;
 
 export function db() {
-  dbPromise ??= openDB<Schema>("pacestreak", 3, {
+  // Some browsers throw from open() itself (storage disabled, old private
+  // modes): start it in a promise so that is a rejection like any other.
+  dbPromise ??= Promise.resolve().then(() => openDB<Schema>("pacestreak", 3, {
     upgrade(database, oldVersion) {
       if (oldVersion < 1) {
         const workouts = database.createObjectStore("workouts", { keyPath: "id" });
@@ -85,6 +87,24 @@ export function db() {
         database.createObjectStore("parked", { keyPath: "user_id" });
       }
     },
+    // A newer build, open in another tab, needs to upgrade the database. An
+    // open connection blocks that upgrade, and every read and write in the
+    // new tab hangs until it closes - sign-out included. This tab's code is
+    // the old one anyway: let go and reload into the new build.
+    blocking(_current, _next, event) {
+      (event.target as IDBDatabase).close();
+      dbPromise = null;
+      location.reload();
+    },
+    // The browser closed the connection (storage cleared, a crashed backing
+    // store). Open a new one next time instead of failing until a reload.
+    terminated() {
+      dbPromise = null;
+    },
+  })).catch((err: unknown) => {
+    // Not cached: a failure to open can be transient.
+    dbPromise = null;
+    throw err;
   });
   return dbPromise;
 }
