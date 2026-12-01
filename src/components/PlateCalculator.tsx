@@ -3,6 +3,7 @@ import { PLATES_KG, PLATES_LB, loadedTotal, platesFor } from "../lib/training";
 import { usePersistentState } from "../lib/persist";
 import { parseNumber, type WeightUnit } from "../lib/units";
 import { Segmented } from "./ui";
+import { t } from "../lib/i18n";
 
 type Mode = "load" | "target";
 
@@ -38,7 +39,7 @@ export function PlateCalculator({
   const [bar, setBar] = usePersistentState<number>(`bar.${unit}.${barKey}`, gymBar ?? standardBar);
   const [mode, setMode] = usePersistentState<Mode>("plates.mode", "load", ["load", "target"]);
   // A gym's own plates when there is one; a full commercial set otherwise.
-  const available = gymPlates?.length ? [...gymPlates].sort((a, b) => b - a) : unit === "kg" ? PLATES_KG : PLATES_LB;
+  const available = gymPlates?.length ? [...gymPlates].sort((a, b) => { return b - a; }) : unit === "kg" ? PLATES_KG : PLATES_LB;
   const heaviest = available[0];
 
   // Open on whatever the set already says, so the bar shows what's loaded.
@@ -46,8 +47,8 @@ export function PlateCalculator({
   const [target, setTarget] = useState(initial ? String(initial) : unit === "kg" ? "100" : "225");
   const [customBar, setCustomBar] = useState("");
 
-  const t = parseNumber(target) ?? 0;
-  const fromTarget = platesFor(t, bar, available);
+  const targetValue = parseNumber(target) ?? 0;
+  const fromTarget = platesFor(targetValue, bar, available);
   const shown = mode === "load" ? side : fromTarget.plates;
   const total = loadedTotal(bar, side);
   const bars = [...new Set([bar, ...(gymBar ? [gymBar] : []), ...(unit === "kg" ? [20, 15, 10, 25] : [45, 35, 25, 55])])];
@@ -55,29 +56,29 @@ export function PlateCalculator({
   return (
     <div>
       <Segmented
-        label="Calculator"
+        label={t("library.plates.label")}
         value={mode}
         onChange={setMode}
         options={[
-          { value: "load", label: "Load the bar" },
-          { value: "target", label: "From a total" },
+          { value: "load", label: t("library.plates.load") },
+          { value: "target", label: t("library.plates.target") },
         ]}
       />
 
       <div className="mt-4">
-        <span className="field-label">Bar ({unit})</span>
+        <span className="field-label">{t("library.plates.bar", { unit })}</span>
         <div className="flex flex-wrap gap-2">
           {bars.map((b) => (
             <button key={b} type="button" aria-pressed={bar === b} className={`chip h-9 num ${bar === b ? "chip-accent" : ""}`} onClick={() => setBar(b)}>
               {b}
-              {b === gymBar && gymName ? <span className="text-dim"> · gym</span> : null}
+              {b === gymBar && gymName ? <span className="text-dim">{t("library.plates.gymBar")}</span> : null}
             </button>
           ))}
           <input
             className="input h-9 w-24 num"
             inputMode="decimal"
-            placeholder="Other"
-            aria-label={`Other bar weight in ${unit}`}
+            placeholder={t("library.plates.other")}
+            aria-label={t("library.plates.otherLabel", { unit })}
             value={customBar}
             onChange={(e) => setCustomBar(e.target.value)}
             onBlur={() => {
@@ -92,7 +93,7 @@ export function PlateCalculator({
 
       {mode === "target" && (
         <div className="mt-4">
-          <label className="field-label" htmlFor="pc-target">Target ({unit})</label>
+          <label className="field-label" htmlFor="pc-target">{t("library.plates.targetLabel", { unit })}</label>
           <input id="pc-target" className="input num text-lg" inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} />
         </div>
       )}
@@ -111,7 +112,7 @@ export function PlateCalculator({
               className="plate"
               data-heavy={p >= heaviest * 0.75}
               style={{ height: `${36 + (p / heaviest) * 64}%` }}
-              aria-label={`Remove a ${p} ${unit} plate`}
+              aria-label={t("library.plates.remove", { plate: String(p), unit })}
               onClick={() => setSide((s) => s.filter((_, j) => j !== i))}
             />
           ) : (
@@ -123,36 +124,38 @@ export function PlateCalculator({
 
       {mode === "load" ? (
         <>
-          <p className="mt-4 text-center text-sm text-dim">Tap a plate to add it to each side</p>
+          <p className="mt-4 text-center text-sm text-dim">{t("library.plates.tap")}</p>
           <div className="mt-2 flex flex-wrap justify-center gap-2">
             {available.map((p) => (
-              <button key={p} type="button" className="chip h-10 min-w-12 num" aria-label={`Add ${p} ${unit} to each side`} onClick={() => setSide((s) => [...s, p].sort((a, b) => b - a))}>
+              <button key={p} type="button" className="chip h-10 min-w-12 num" aria-label={t("library.plates.add", { plate: String(p), unit })} onClick={() => setSide((s) => [...s, p].sort((a, b) => b - a))}>
                 {p}
               </button>
             ))}
             <button type="button" className="chip h-10" disabled={!side.length} onClick={() => setSide([])}>
-              Clear
+              {t("library.plates.clear")}
             </button>
           </div>
           <p className="mt-5 text-center text-sm text-dim">
-            {side.length ? `${bar} bar + 2 × (${side.join(" + ")})` : "Just the bar"}
+            {side.length ? t("library.plates.sum", { bar: String(bar), plates: side.join(" + ") }) : t("library.plates.justBar")}
           </p>
           <p className="num text-center text-4xl font-semibold" aria-live="polite">
             {total} <span className="text-xl text-muted">{unit}</span>
           </p>
           {onUse && (
             <button type="button" className="btn btn-primary mt-5 w-full" onClick={() => onUse(total)}>
-              Use {total} {unit}
+              {t("library.plates.use", { total: String(total), unit })}
             </button>
           )}
         </>
       ) : (
         <>
-          <p className="mt-4 text-center text-sm text-dim">Each side</p>
-          <p className="num text-center text-xl font-semibold">{shown.length ? shown.join(" + ") : t <= bar ? "Just the bar" : "No plates"}</p>
+          <p className="mt-4 text-center text-sm text-dim">{t("library.plates.eachSide")}</p>
+          <p className="num text-center text-xl font-semibold">{shown.length ? shown.join(" + ") : targetValue <= bar ? t("library.plates.justBar") : t("library.plates.none")}</p>
           {fromTarget.remainder > 0 && (
             <p className="mt-2 text-center text-sm text-flame-text">
-              {fromTarget.remainder} {unit} short with {gymName ? `the plates at ${gymName}` : "standard plates"}. Closest: {t - fromTarget.remainder} {unit}.
+              {gymName
+                ? t("library.plates.shortGym", { short: String(fromTarget.remainder), unit, gym: gymName, closest: String(targetValue - fromTarget.remainder) })
+                : t("library.plates.short", { short: String(fromTarget.remainder), unit, closest: String(targetValue - fromTarget.remainder) })}
             </p>
           )}
         </>

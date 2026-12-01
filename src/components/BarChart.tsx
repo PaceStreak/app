@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { t } from "../lib/i18n";
 
 export interface Bar {
   key: string;
@@ -37,7 +38,7 @@ export function BarChart({
     <figure className="m-0">
       <div className="mb-1 flex justify-end">
         <button type="button" className="chart-toggle" aria-pressed={asTable} onClick={() => setAsTable(!asTable)}>
-          {asTable ? "Chart" : "Table"}
+          {asTable ? t("charts.chart") : t("charts.table")}
         </button>
       </div>
       {!asTable && (
@@ -81,8 +82,8 @@ export function BarChart({
         <caption className={asTable ? "sr-only" : undefined}>{title}</caption>
         <thead className={asTable ? undefined : "sr-only"}>
           <tr>
-            <th scope="col">When</th>
-            <th scope="col">Value</th>
+            <th scope="col">{t("charts.bar.when")}</th>
+            <th scope="col">{t("charts.bar.value")}</th>
           </tr>
         </thead>
         <tbody>

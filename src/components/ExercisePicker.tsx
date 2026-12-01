@@ -5,12 +5,13 @@ import { CustomExerciseForm } from "./CustomExerciseForm";
 import { useGyms, useLibrary, useWorkouts } from "../lib/queries";
 import { fuzzyMatch, substitutes } from "../lib/training";
 import type { Exercise } from "../lib/types";
+import { t } from "../lib/i18n";
 
 export function ExercisePicker({
   open,
   onClose,
   onPick,
-  title = "Add exercise",
+  title = t("library.picker.title"),
   similarTo,
   gymId,
 }: {
@@ -86,7 +87,7 @@ export function ExercisePicker({
         <span className="min-w-0 flex-1">
           <span className="block truncate font-medium">
             {e.name}
-            {e.custom && <span className="chip ml-2 h-5 px-1.5 text-[0.7rem]">Yours</span>}
+            {e.custom && <span className="chip ml-2 h-5 px-1.5 text-[0.7rem]">{t("library.exercises.yours")}</span>}
           </span>
           <span className="block truncate text-sm text-dim">
             {e.primary.map((m) => lib?.lib.muscles[m] ?? m).join(", ")} · {lib?.lib.equipment[e.equipment] ?? e.equipment}
@@ -103,16 +104,16 @@ export function ExercisePicker({
         <div className="sticky top-0 z-10 -mx-5 bg-surface px-5 pb-3">
           <div className="relative">
             <MagnifyingGlass size={18} className="absolute top-1/2 left-4 -translate-y-1/2 text-dim" />
-            <input className="input pl-11" placeholder="Search exercises or muscles" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search exercises" />
+            <input className="input pl-11" placeholder={t("library.picker.search")} value={q} onChange={(e) => setQ(e.target.value)} aria-label={t("library.exercises.searchLabel")} />
           </div>
           <div className="-mx-5 mt-3 flex gap-2 overflow-x-auto px-5 pb-1">
             {gym && gym.equipment.length > 0 && (
               <button type="button" aria-pressed={atGym} className={`chip h-8 whitespace-nowrap ${atGym ? "chip-accent" : ""}`} onClick={() => setAtGym(!atGym)}>
-                At {gym.name}
+                {t("library.picker.atGym", { gym: gym.name })}
               </button>
             )}
             <button type="button" className={`chip h-8 ${pattern === null ? "chip-accent" : ""}`} onClick={() => setPattern(null)}>
-              All
+              {t("library.picker.all")}
             </button>
             {Object.entries(lib?.lib.patterns ?? {}).map(([id, name]) => (
               <button key={id} type="button" className={`chip h-8 ${pattern === id ? "chip-accent" : ""}`} onClick={() => setPattern(pattern === id ? null : id)}>
@@ -123,27 +124,32 @@ export function ExercisePicker({
         </div>
         {showSimilar && (
           <>
-            <h3 className="mt-1 text-xs font-semibold tracking-wide text-dim uppercase">Similar</h3>
-            <ul className="divide-y divide-line" aria-label="Similar exercises">
+            <h3 className="mt-1 text-xs font-semibold tracking-wide text-dim uppercase">{t("library.picker.similar")}</h3>
+            <ul className="divide-y divide-line" aria-label={t("library.picker.similarLabel")}>
               {similar.map(row)}
             </ul>
-            <h3 className="mt-4 text-xs font-semibold tracking-wide text-dim uppercase">Everything</h3>
+            <h3 className="mt-4 text-xs font-semibold tracking-wide text-dim uppercase">{t("library.picker.everything")}</h3>
           </>
         )}
         <ul className="divide-y divide-line">{results.map(row)}</ul>
         {results.length === 0 && (
           <p className="py-8 text-center text-muted">
-            Nothing matches{q ? ` "${q}"` : ""}
-            {gymFilter ? ` at ${gym!.name}` : ""}.
+            {q
+              ? gymFilter
+                ? t("library.picker.noMatchQueryGym", { query: q, gym: gym!.name })
+                : t("library.picker.noMatchQuery", { query: q })
+              : gymFilter
+                ? t("library.picker.noMatchGym", { gym: gym!.name })
+                : t("library.picker.noMatch")}
             {gymFilter && (
               <button type="button" className="ml-1 underline" onClick={() => setAtGym(false)}>
-                Show everything
+                {t("library.picker.showAll")}
               </button>
             )}
           </p>
         )}
         <button type="button" className="btn btn-secondary mt-4 w-full" onClick={() => setCreating(true)}>
-          <Plus size={18} /> Create your own{q ? `: "${q}"` : ""}
+          <Plus size={18} /> {q ? t("library.picker.createNamed", { query: q }) : t("library.picker.create")}
         </button>
       </Sheet>
       <CustomExerciseForm

@@ -13,16 +13,17 @@ import { WEEKDAYS_LONG, fmtMonthDay } from "../../lib/dates";
 import { queryClient, useLibrary, useRoutines } from "../../lib/queries";
 import { useMe } from "../../lib/session";
 import type { Plan, PlanSession } from "../../lib/types";
-import { plural } from "../../lib/units";
 import { useLog } from "../../shell/LogContext";
+import { t, type MessageKey } from "../../lib/i18n";
+import { rich } from "../../lib/i18n-rich";
 
 type Editing = { week: number; index: number | null; session: PlanSession };
 
-const STATUS: Record<NonNullable<PlanSession["status"]>, { label: string; Icon: typeof CheckCircle; className: string }> = {
-  done: { label: "Done", Icon: CheckCircle, className: "text-accent-text" },
-  today: { label: "Today", Icon: Circle, className: "text-flame-text" },
-  upcoming: { label: "Coming up", Icon: Circle, className: "text-dim" },
-  skipped: { label: "Skipped", Icon: MinusCircle, className: "text-dim" },
+const STATUS: Record<NonNullable<PlanSession["status"]>, { label: MessageKey; Icon: typeof CheckCircle; className: string }> = {
+  done: { label: "plans.status.done", Icon: CheckCircle, className: "text-accent-text" },
+  today: { label: "plans.status.today", Icon: Circle, className: "text-flame-text" },
+  upcoming: { label: "plans.status.upcoming", Icon: Circle, className: "text-dim" },
+  skipped: { label: "plans.status.skipped", Icon: MinusCircle, className: "text-dim" },
 };
 
 /**
@@ -34,11 +35,11 @@ function PlanCalendar({ plan, weekStartsOn, shown, onPick }: { plan: Plan; weekS
   const heads = Array.from({ length: 7 }, (_, d) => WEEKDAYS_LONG[(weekStartsOn + d) % 7]);
   return (
     <div className="card mt-3 overflow-x-auto p-3">
-      <table className="w-full border-separate border-spacing-1 text-center" aria-label="Plan calendar">
+      <table className="w-full border-separate border-spacing-1 text-center" aria-label={t("plans.cal.label")}>
         <thead>
           <tr>
             <th scope="col" className="w-14 text-left text-xs font-semibold text-dim">
-              <span className="sr-only">Week</span>
+              <span className="sr-only">{t("plans.cal.week")}</span>
             </th>
             {heads.map((h) => (
               <th key={h} scope="col" className="text-xs font-semibold text-dim" abbr={h}>
@@ -54,17 +55,17 @@ function PlanCalendar({ plan, weekStartsOn, shown, onPick }: { plan: Plan; weekS
                 <button
                   type="button"
                   className={`num text-xs font-semibold ${wi === shown ? "text-accent-text" : "text-dim"} ${wi === plan.current_week ? "underline" : ""}`}
-                  aria-label={`Open week ${wi + 1}${wi === plan.current_week ? ", this week" : ""}`}
+                  aria-label={wi === plan.current_week ? t("plans.cal.openThisWeek", { week: String(wi + 1) }) : t("plans.cal.openWeek", { week: String(wi + 1) })}
                   onClick={() => onPick(wi)}
                 >
-                  Wk {wi + 1}
+                  {t("plans.cal.wk", { week: String(wi + 1) })}
                 </button>
               </th>
               {heads.map((h, d) => {
                 const here = w.filter((x) => x.day === d);
                 const label = here.length
-                  ? `Week ${wi + 1}, ${h}: ${here.map((x) => `${x.title}${x.status ? `, ${STATUS[x.status].label.toLowerCase()}` : ""}`).join("; ")}`
-                  : `Week ${wi + 1}, ${h}: rest`;
+                  ? t("plans.cal.cell", { week: String(wi + 1), day: h, sessions: here.map((x) => `${x.title}${x.status ? `, ${t(STATUS[x.status].label).toLowerCase()}` : ""}`).join("; ") })
+                  : t("plans.cal.cellRest", { week: String(wi + 1), day: h });
                 return (
                   <td key={d} className="p-0">
                     <button
@@ -89,7 +90,7 @@ function PlanCalendar({ plan, weekStartsOn, shown, onPick }: { plan: Plan; weekS
         </tbody>
       </table>
       <p className="mt-2 text-xs text-dim">
-        <span className="text-accent-text">Green</span> done · <span className="text-flame-text">orange</span> today · grey to come or skipped. Tap a week to open it.
+        {rich("plans.cal.legend", { done: (x) => <span className="text-accent-text">{x}</span>, today: (x) => <span className="text-flame-text">{x}</span> })}
       </p>
     </div>
   );
@@ -119,7 +120,7 @@ export default function PlanDetail() {
   const [confirmSheet, ask] = useConfirm();
   const q = useQuery({
     queryKey: ["plan", id],
-    queryFn: () => api<Plan>(`/plans/${id}`),
+    queryFn: () => { return api<Plan>(`/plans/${id}`); },
   });
   const [editing, setEditing] = useState<Editing | null>(null);
   const [renaming, setRenaming] = useState<{
@@ -133,7 +134,7 @@ export default function PlanDetail() {
     if (plan) queryClient.setQueryData(["plan", id], plan);
     await Promise.all(["plans", "plan-active"].map((k) => queryClient.invalidateQueries({ queryKey: [k] })));
   };
-  const act = async (fn: () => Promise<Plan | null>, success?: string) => {
+  const act = async (fn: { (): Promise<Plan | null> }, success?: string) => {
     try {
       const plan = await fn();
       await refresh(plan ?? undefined);
@@ -147,11 +148,11 @@ export default function PlanDetail() {
     return q.error instanceof ApiError && q.error.status === 404 ? (
       <Empty
         icon={<CalendarCheck size={26} />}
-        title="No such plan"
-        body="It may have been deleted on another device."
+        title={t("plans.detail.missing.title")}
+        body={t("plans.detail.missing.body")}
         action={
           <Link to="/plans" className="btn btn-primary">
-            All plans
+            {t("plans.detail.missing.all")}
           </Link>
         }
       />
@@ -166,20 +167,18 @@ export default function PlanDetail() {
   const dayName = (d: number) => WEEKDAYS_LONG[(me.profile.week_starts_on + d) % 7];
 
   const save = (weeks: PlanSession[][], repeat = plan.repeat, success?: string) =>
-    act(
-      () =>
-        api<Plan>(`/plans/${id}`, {
-          method: "PUT",
-          body: {
-            name: plan.name,
-            description: plan.description,
-            weeks: clean(weeks),
-            repeat,
-          },
-        }),
-      success,
-    );
-  const length = plan.weeks_count === 1 ? "week" : `${plan.weeks_count} weeks`;
+    act(() => {
+      return api<Plan>(`/plans/${id}`, {
+        method: "PUT",
+        body: {
+          name: plan.name,
+          description: plan.description,
+          weeks: clean(weeks),
+          repeat,
+        },
+      });
+    }, success);
+  const length = plan.weeks_count === 1 ? t("plans.detail.lengthOne") : t("plans.detail.lengthMany", { weeks: String(plan.weeks_count) });
 
   const saveSession = () => {
     if (!editing) return;
@@ -198,9 +197,9 @@ export default function PlanDetail() {
     if (plan.weeks.length <= 1) return;
     if (
       !(await ask({
-        title: `Remove week ${week + 1}?`,
-        body: "Its sessions go with it. Later weeks move up.",
-        confirm: "Remove week",
+        title: t("plans.detail.removeWeek.title", { week: String(week + 1) }),
+        body: t("plans.detail.removeWeek.body"),
+        confirm: t("plans.detail.removeWeek.confirm"),
         danger: true,
       }))
     )
@@ -233,9 +232,9 @@ export default function PlanDetail() {
   const remove = async () => {
     if (
       !(await ask({
-        title: `Delete ${plan.name}?`,
-        body: "Your logged sessions are untouched; only the plan goes.",
-        confirm: "Delete plan",
+        title: t("plans.detail.delete.title", { name: plan.name }),
+        body: t("plans.detail.delete.body"),
+        confirm: t("plans.detail.delete"),
         danger: true,
       }))
     )
@@ -258,18 +257,20 @@ export default function PlanDetail() {
           plan.active && plan.started_on
             ? plan.repeat
               ? plan.weeks_count === 1
-                ? `Every week · since ${fmtMonthDay(plan.started_on)}`
-                : `Week ${(plan.current_week ?? 0) + 1} of ${plan.weeks_count}, round ${plan.cycle ?? 1} · since ${fmtMonthDay(plan.started_on)}`
-              : `Week ${(plan.current_week ?? 0) + 1} of ${plan.weeks_count} · started ${fmtMonthDay(plan.started_on)}`
+                ? t("plans.detail.everyWeekSince", { date: fmtMonthDay(plan.started_on) })
+                : t("plans.detail.weekOfRound", { week: String((plan.current_week ?? 0) + 1), total: String(plan.weeks_count), round: String(plan.cycle ?? 1), date: fmtMonthDay(plan.started_on) })
+              : t("plans.detail.weekOfStarted", { week: String((plan.current_week ?? 0) + 1), total: String(plan.weeks_count), date: fmtMonthDay(plan.started_on) })
             : plan.finished_at
-              ? "Finished"
-              : `${plan.repeat ? `Repeats every ${length}` : plural(plan.weeks_count, "week")} · not started`
+              ? t("plans.detail.finished")
+              : plan.repeat
+                ? t("plans.detail.notStartedRepeat", { length })
+                : t("plans.detail.notStarted", { count: plan.weeks_count })
         }
         action={
           <button
             type="button"
             className="btn btn-ghost btn-icon"
-            aria-label="Rename plan"
+            aria-label={t("plans.detail.rename")}
             onClick={() =>
               setRenaming({
                 name: plan.name,
@@ -287,26 +288,26 @@ export default function PlanDetail() {
         <div className="card mt-4 p-4">
           <p className="num text-3xl font-semibold tracking-tight">
             {plan.progress.done}
-            <span className="text-base font-normal text-dim"> of {plan.progress.due} due so far</span>
+            <span className="text-base font-normal text-dim">{t("plans.detail.dueSoFar", { due: String(plan.progress.due) })}</span>
           </p>
           <p className="mt-1 text-sm text-dim">
-            {plural(plan.progress.total, "session")} {plan.repeat ? "each time round; the count starts again every round." : "in the whole plan."} Sessions moved to another day that week still count.
+            {plan.repeat ? t("plans.detail.totalRepeat", { count: plan.progress.total }) : t("plans.detail.totalOnce", { count: plan.progress.total })}
           </p>
         </div>
       )}
 
       <div className="mt-4 flex gap-2">
         {plan.active ? (
-          <button type="button" className="btn btn-secondary flex-1" onClick={() => void act(() => api<Plan>(`/plans/${id}/stop`, { method: "POST" }), "Plan stopped")}>
-            <XCircle size={18} /> Stop plan
+          <button type="button" className="btn btn-secondary flex-1" onClick={() => void act(() => { return api<Plan>(`/plans/${id}/stop`, { method: "POST" }); }, t("plans.detail.stopped"))}>
+            <XCircle size={18} /> {t("plans.detail.stop")}
           </button>
         ) : (
           <>
-            <button type="button" className="btn btn-primary flex-1" onClick={() => void act(() => api<Plan>(`/plans/${id}/start`, { body: { when: "this" } }), "Plan started")}>
-              Start this week
+            <button type="button" className="btn btn-primary flex-1" onClick={() => void act(() => { return api<Plan>(`/plans/${id}/start`, { body: { when: "this" } }); }, t("plans.detail.started"))}>
+              {t("plans.detail.startThis")}
             </button>
-            <button type="button" className="btn btn-secondary flex-1" onClick={() => void act(() => api<Plan>(`/plans/${id}/start`, { body: { when: "next" } }), "Starts next week")}>
-              Start next week
+            <button type="button" className="btn btn-secondary flex-1" onClick={() => void act(() => { return api<Plan>(`/plans/${id}/start`, { body: { when: "next" } }); }, t("plans.detail.startsNext"))}>
+              {t("plans.detail.startNext")}
             </button>
           </>
         )}
@@ -315,40 +316,40 @@ export default function PlanDetail() {
       <div className="card mt-4">
         <Switch
           checked={plan.repeat}
-          onChange={(v) => void save(plan.weeks, v, v ? `Repeats every ${length}` : "Runs once")}
-          label={`Repeat every ${length}`}
-          description={plan.repeat ? "Keeps going until you stop it." : `Stops after week ${plan.weeks_count}.`}
+          onChange={(v) => void save(plan.weeks, v, v ? t("plans.detail.repeatsEvery", { length }) : t("plans.detail.runsOnce"))}
+          label={t("plans.detail.repeatEvery", { length })}
+          description={plan.repeat ? t("plans.detail.keepsGoing") : t("plans.detail.stopsAfter", { week: String(plan.weeks_count) })}
         />
       </div>
 
-      <Section title="Weeks">
+      <Section title={t("plans.detail.weeks")}>
         <div className="mb-3 max-w-xs">
           <Segmented
-            label="Plan view"
+            label={t("plans.detail.view")}
             value={view}
             onChange={setView}
             options={[
-              { value: "list", label: "Week by week" },
-              { value: "calendar", label: "Whole plan" },
+              { value: "list", label: t("plans.detail.viewList") },
+              { value: "calendar", label: t("plans.detail.viewCalendar") },
             ]}
           />
         </div>
         {view === "calendar" && <PlanCalendar plan={plan} weekStartsOn={me.profile.week_starts_on} shown={week} onPick={(i) => { setShownWeek(i); setView("list"); }} />}
-        <div className={`-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:-mx-6 sm:px-6 ${view === "calendar" ? "hidden" : ""}`} role="tablist" aria-label="Plan weeks">
+        <div className={`-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:-mx-6 sm:px-6 ${view === "calendar" ? "hidden" : ""}`} role="tablist" aria-label={t("plans.detail.weeksTabs")}>
           {plan.weeks.map((w, i) => {
             const allDone = w.length > 0 && w.every((s) => s.status === "done");
             return (
               <button key={i} type="button" role="tab" aria-selected={i === week} className={`chip h-9 shrink-0 px-3.5 ${i === week ? "chip-accent" : ""}`} onClick={() => setShownWeek(i)}>
                 {allDone && <CheckCircle size={14} weight="fill" aria-hidden />}
-                Week {i + 1}
-                {i === plan.current_week && <span className="sr-only"> (this week)</span>}
+                {t("plans.detail.week", { week: String(i + 1) })}
+                {i === plan.current_week && <span className="sr-only">{t("plans.detail.thisWeek")}</span>}
               </button>
             );
           })}
         </div>
 
-        <ul className="card mt-3 divide-y divide-line" aria-label={`Week ${week + 1}`}>
-          {sessions.length === 0 && <li className="px-4 py-6 text-center text-muted">No sessions this week. A rest week is a plan too.</li>}
+        <ul className="card mt-3 divide-y divide-line" aria-label={t("plans.detail.week", { week: String(week + 1) })}>
+          {sessions.length === 0 && <li className="px-4 py-6 text-center text-muted">{t("plans.detail.noSessions")}</li>}
           {sessions.map((s, i) => {
             const st = s.status ? STATUS[s.status] : null;
             return (
@@ -359,31 +360,31 @@ export default function PlanDetail() {
                   <span className="block text-sm text-dim">
                     {dayName(s.day)}
                     {s.date ? `, ${fmtMonthDay(s.date)}` : ""}
-                    {s.minutes ? ` · ${s.minutes} min` : ""}
+                    {s.minutes ? t("plans.detail.minutes", { minutes: String(s.minutes) }) : ""}
                     {s.note ? ` · ${s.note}` : ""}
                   </span>
                   {st && (
                     <span className={`mt-0.5 flex items-center gap-1 text-sm ${st.className}`}>
                       <st.Icon size={14} weight={s.status === "done" ? "fill" : "regular"} aria-hidden />
-                      {st.label}
-                      {s.moved ? ", on another day" : ""}
+                      {t(st.label)}
+                      {s.moved ? t("plans.detail.moved") : ""}
                     </span>
                   )}
                 </span>
                 {s.status === "today" &&
                   (s.routine_id ? (
                     <Link to={`/workouts/live?routine=${s.routine_id}`} className="btn btn-primary btn-sm">
-                      Start
+                      {t("plans.detail.start")}
                     </Link>
                   ) : (
                     <button type="button" className="btn btn-primary btn-sm" onClick={() => openLog({ discipline: s.discipline })}>
-                      Log
+                      {t("plans.detail.log")}
                     </button>
                   ))}
-                <button type="button" className="btn btn-ghost btn-icon btn-sm" aria-label={`Edit ${s.title}`} onClick={() => setEditing({ week, index: i, session: { ...s } })}>
+                <button type="button" className="btn btn-ghost btn-icon btn-sm" aria-label={t("plans.detail.editSession", { title: s.title })} onClick={() => setEditing({ week, index: i, session: { ...s } })}>
                   <PencilSimple size={16} />
                 </button>
-                <button type="button" className="btn btn-ghost btn-icon btn-sm" aria-label={`Remove ${s.title}`} onClick={() => removeSession(i)}>
+                <button type="button" className="btn btn-ghost btn-icon btn-sm" aria-label={t("plans.detail.removeSession", { title: s.title })} onClick={() => removeSession(i)}>
                   <Trash size={16} />
                 </button>
               </li>
@@ -408,60 +409,60 @@ export default function PlanDetail() {
               })
             }
           >
-            <Plus size={14} /> Add session
+            <Plus size={14} /> {t("plans.detail.addSession")}
           </button>
           <button type="button" className="btn btn-ghost btn-sm" disabled={plan.weeks.length >= 26} onClick={() => addWeek(true)}>
-            <Copy size={14} /> Copy to a new week
+            <Copy size={14} /> {t("plans.detail.copyWeek")}
           </button>
           <button type="button" className="btn btn-ghost btn-sm" disabled={plan.weeks.length >= 26} onClick={() => addWeek(false)}>
-            <Plus size={14} /> Empty week
+            <Plus size={14} /> {t("plans.detail.emptyWeek")}
           </button>
           {plan.weeks.length > 1 && (
             <button type="button" className="btn btn-ghost btn-sm text-danger" onClick={() => void removeWeek()}>
-              <Trash size={14} /> Remove week {week + 1}
+              <Trash size={14} /> {t("plans.detail.removeWeekButton", { week: String(week + 1) })}
             </button>
           )}
         </div>
       </Section>
 
       <button type="button" className="btn btn-secondary mt-8 w-full" onClick={() => void share()}>
-        <ShareNetwork size={18} /> Share as a file
+        <ShareNetwork size={18} /> {t("plans.detail.share")}
       </button>
-      <p className="field-hint">Your routines go with it; your logged sessions and progress don't.</p>
+      <p className="field-hint">{t("plans.detail.shareHint")}</p>
 
       <button type="button" className="btn btn-ghost mt-4 w-full text-danger" onClick={() => void remove()}>
-        Delete plan
+        {t("plans.detail.delete")}
       </button>
 
       <SessionSheet editing={editing} setEditing={setEditing} onSave={saveSession} dayName={dayName} disciplines={lib?.lib.disciplines ?? []} />
 
-      <Sheet open={renaming !== null} onClose={() => setRenaming(null)} title="Plan details">
+      <Sheet open={renaming !== null} onClose={() => setRenaming(null)} title={t("plans.detail.details")}>
         {renaming && (
           <form
             className="space-y-4"
             onSubmit={(e) => {
               e.preventDefault();
-              void act(() =>
-                api<Plan>(`/plans/${id}`, {
+              void act(() => {
+                return api<Plan>(`/plans/${id}`, {
                   method: "PUT",
                   body: {
                     name: renaming.name.trim(),
                     description: renaming.description.trim() || null,
                     weeks: clean(plan.weeks),
                   },
-                }),
-              ).then(() => setRenaming(null));
+                });
+              }).then(() => setRenaming(null));
             }}
           >
-            <Field label="Name" required maxLength={60} value={renaming.name} onChange={(e) => setRenaming({ ...renaming, name: e.target.value })} />
+            <Field label={t("plans.detail.name")} required maxLength={60} value={renaming.name} onChange={(e) => setRenaming({ ...renaming, name: e.target.value })} />
             <div>
               <label className="field-label" htmlFor="plan-desc">
-                Description
+                {t("plans.detail.description")}
               </label>
               <textarea id="plan-desc" className="input" maxLength={500} value={renaming.description} onChange={(e) => setRenaming({ ...renaming, description: e.target.value })} />
             </div>
             <button className="btn btn-primary w-full" disabled={!renaming.name.trim()}>
-              Save
+              {t("plans.detail.save")}
             </button>
           </form>
         )}
@@ -486,7 +487,7 @@ function SessionSheet({
 }) {
   const routines = useRoutines();
   return (
-    <Sheet open={editing !== null} onClose={() => setEditing(null)} title={editing?.index === null ? "Add a session" : "Edit session"}>
+    <Sheet open={editing !== null} onClose={() => setEditing(null)} title={editing?.index === null ? t("plans.session.add") : t("plans.session.edit")}>
       {editing && <SessionForm editing={editing} setEditing={setEditing} onSave={onSave} dayName={dayName} disciplines={disciplines} routines={routines.data ?? []} />}
     </Sheet>
   );
@@ -519,7 +520,7 @@ function SessionForm({
     >
       <div>
         <label className="field-label" htmlFor="ps-day">
-          Day
+          {t("plans.session.day")}
         </label>
         <select id="ps-day" className="input" value={s.day} onChange={(e) => set({ day: Number(e.target.value) })}>
           {Array.from({ length: 7 }, (_, d) => (
@@ -531,7 +532,7 @@ function SessionForm({
       </div>
       <div>
         <label className="field-label" htmlFor="ps-disc">
-          Activity
+          {t("plans.session.activity")}
         </label>
         <select
           id="ps-disc"
@@ -551,15 +552,15 @@ function SessionForm({
           ))}
         </select>
       </div>
-      <Field label="What" required maxLength={80} placeholder="e.g. Easy run, 30 min" value={s.title} onChange={(e) => set({ title: e.target.value })} />
-      <Field label="Minutes (optional)" inputMode="numeric" value={s.minutes ? String(s.minutes) : ""} onChange={(e) => set({ minutes: Number(e.target.value.replace(/\D/g, "")) || null })} />
+      <Field label={t("plans.session.what")} required maxLength={80} placeholder={t("plans.session.whatPlaceholder")} value={s.title} onChange={(e) => set({ title: e.target.value })} />
+      <Field label={t("plans.session.minutes")} inputMode="numeric" value={s.minutes ? String(s.minutes) : ""} onChange={(e) => set({ minutes: Number(e.target.value.replace(/\D/g, "")) || null })} />
       {s.discipline === "strength" && routines.length > 0 && (
         <div>
           <label className="field-label" htmlFor="ps-routine">
-            Routine (optional)
+            {t("plans.session.routine")}
           </label>
           <select id="ps-routine" className="input" value={s.routine_id ?? ""} onChange={(e) => set({ routine_id: e.target.value || null })}>
-            <option value="">None</option>
+            <option value="">{t("plans.session.none")}</option>
             {routines.map((r) => (
               <option key={r.id} value={r.id}>
                 {r.name}
@@ -568,9 +569,9 @@ function SessionForm({
           </select>
         </div>
       )}
-      <Field label="Note (optional)" maxLength={200} value={s.note ?? ""} onChange={(e) => set({ note: e.target.value || null })} />
+      <Field label={t("plans.session.note")} maxLength={200} value={s.note ?? ""} onChange={(e) => set({ note: e.target.value || null })} />
       <button className="btn btn-primary w-full" disabled={!s.title.trim()}>
-        Save
+        {t("plans.detail.save")}
       </button>
     </form>
   );

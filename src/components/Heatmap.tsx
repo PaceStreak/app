@@ -1,7 +1,16 @@
 import { useMemo, useState } from "react";
 import { addDays, fmtMonthDay, parseDay, weekStart } from "../lib/dates";
 import type { HeatDay, WeekCell } from "../lib/types";
-import { plural } from "../lib/units";
+import { t, type MessageKey } from "../lib/i18n";
+
+const WEEK_STATUS: Record<WeekCell["status"], MessageKey> = {
+  kept: "charts.heat.week.kept",
+  frozen: "charts.heat.week.frozen",
+  repaired: "charts.heat.week.repaired",
+  paused: "charts.heat.week.paused",
+  missed: "charts.heat.week.missed",
+  open: "charts.heat.week.open",
+};
 
 /**
  * The grid. One column per week, one square per day, brightness by how
@@ -46,7 +55,7 @@ export function Heatmap({
     const kept = new Set(
       weekCells.filter((w) => w.status === "kept" || w.status === "frozen" || w.status === "repaired").map((w) => w.week_start),
     );
-    const paused = (date: string) => pauses.some((p) => p.starts_on <= date && date <= p.effective_end);
+    const paused = (date: string) => pauses.some((p) => date >= p.starts_on && date <= p.effective_end);
     const plannedRest = (date: string) =>
       Boolean(plannedDays) && ((plannedDays ?? 0) & (1 << ((parseDay(date).getUTCDay() + 6) % 7))) === 0;
     const last = weekStart(today, weekStartsOn);
@@ -65,19 +74,19 @@ export function Heatmap({
         const level = byDate.get(date);
         if (level) activeCount++;
         const [cls, state] = level
-          ? [`lvl-${level}`, "trained"]
+          ? [`lvl-${level}`, t("charts.heat.trained")]
           : date > today
             ? ["lvl-future", ""]
             : paused(date)
-              ? ["lvl-paused", "paused"]
+              ? ["lvl-paused", t("charts.heat.paused")]
               : rested.has(date)
-                ? ["lvl-chosen", rested.get(date) === "rest" ? "rest day, logged" : `rest day, logged (${rested.get(date)})`]
+                ? ["lvl-chosen", rested.get(date) === "rest" ? t("charts.heat.restLogged") : t("charts.heat.restLoggedKind", { kind: rested.get(date)! })]
                 : kept.has(start)
-                ? ["lvl-rest", "rest, week kept"]
+                ? ["lvl-rest", t("charts.heat.restKept")]
                 : plannedRest(date)
-                  ? ["lvl-planned", "planned rest day"]
-                  : ["lvl-0", "no session"];
-        const title = state ? `${fmtMonthDay(date)}: ${state}` : fmtMonthDay(date);
+                  ? ["lvl-planned", t("charts.heat.plannedRest")]
+                  : ["lvl-0", t("charts.heat.noSession")];
+        const title = state ? t("charts.heat.cellTitle", { date: fmtMonthDay(date), state }) : fmtMonthDay(date);
         return { date, cls, title };
       });
       cols.push({ start, cells });
@@ -92,7 +101,7 @@ export function Heatmap({
   const [asTable, setAsTable] = useState(false);
   const statusOf = new Map(weekCells.map((w) => [w.week_start, w.status]));
   return (
-    <figure className="m-0" aria-label={label ?? `Activity over the last ${span} weeks: ${plural(active, "day")} trained`}>
+    <figure className="m-0" aria-label={label ?? t("charts.heat.label", { weeks: String(span), count: active })}>
       {/* Left and sticky: the grid often sits in a horizontal scroller wider
           than a phone, where a right-aligned control is off-screen. */}
       <div className="sticky left-0 mb-1 flex w-fit">
@@ -107,18 +116,18 @@ export function Heatmap({
             setAsTable(!asTable);
           }}
         >
-          {asTable ? "Grid" : "Table"}
+          {asTable ? t("charts.grid") : t("charts.table")}
         </button>
       </div>
       {asTable ? (
         <div className="max-h-72 overflow-y-auto">
           <table className="chart-table">
-            <caption className="sr-only">Training days per week, most recent first</caption>
+            <caption className="sr-only">{t("charts.heat.tableCaption")}</caption>
             <thead>
               <tr>
-                <th scope="col">Week of</th>
-                <th scope="col">Days trained</th>
-                <th scope="col">Week</th>
+                <th scope="col">{t("charts.heat.weekOf")}</th>
+                <th scope="col">{t("charts.heat.daysTrained")}</th>
+                <th scope="col">{t("charts.heat.week")}</th>
               </tr>
             </thead>
             <tbody>
@@ -129,7 +138,7 @@ export function Heatmap({
                   <tr key={col.start}>
                     <th scope="row">{fmtMonthDay(col.start)}</th>
                     <td className="num">{trained}</td>
-                    <td className="capitalize">{st ?? "-"}</td>
+                    <td className="capitalize">{st ? t(WEEK_STATUS[st]) : "-"}</td>
                   </tr>
                 );
               })}
@@ -147,7 +156,7 @@ export function Heatmap({
           </span>
         ))}
       </div>
-      <div className="heat" role="img" aria-label={`${plural(active, "training day")} in ${span} weeks`}>
+      <div className="heat" role="img" aria-label={t("charts.heat.imgLabel", { count: active, weeks: String(span) })}>
         {columns.map((col) => (
           <div key={col.start} className="heat-col">
             {col.cells.map((cell) => (
@@ -165,23 +174,23 @@ export function Heatmap({
 export function HeatLegend({ planned = false, paused = false, rested = false }: { planned?: boolean; paused?: boolean; rested?: boolean }) {
   return (
     <div className="flex flex-wrap items-center gap-1.5 text-xs text-dim" aria-hidden>
-      <span>Less</span>
+      <span>{t("charts.heat.less")}</span>
       <span className="heat inline-flex gap-1">
         {[0, 1, 2, 3, 4].map((l) => (
           <i key={l} className={`lvl-${l} size-2.5`} />
         ))}
       </span>
-      <span>More</span>
+      <span>{t("charts.heat.more")}</span>
       <span className="heat ml-3 inline-flex">
         <i className="lvl-rest size-2.5" />
       </span>
-      <span>Rest, kept</span>
+      <span>{t("charts.heat.legendRestKept")}</span>
       {planned && (
         <>
           <span className="heat ml-3 inline-flex">
             <i className="lvl-planned size-2.5" />
           </span>
-          <span>Planned rest</span>
+          <span>{t("charts.heat.legendPlanned")}</span>
         </>
       )}
       {paused && (
@@ -189,7 +198,7 @@ export function HeatLegend({ planned = false, paused = false, rested = false }: 
           <span className="heat ml-3 inline-flex">
             <i className="lvl-paused size-2.5" />
           </span>
-          <span>Paused</span>
+          <span>{t("charts.heat.legendPaused")}</span>
         </>
       )}
       {rested && (
@@ -197,7 +206,7 @@ export function HeatLegend({ planned = false, paused = false, rested = false }: 
           <span className="heat ml-3 inline-flex">
             <i className="lvl-chosen size-2.5" />
           </span>
-          <span>Rest logged</span>
+          <span>{t("charts.heat.legendRested")}</span>
         </>
       )}
     </div>
