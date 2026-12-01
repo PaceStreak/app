@@ -39,9 +39,12 @@ export function GymSettings() {
         : { id: null, name: "", equipment: Object.keys(lib?.lib.equipment ?? {}), plates: [...allPlates], bar: BARS[unit][0], is_default: !(gyms.data ?? []).length },
     );
 
+  // One save at a time: a second tap while the first was on its way added the gym twice.
+  const [saving, setSaving] = useState(false);
   const save = async () => {
-    if (!draft) return;
+    if (!draft || saving) return;
     const body = { name: draft.name.trim(), equipment: draft.equipment, plates_kg: draft.plates.map((p) => toKg(p, unit)), bar_kg: toKg(draft.bar, unit), is_default: draft.is_default };
+    setSaving(true);
     try {
       if (draft.id) await api(`/gyms/${draft.id}`, { method: "PUT", body });
       else await api("/gyms", { body });
@@ -49,6 +52,8 @@ export function GymSettings() {
       await queryClient.invalidateQueries({ queryKey: ["gyms"] });
     } catch (err) {
       toast.error(errorText(err));
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -107,7 +112,7 @@ export function GymSettings() {
                 <Trash size={20} />
               </button>
             )}
-            <button type="button" className="btn btn-primary flex-1" disabled={!draft?.name.trim()} onClick={() => void save()}>
+            <button type="button" className="btn btn-primary flex-1" disabled={saving || !draft?.name.trim()} onClick={() => void save()}>
               {t("settings.save")}
             </button>
           </div>

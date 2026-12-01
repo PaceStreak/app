@@ -40,9 +40,12 @@ export function GearSettings() {
         : { id: null, name: "", kind: "shoes", default_for: ["run"], limit: du === "km" ? "700" : "450", initial: "", note: "" },
     );
 
+  // One save at a time: a second tap while the first was on its way added the gear twice.
+  const [saving, setSaving] = useState(false);
   const save = async () => {
-    if (!draft) return;
+    if (!draft || saving) return;
     const body = { name: draft.name.trim(), kind: draft.kind, default_for: draft.default_for, limit_km: toKm(draft.limit), initial_km: toKm(draft.initial) ?? 0, note: draft.note.trim() || null };
+    setSaving(true);
     try {
       if (draft.id) await api(`/gear/${draft.id}`, { method: "PATCH", body });
       else await api("/gear", { body });
@@ -50,6 +53,8 @@ export function GearSettings() {
       await refresh();
     } catch (err) {
       toast.error(errorText(err));
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -104,7 +109,7 @@ export function GearSettings() {
         </Section>
       )}
 
-      <GearSheet draft={draft} setDraft={setDraft} onSave={save} existing={draft?.id ? (gear.data ?? []).find((g) => g.id === draft.id) : undefined} onRetire={retire} onDelete={remove} du={du} />
+      <GearSheet draft={draft} setDraft={setDraft} onSave={save} saving={saving} existing={draft?.id ? (gear.data ?? []).find((g) => g.id === draft.id) : undefined} onRetire={retire} onDelete={remove} du={du} />
       {confirmSheet}
     </div>
   );
@@ -145,6 +150,7 @@ function GearSheet({
   draft,
   setDraft,
   onSave,
+  saving,
   existing,
   onRetire,
   onDelete,
@@ -153,6 +159,7 @@ function GearSheet({
   draft: Draft | null;
   setDraft: (d: Draft | null) => void;
   onSave: () => void;
+  saving: boolean;
   existing?: Gear;
   onRetire: (g: Gear, retired: boolean) => void;
   onDelete: (g: Gear) => void;
@@ -177,7 +184,7 @@ function GearSheet({
                 {existing.retired ? t("settings.gear.unretire") : t("settings.gear.retire")}
               </button>
             )}
-            <button type="button" className="btn btn-primary flex-1" disabled={!draft.name.trim()} onClick={onSave}>
+            <button type="button" className="btn btn-primary flex-1" disabled={saving || !draft.name.trim()} onClick={onSave}>
               {t("settings.save")}
             </button>
           </>

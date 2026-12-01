@@ -134,7 +134,11 @@ function ChainSheet({ chain, onClose, onSaved, isOnly }: { chain: Chain | "new" 
   const countable = (lib?.lib.disciplines ?? []).filter((d) => !disciplines.length || disciplines.includes(d.id));
   const required = reqs.reduce((n, r) => n + r.days, 0);
   const reqsValid = reqs.every((r) => r.disciplines.length > 0) && required <= target;
+  // One save at a time: a second tap while the first was on its way made the streak twice.
+  const [saving, setSaving] = useState(false);
   const submit = async () => {
+    if (saving) return;
+    setSaving(true);
     try {
       const requirements = reqs.map((r) => ({ ...r, disciplines: r.disciplines.filter((d) => !disciplines.length || disciplines.includes(d)) }));
       if (existing) await api(`/chains/${existing.id}`, { method: "PATCH", body: { name, target, disciplines, requirements } });
@@ -144,6 +148,8 @@ function ChainSheet({ chain, onClose, onSaved, isOnly }: { chain: Chain | "new" 
       onClose();
     } catch (err) {
       toast.error(errorText(err));
+    } finally {
+      setSaving(false);
     }
   };
   const remove = async () => {
@@ -169,7 +175,7 @@ function ChainSheet({ chain, onClose, onSaved, isOnly }: { chain: Chain | "new" 
               <Trash size={18} />
             </button>
           )}
-          <button type="button" className="btn btn-primary flex-1" disabled={!reqsValid} onClick={submit}>{t("settings.save")}</button>
+          <button type="button" className="btn btn-primary flex-1" disabled={saving || !reqsValid} onClick={submit}>{t("settings.save")}</button>
         </>
       }
     >
