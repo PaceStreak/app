@@ -632,6 +632,7 @@ export default {
   "log.sheet.saved": { one: "{verb}. {count} day this week.", other: "{verb}. {count} days this week." },
   "log.sheet.logged": "Logged",
   "log.sheet.offline": "Saved on this phone. It'll sync when you're back online.",
+  "log.sheet.badTime": "Pick a date and time that isn't in the future.",
   "log.sheet.back": "Pick a different activity",
   "log.sheet.track": "Track sets as you go",
   "log.sheet.trackBody": "Or just save below - a session counts either way.",

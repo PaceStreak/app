@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { BarChart } from "../../components/BarChart";
 import { LineChart } from "../../components/LineChart";
 import { ProgressPhotos } from "../../components/ProgressPhotos";
@@ -7,7 +7,7 @@ import { Lock, Trash } from "../../components/phosphor";
 import { toast } from "../../components/toast";
 import { Banner, Empty, ErrorState, Loading, PageHeader, Section, Segmented } from "../../components/ui";
 import { api, errorText } from "../../lib/api";
-import { addDays, fmtMonthDay, fmtProjected, localDateOf, localToday, timeOfDay, toLocalInput, uuid } from "../../lib/dates";
+import { addDays, fmtMonthDay, fmtProjected, instantFromInput, localDateOf, localToday, timeOfDay, toLocalInput, uuid } from "../../lib/dates";
 import type { QueuedRequest } from "../../lib/db";
 import { queryClient } from "../../lib/queries";
 import { useMe } from "../../lib/session";
@@ -62,16 +62,21 @@ export default function Body() {
   const [form, setForm] = useState<Partial<Record<Field, string>>>({});
   const [chart, setChart] = usePersistentState<Field>("body.chart", "sleep_hours", FIELDS);
   const [busy, setBusy] = useState(false);
+  const weighing = useRef(false);
 
   const kgText = (v: number, digits = 1) => `${fromKg(v, wu).toFixed(digits)} ${wu}`;
 
   const weighIn = async () => {
     const value = parseNumber(kg);
-    if (value == null || value <= 0) return;
+    // Enter in the field skips the disabled button: one weigh-in per press.
+    if (value == null || value <= 0 || weighing.current) return;
+    const at = when == null ? new Date() : instantFromInput(when);
+    if (!at) return void toast.error(t("body.weighIn.badTime"));
+    weighing.current = true;
     setBusy(true);
     try {
       const result = await sendOrQueue(`/weigh-ins/${uuid()}`, "PUT", {
-        weighed_at: when ? new Date(when).toISOString() : new Date().toISOString(),
+        weighed_at: at.toISOString(),
         moment,
         weight_kg: toKg(value, wu),
       });
@@ -82,6 +87,7 @@ export default function Body() {
     } catch (err) {
       toast.error(errorText(err));
     } finally {
+      weighing.current = false;
       setBusy(false);
     }
   };

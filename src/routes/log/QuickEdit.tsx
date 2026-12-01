@@ -3,7 +3,7 @@ import { useNavigate } from "react-router";
 import { GearPicker, TagInput } from "../../components/TagsGear";
 import { PageHeader } from "../../components/ui";
 import { toast } from "../../components/toast";
-import { localDateOf, toLocalInput } from "../../lib/dates";
+import { instantFromInput, localDateOf, toLocalInput } from "../../lib/dates";
 import { useLibrary } from "../../lib/queries";
 import { useMe } from "../../lib/session";
 import { saveWorkout } from "../../lib/sync";
@@ -36,7 +36,8 @@ export function QuickEdit({ workout }: { workout: Workout }) {
   const metrics = new Set(lib?.discipline(discipline)?.metrics ?? ["duration"]);
 
   const save = async () => {
-    const started = new Date(start);
+    const started = instantFromInput(start);
+    if (!started) return void toast.error(t("log.sheet.badTime"));
     const d = parseNumber(dist);
     await saveWorkout({
       ...workout,

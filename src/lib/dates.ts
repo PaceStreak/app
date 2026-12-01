@@ -69,6 +69,32 @@ export function localDateOf(instant: Date, tz?: string): string {
   }
 }
 
+/**
+ * The instant it is `hour`:00 on `date` in `tz` (the profile's zone, not
+ * the device's). The server files a session under the day its start falls
+ * on in the profile's zone, so "yesterday evening" has to be built there: a
+ * device clock set elsewhere put it on the wrong day.
+ */
+export function zonedTime(date: string, hour: number, tz?: string): Date {
+  const [y, m, d] = date.split("-").map(Number);
+  const wall = Date.UTC(y, m - 1, d, hour);
+  const offset = (at: number) => {
+    try {
+      const p = Object.fromEntries(
+        new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric" })
+          .formatToParts(new Date(at))
+          .map((x) => [x.type, Number(x.value)]),
+      );
+      return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - at;
+    } catch {
+      return 0;
+    }
+  };
+  // Twice, so a guess that lands across a DST change settles on the right side.
+  const first = wall - offset(wall);
+  return new Date(wall - offset(first));
+}
+
 export function browserTimezone(): string {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
@@ -107,7 +133,9 @@ export function timeAgo(isoInstant: string): string {
   if (sec < 3600) return `${Math.floor(sec / 60)}m`;
   if (sec < 86400) return `${Math.floor(sec / 3600)}h`;
   if (sec < 604800) return `${Math.floor(sec / 86400)}d`;
-  return fmtMonthDay(isoInstant.slice(0, 10));
+  // The day it was where the reader is, not in UTC: 20:00Z is already
+  // tomorrow in India.
+  return fmtMonthDay(localDateOf(new Date(isoInstant)));
 }
 
 /**
@@ -130,6 +158,19 @@ export function toLocalInput(isoInstant: string): string {
   const d = new Date(isoInstant);
   const pad = (n: number) => n.toString().padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/**
+ * The instant a datetime-local input names, or null when it names none: the
+ * field cleared (new Date("") is Invalid Date, whose toISOString() throws) or
+ * a time typed past the input's max - more than a few minutes ahead, which
+ * the server refuses for a session anyway.
+ */
+export function instantFromInput(value: string, now = Date.now()): Date | null {
+  if (!value) return null;
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime()) || d.getTime() > now + 10 * 60_000) return null;
+  return d;
 }
 
 export function uuid(): string {

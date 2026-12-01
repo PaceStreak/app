@@ -1,0 +1,55 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { fmtMonthDay, instantFromInput, localDateOf, timeAgo, zonedTime } from "./dates";
+
+describe("instantFromInput", () => {
+  const now = Date.parse("2026-11-30T12:00:00Z");
+  it("is null for a cleared field, which would otherwise throw on save", () => {
+    expect(instantFromInput("", now)).toBeNull();
+    expect(instantFromInput("not a time", now)).toBeNull();
+    expect(() => new Date("").toISOString()).toThrow(RangeError);
+  });
+  it("is null for a time typed into the future", () => {
+    expect(instantFromInput("2027-01-01T09:00", now)).toBeNull();
+  });
+  it("reads a past time", () => {
+    expect(instantFromInput("2026-11-29T09:00", now)).toBeInstanceOf(Date);
+  });
+});
+
+describe("zonedTime", () => {
+  it("is the hour on that day in the profile's zone, whatever the device says", () => {
+    const tz = "Asia/Kolkata";
+    const at = zonedTime("2026-11-29", 18, tz);
+    expect(at.toISOString()).toBe("2026-11-29T12:30:00.000Z");
+    expect(localDateOf(at, tz)).toBe("2026-11-29");
+    expect(zonedTime("2026-11-29", 18, "America/Los_Angeles").toISOString()).toBe("2026-11-30T02:00:00.000Z");
+  });
+  it("holds across a DST change", () => {
+    // Clocks went back in Los Angeles on 2026-11-01 and forward on 2026-03-08.
+    expect(zonedTime("2026-11-01", 18, "America/Los_Angeles").toISOString()).toBe("2026-11-02T02:00:00.000Z");
+    expect(zonedTime("2026-03-08", 18, "America/Los_Angeles").toISOString()).toBe("2026-03-09T01:00:00.000Z");
+    expect(zonedTime("2026-03-08", 1, "America/Los_Angeles").toISOString()).toBe("2026-03-08T09:00:00.000Z");
+  });
+  it("the old device-clock version filed it on the wrong day", () => {
+    // A phone set to Los Angeles, a profile in India: 18:00 yesterday on the
+    // phone is the next morning in India - "yesterday" logged as today.
+    const deviceEvening = Date.parse("2026-11-30T02:00:00Z");
+    expect(localDateOf(new Date(deviceEvening), "Asia/Kolkata")).toBe("2026-11-30");
+    expect(localDateOf(zonedTime("2026-11-29", 18, "Asia/Kolkata"), "Asia/Kolkata")).toBe("2026-11-29");
+  });
+});
+
+describe("timeAgo", () => {
+  const tz = process.env.TZ;
+  afterEach(() => {
+    process.env.TZ = tz;
+    vi.useRealTimers();
+  });
+  it("names an older event by the reader's day, not UTC's", () => {
+    process.env.TZ = "Asia/Kolkata";
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-11-30T12:00:00Z"));
+    // 20:00 UTC on the 20th is 01:30 on the 21st in India.
+    expect(timeAgo("2026-11-20T20:00:00Z")).toBe(fmtMonthDay("2026-11-21"));
+  });
+});
