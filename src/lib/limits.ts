@@ -21,6 +21,7 @@ export const LIMITS = {
   title: 80,
   notes: 1000,
   sets: 400,
+  tags: 8,
   set: { weightKg: 2000, reps: 1000, durationSec: 86_400, position: 200, index: 100 },
 } as const;
 

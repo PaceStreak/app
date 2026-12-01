@@ -85,17 +85,20 @@ export async function deleteWorkout(id: string) {
 
 /**
  * Change several sessions at once. Each goes through saveWorkout, so it is
- * offline-safe and syncs like any edit. Returns the sessions as they were,
- * for undo (restoreWorkouts).
+ * offline-safe and syncs like any edit. A change that returns null leaves
+ * that session alone. Returns the sessions changed, as they were, for undo
+ * (restoreWorkouts).
  */
-export async function updateWorkouts(ids: string[], change: (w: Workout) => Workout): Promise<Workout[]> {
+export async function updateWorkouts(ids: string[], change: (w: Workout) => Workout | null): Promise<Workout[]> {
   const d = await db();
   const before: Workout[] = [];
   for (const id of ids) {
     const w = await d.get("workouts", id);
     if (!w || w.deleted_at) continue;
+    const next = change(w);
+    if (!next) continue;
     before.push(w);
-    await saveWorkout(change(w));
+    await saveWorkout(next);
   }
   return before;
 }
