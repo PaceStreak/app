@@ -35,7 +35,7 @@ export function Training() {
                   {i === 0 && <span className="chip ml-2 h-5 px-1.5 text-[0.7rem]">{t("settings.training.main")}</span>}
                 </span>
                 <span className="block truncate text-sm text-dim">
-                  {t("settings.training.summary", { target: String(c.target), counts: c.disciplines.length ? c.disciplines.map((d) => lib?.discipline(d)?.name ?? d).join(", ") : t("settings.training.everything") })}
+                  {t("settings.training.summary", { count: c.target, counts: c.disciplines.length ? c.disciplines.map((d) => lib?.discipline(d)?.name ?? d).join(", ") : t("settings.training.everything") })}
                 </span>
               </span>
               <span className="num text-sm text-muted">{t("settings.training.weeks", { n: String(c.current) })}</span>

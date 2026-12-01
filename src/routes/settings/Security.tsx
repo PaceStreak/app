@@ -360,7 +360,7 @@ export function Security() {
           <ShieldCheck size={24} weight={twofa.data?.enabled ? "fill" : "regular"} className={twofa.data?.enabled ? "text-accent-text" : "text-dim"} aria-hidden />
           <div className="flex-1">
             <p className="font-semibold">{twofa.data?.enabled ? t("settings.security.on") : t("settings.security.off")}</p>
-            <p className="text-sm text-dim">{twofa.data?.enabled ? t("settings.security.totpCodesLeft", { n: String(twofa.data.recovery_codes_remaining) }) : t("settings.security.totpBody")}</p>
+            <p className="text-sm text-dim">{twofa.data?.enabled ? t("settings.security.totpCodesLeft", { count: twofa.data.recovery_codes_remaining }) : t("settings.security.totpBody")}</p>
           </div>
           {twofa.data?.enabled ? (
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => setDisable({ password: "", code: "" })}>{t("settings.turnOff")}</button>
