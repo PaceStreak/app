@@ -4,6 +4,7 @@ import { drawGrid, drawWeek, shareCanvas } from "../lib/shareImage";
 import type { HeatDay, Recap } from "../lib/types";
 import { ShareNetwork } from "./phosphor";
 import { toast } from "./toast";
+import { t } from "../lib/i18n";
 
 function useShare() {
   const [busy, setBusy] = useState(false);
@@ -11,9 +12,9 @@ function useShare() {
     setBusy(true);
     try {
       const result = await shareCanvas(make(), name, title);
-      if (result === "saved") toast.success("Image saved", { body: "Share it from your photos or downloads." });
+      if (result === "saved") toast.success(t("share.image.saved"), { body: t("share.image.savedBody") });
     } catch {
-      toast.error("Couldn't make the image on this device.");
+      toast.error(t("share.image.failed"));
     } finally {
       setBusy(false);
     }
@@ -40,14 +41,14 @@ export function ShareWeekButton({ recap }: { recap: Recap }) {
               target: recap.target,
               kept: recap.status === "kept",
               streak: recap.streak,
-              label: `Week of ${fmtMonthDay(recap.week_start)}`,
+              label: t("share.week.label", { date: fmtMonthDay(recap.week_start) }),
             }),
           `pacestreak-week-${recap.week_start}`,
-          "My week on PaceStreak",
+          t("share.week.title"),
         )
       }
     >
-      <ShareNetwork size={18} /> Share this week as an image
+      <ShareNetwork size={18} /> {t("share.week.button")}
     </button>
   );
 }
@@ -60,9 +61,9 @@ export function ShareGridButton({ days, today, weekStartsOn, activeDays, longest
       type="button"
       className="btn btn-ghost btn-sm"
       disabled={busy}
-      onClick={() => void run(() => drawGrid({ days, today, weekStartsOn, activeDays, longest }), `pacestreak-grid-${today}`, "My training grid on PaceStreak")}
+      onClick={() => void run(() => drawGrid({ days, today, weekStartsOn, activeDays, longest }), `pacestreak-grid-${today}`, t("share.grid.title"))}
     >
-      <ShareNetwork size={16} /> Share
+      <ShareNetwork size={16} /> {t("share.grid.button")}
     </button>
   );
 }

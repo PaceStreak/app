@@ -8,6 +8,7 @@ import { useHabits } from "../lib/queries";
 import { useMe } from "../lib/session";
 import { TickBox } from "./Marker";
 import { X } from "./phosphor";
+import { t } from "../lib/i18n";
 
 /**
  * The first-run checklist. Every tick is read from real state - a session in
@@ -23,11 +24,11 @@ export function GettingStarted({ sessions, onLog, firstFortnight }: { sessions: 
     void currentPushSubscription().then((s) => setPush(Boolean(s)));
   }, []);
   const habits = useHabits();
-  const passkeys = useQuery({ queryKey: ["passkeys"], queryFn: () => api<unknown[]>("/auth/passkeys"), enabled: !dismissed, staleTime: 300_000 });
+  const passkeys = useQuery({ queryKey: ["passkeys"], queryFn: () => { return api<unknown[]>("/auth/passkeys"); }, enabled: !dismissed, staleTime: 300_000 });
 
   const steps = [
-    { id: "plan", done: me.profile.training_days != null, label: "Pick your training days", detail: "The other days show as planned rest, not gaps.", to: "/settings/training" },
-    { id: "log", done: sessions > 0, label: "Log your first session", detail: "Ten seconds. Anything counts.", action: onLog },
+    { id: "plan", done: me.profile.training_days != null, label: t("ui.start.plan"), detail: t("ui.start.planDetail"), to: "/settings/training" },
+    { id: "log", done: sessions > 0, label: t("ui.start.log"), detail: t("ui.start.logDetail"), action: onLog },
     // The first two weeks predict everything after them: three days in the
     // first fortnight is the habit starting. Shown only while it can still
     // be done, so it never turns into a failure to look at.
@@ -36,15 +37,15 @@ export function GettingStarted({ sessions, onLog, firstFortnight }: { sessions: 
           {
             id: "habit",
             done: firstFortnight.days >= 3,
-            label: "Three days in your first two weeks",
-            detail: `${Math.min(3, firstFortnight.days)} of 3 so far. Short sessions count; that's the point.`,
+            label: t("ui.start.habit"),
+            detail: t("ui.start.habitDetail", { done: Math.min(3, firstFortnight.days) }),
             action: onLog,
           },
         ]
       : []),
-    { id: "add-habit", done: (habits.data?.length ?? 0) > 0, label: "Add a habit", detail: "Reading, water, a skill, or something you're giving up.", to: "/habits" },
-    { id: "nudge", done: push || isStandalone(), label: "Get reminders", detail: "Install the app or turn on notifications.", to: "/settings/notifications" },
-    { id: "secure", done: me.user.totp_enabled || (passkeys.data?.length ?? 0) > 0, label: "Secure your account", detail: "Add a passkey: sign in with your fingerprint or face.", to: "/settings/security" },
+    { id: "add-habit", done: (habits.data?.length ?? 0) > 0, label: t("ui.start.addHabit"), detail: t("ui.start.addHabitDetail"), to: "/habits" },
+    { id: "nudge", done: push || isStandalone(), label: t("ui.start.nudge"), detail: t("ui.start.nudgeDetail"), to: "/settings/notifications" },
+    { id: "secure", done: me.user.totp_enabled || (passkeys.data?.length ?? 0) > 0, label: t("ui.start.secure"), detail: t("ui.start.secureDetail"), to: "/settings/security" },
   ];
   const done = steps.filter((s) => s.done).length;
   if (dismissed || done === steps.length) return null;
@@ -53,15 +54,15 @@ export function GettingStarted({ sessions, onLog, firstFortnight }: { sessions: 
     <section className="card mb-4 p-4" aria-labelledby="getting-started">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 id="getting-started" className="font-semibold">Getting started</h2>
+          <h2 id="getting-started" className="font-semibold">{t("ui.start.title")}</h2>
           <p className="text-sm text-dim">
-            {done} of {steps.length} done
+            {t("ui.start.progress", { done, total: steps.length })}
           </p>
         </div>
         <button
           type="button"
           className="btn btn-ghost btn-icon btn-sm"
-          aria-label="Hide getting started"
+          aria-label={t("ui.start.hide")}
           onClick={() => {
             prefs.dismiss("getting-started");
             setDismissed(true);
@@ -82,7 +83,7 @@ export function GettingStarted({ sessions, onLog, firstFortnight }: { sessions: 
                 <span className={`block font-medium ${s.done ? "text-dim line-through" : ""}`}>{s.label}</span>
                 {!s.done && <span className="block text-sm text-dim">{s.detail}</span>}
               </span>
-              <span className="sr-only">{s.done ? "Done" : "Not done yet"}</span>
+              <span className="sr-only">{s.done ? t("ui.done") : t("ui.start.notDone")}</span>
             </>
           );
           const cls = "press flex w-full items-center gap-3 py-2.5 text-left";

@@ -12,9 +12,9 @@ interface SessionValue {
   me: Me | null;
   /** True when we are running on cached data because the API is unreachable. */
   offline: boolean;
-  reloadMe: () => Promise<Me | null>;
-  signIn: (tokens: { access_token: string; expires_in: number; csrf_token?: string | null }) => Promise<Me | null>;
-  signOut: (everywhere?: boolean) => Promise<void>;
+  reloadMe(): Promise<Me | null>;
+  signIn(tokens: { access_token: string; expires_in: number; csrf_token?: string | null }): Promise<Me | null>;
+  signOut(everywhere?: boolean): Promise<void>;
   setMe: (me: Me) => void;
 }
 

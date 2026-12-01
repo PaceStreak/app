@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { X } from "@phosphor-icons/react";
+import { t } from "../lib/i18n";
 
 /**
  * Bottom sheet on phones, centred panel on wide screens.
@@ -120,7 +121,7 @@ export function Sheet({
           <header className="flex items-center justify-between gap-3 px-5 pb-2">
             <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
             {dismissible && (
-              <button type="button" className="btn btn-ghost btn-icon -mr-2" onClick={onClose} aria-label="Close">
+              <button type="button" className="btn btn-ghost btn-icon -mr-2" onClick={onClose} aria-label={t("ui.close")}>
                 <X size={20} />
               </button>
             )}

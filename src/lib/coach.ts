@@ -2,6 +2,7 @@ import { WEEKDAYS_LONG, daysBetween, fmtMonthDay, weekday } from "./dates";
 import { conflictFor, trainingLoad } from "./load";
 import type { Challenge, CoachNote, Exercise, Me, Plan, Stats, Workout } from "./types";
 import { e1rm } from "./units";
+import { t } from "./i18n";
 
 export type CardTone = "flame" | "accent" | "neutral" | "danger";
 export type CardAction =
@@ -68,7 +69,7 @@ export function foodCards(notes: CoachNote[], today: string): CoachCard[] {
       icon: n.tone === "praise" ? "check" : "chart",
       title: n.title,
       body: n.body,
-      primary: { kind: "link", label: "Open food log", to: "/food" },
+      primary: { kind: "link", label: t("coach.food.open"), to: "/food" },
       dismissible: true,
     }));
 }
@@ -96,7 +97,6 @@ export function placeName(tz: string): string {
   return (tz.split("/").pop() ?? tz).replace(/_/g, " ");
 }
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /**
  * Everything worth saying right now, most important first. The home screen
@@ -118,9 +118,9 @@ export function buildCards(ctx: CoachContext): CoachCard[] {
       id: "deletion",
       tone: "danger",
       icon: "warning",
-      title: "Your account is set to be deleted",
-      body: `Everything goes on ${fmtMonthDay(me.profile.deletion_scheduled_at.slice(0, 10))}. Changed your mind?`,
-      primary: { kind: "cancel-deletion", label: "Keep my account" },
+      title: t("coach.deletion.title"),
+      body: t("coach.deletion.body", { date: fmtMonthDay(me.profile.deletion_scheduled_at.slice(0, 10)) }),
+      primary: { kind: "cancel-deletion", label: t("coach.deletion.keep") },
     });
   }
 
@@ -129,9 +129,9 @@ export function buildCards(ctx: CoachContext): CoachCard[] {
       id: "active",
       tone: "accent",
       icon: "play",
-      title: `${ctx.activeWorkout.title} is still going`,
-      body: "Pick up where you left off. Nothing is lost.",
-      primary: { kind: "link", label: "Resume", to: "/workouts/live" },
+      title: t("coach.active.title", { title: ctx.activeWorkout.title }),
+      body: t("coach.active.body"),
+      primary: { kind: "link", label: t("coach.active.resume"), to: "/workouts/live" },
     });
   }
 
@@ -140,9 +140,9 @@ export function buildCards(ctx: CoachContext): CoachCard[] {
       id: "failed",
       tone: "danger",
       icon: "warning",
-      title: `${plural(ctx.failed, "session")} couldn't be saved`,
-      body: "The server refused it. Open it to fix the problem or discard it.",
-      primary: { kind: "link", label: "Review", to: "/history?filter=unsaved" },
+      title: t("coach.failed.title", { count: ctx.failed, n: String(ctx.failed) }),
+      body: t("coach.failed.body"),
+      primary: { kind: "link", label: t("coach.review"), to: "/history?filter=unsaved" },
     });
   }
 
@@ -156,10 +156,10 @@ export function buildCards(ctx: CoachContext): CoachCard[] {
       id: `tz:${tz}`,
       tone: "neutral",
       icon: "globe",
-      title: `Travelling? Your phone is on ${placeName(tz)} time`,
-      body: `PaceStreak is still on ${placeName(me.profile.timezone)} time. Switch so today and your reminders line up where you are. Sessions you've already logged keep their dates.`,
-      primary: { kind: "timezone", label: `Use ${placeName(tz)} time`, timezone: tz },
-      secondary: { kind: "link", label: "Pause for the trip", to: "/settings/training#pause" },
+      title: t("coach.tz.title", { place: placeName(tz) }),
+      body: t("coach.tz.body", { home: placeName(me.profile.timezone) }),
+      primary: { kind: "timezone", label: t("coach.tz.use", { place: placeName(tz) }), timezone: tz },
+      secondary: { kind: "link", label: t("coach.tz.pause"), to: "/settings/training#pause" },
       dismissible: true,
     });
   }
@@ -168,20 +168,24 @@ export function buildCards(ctx: CoachContext): CoachCard[] {
   // plan nudge either: the pause card says rest.
   const planned = ctx.plan?.today.find((p) => p.status === "today");
   if (ctx.plan && planned && !stats?.paused_today) {
-    const extra = [planned.minutes ? `${planned.minutes} min` : null, planned.note].filter(Boolean).join(". ");
+    const extra = [planned.minutes ? t("coach.plan.minutes", { minutes: String(planned.minutes) }) : null, planned.note].filter(Boolean).join(". ");
+    const head =
+      ctx.plan.repeat && ctx.plan.weeks_count === 1
+        ? t("coach.plan.from", { name: ctx.plan.name })
+        : t("coach.plan.week", { name: ctx.plan.name, week: String((ctx.plan.current_week ?? 0) + 1), weeks: String(ctx.plan.weeks_count) });
     cards.push({
       id: `plan:${ctx.plan.id}:${planned.date}:${planned.day}`,
       tone: "accent",
       icon: "calendar",
       title: planned.title,
-      body: `${ctx.plan.repeat && ctx.plan.weeks_count === 1 ? `From ${ctx.plan.name}` : `${ctx.plan.name}, week ${(ctx.plan.current_week ?? 0) + 1} of ${ctx.plan.weeks_count}`}.${extra ? ` ${extra}` : ""}`,
+      body: `${head}${extra ? ` ${extra}` : ""}`,
       primary: planned.routine_id
-        ? { kind: "link", label: "Start workout", to: `/workouts/live?routine=${planned.routine_id}` }
-        : { kind: "log", label: "Log it", discipline: planned.discipline },
+        ? { kind: "link", label: t("coach.plan.start"), to: `/workouts/live?routine=${planned.routine_id}` }
+        : { kind: "log", label: t("coach.plan.log"), discipline: planned.discipline },
       // Not feeling it, too hot, short on time: a lighter version still
       // completes the plan day and keeps the week. The sheet also offers
       // another routine, or rest.
-      secondary: { kind: "adjust", label: "Not feeling 100%?" },
+      secondary: { kind: "adjust", label: t("coach.plan.adjust") },
       dismissible: true,
     });
   }
@@ -197,12 +201,12 @@ export function buildCards(ctx: CoachContext): CoachCard[] {
         id: `conflict:${today}`,
         tone: "neutral",
         icon: "sun",
-        title: conflict.kind === "legs-then-hard-cardio" ? "Legs worked hard yesterday" : "Hard run yesterday",
+        title: conflict.kind === "legs-then-hard-cardio" ? t("coach.conflict.legsTitle") : t("coach.conflict.runTitle"),
         body:
           conflict.kind === "legs-then-hard-cardio"
-            ? "Keep today's run easy and conversational. Speed work on tired legs is when form slips."
-            : "Go lighter on the leg work today, or swap it for upper body. Your legs are still recovering.",
-        primary: { kind: "adjust", label: "Adjust today" },
+            ? t("coach.conflict.legsBody")
+            : t("coach.conflict.runBody"),
+        primary: { kind: "adjust", label: t("coach.conflict.adjust") },
         dismissible: true,
       });
     }
@@ -215,9 +219,9 @@ export function buildCards(ctx: CoachContext): CoachCard[] {
       id: `load:${today.slice(0, 7)}:${Math.floor(Number(today.slice(8)) / 7)}`,
       tone: "neutral",
       icon: "chart",
-      title: "A big jump in training this week",
-      body: `About ${Math.round((load.ratio! - 1) * 100)}% more than your weekly average over the last four weeks. Jumps like that are when niggles start; an easier day or two lets the body catch up.`,
-      primary: { kind: "link", label: "See your load", to: "/progress#load" },
+      title: t("coach.load.title"),
+      body: t("coach.load.body", { pct: String(Math.round((load.ratio! - 1) * 100)) }),
+      primary: { kind: "link", label: t("coach.load.see"), to: "/progress#load" },
       dismissible: true,
     });
   }
@@ -231,9 +235,9 @@ export function buildCards(ctx: CoachContext): CoachCard[] {
       id: "first",
       tone: "accent",
       icon: "sparkle",
-      title: "Log your first session",
-      body: "Anything counts: a run, a lift, a walk. It takes ten seconds, detail optional.",
-      primary: { kind: "log", label: "Log a session" },
+      title: t("coach.first.title"),
+      body: t("coach.first.body"),
+      primary: { kind: "log", label: t("nav.log") },
     });
   } else {
     const pause = stats?.paused_today ? (stats.pauses ?? []).find((p) => p.active) : undefined;
@@ -242,9 +246,9 @@ export function buildCards(ctx: CoachContext): CoachCard[] {
         id: `paused:${pause.id}`,
         tone: "neutral",
         icon: "sun",
-        title: "Streak paused",
-        body: `${pause.ends_on ? `Until ${fmtMonthDay(pause.ends_on)}. ` : ""}Nothing breaks while you recover, and there are no reminders. Log anything you do; it still counts.`,
-        primary: { kind: "link", label: "I'm back", to: "/settings/training#pause" },
+        title: t("coach.paused.title"),
+        body: pause.ends_on ? t("coach.paused.bodyUntil", { date: fmtMonthDay(pause.ends_on) }) : t("coach.paused.body"),
+        primary: { kind: "link", label: t("coach.paused.back"), to: "/settings/training#pause" },
       });
     }
     // Back from a long pause: suggest an easier first fortnight. Offered, never
@@ -260,9 +264,9 @@ export function buildCards(ctx: CoachContext): CoachCard[] {
           id: `eased:${back.id}`,
           tone: "accent",
           icon: "sun",
-          title: "Easing back in?",
-          body: `After ${Math.round((daysBetween(back.starts_on, back.effective_end) + 1) / 7)} weeks off, ${easier} day${easier === 1 ? "" : "s"} a week for a fortnight is a kind start. Your current target is ${main.target}; it's your call.`,
-          primary: { kind: "link", label: "Adjust target", to: "/settings/training" },
+          title: t("coach.eased.title"),
+          body: t("coach.eased.body", { weeks: String(Math.round((daysBetween(back.starts_on, back.effective_end) + 1) / 7)), count: easier, target: main.target }),
+          primary: { kind: "link", label: t("coach.adjustTarget"), to: "/settings/training" },
           dismissible: true,
         });
       }
@@ -280,10 +284,10 @@ export function buildCards(ctx: CoachContext): CoachCard[] {
           id: `comeback:${closed[lastKept].week_start}`,
           tone: "neutral",
           icon: "sun",
-          title: "Start again, gently",
-          body: `Your ${main.longest}-week best isn't going anywhere. A week at ${easier} day${easier === 1 ? "" : "s"} is a fine first step back, and your consistency score barely noticed.`,
-          primary: { kind: "log", label: "Log a session" },
-          secondary: { kind: "link", label: "Adjust target", to: "/settings/training" },
+          title: t("coach.comeback.title"),
+          body: t("coach.comeback.body", { best: String(main.longest), count: easier }),
+          primary: { kind: "log", label: t("nav.log") },
+          secondary: { kind: "link", label: t("coach.adjustTarget"), to: "/settings/training" },
           dismissible: true,
         });
       }
@@ -296,11 +300,11 @@ export function buildCards(ctx: CoachContext): CoachCard[] {
         id: `deload:${deload.week}`,
         tone: "neutral",
         icon: "sun",
-        title: "Time for a lighter week?",
+        title: t("coach.deload.title"),
         body: deload.reason === "effort"
-          ? `Your last ${deload.sessions} sessions averaged effort ${deload.value.toFixed(1)} out of 10. A week at about half the load or volume usually brings the strength back sharper. Your streak only needs the days.`
-          : `Your last ${deload.sessions} sessions mostly felt rough. An easier week, or a few rest days, is part of training, and your streak only needs the days.`,
-        primary: { kind: "link", label: "How streaks work", to: "/progress#streaks" },
+          ? t("coach.deload.effort", { sessions: String(deload.sessions), value: deload.value.toFixed(1) })
+          : t("coach.deload.feel", { sessions: String(deload.sessions) }),
+        primary: { kind: "link", label: t("coach.howStreaks"), to: "/progress#streaks" },
         dismissible: true,
       });
     }
@@ -312,9 +316,9 @@ export function buildCards(ctx: CoachContext): CoachCard[] {
         id: `stall:${stall.exerciseId}:${stall.since}`,
         tone: "neutral",
         icon: "chart",
-        title: `${stallName} has levelled off`,
-        body: `No progress across your last ${stall.sessions} sessions since ${fmtMonthDay(stall.since)}${stall.harder ? ", and it has felt harder" : ""}. Take about 10% off it for a week, then build back. It usually comes back stronger.`,
-        primary: { kind: "link", label: `See ${stallName}`, to: `/exercises/${encodeURIComponent(stall.exerciseId)}` },
+        title: t("coach.stall.title", { name: stallName }),
+        body: t(stall.harder ? "coach.stall.bodyHarder" : "coach.stall.body", { sessions: String(stall.sessions), date: fmtMonthDay(stall.since) }),
+        primary: { kind: "link", label: t("coach.stall.see", { name: stallName }), to: `/exercises/${encodeURIComponent(stall.exerciseId)}` },
         dismissible: true,
       });
     }
@@ -329,21 +333,25 @@ export function buildCards(ctx: CoachContext): CoachCard[] {
         tone: "flame",
         icon: "flame",
         title: chain.will_freeze
-          ? `A freeze has this week covered`
+          ? t("coach.risk.frozen")
           : chain.current
-            ? `${plural(needed, "more session")} keeps week ${chain.current + 1}`
-            : `${plural(needed, "more session")} to keep ${main_ ? "this week" : chain.name}`,
+            ? t("coach.risk.keepsWeek", { count: needed, week: String(chain.current + 1) })
+            : main_
+              ? t("coach.risk.toKeepWeek", { count: needed })
+              : t("coach.risk.toKeepChain", { count: needed, name: chain.name }),
         body: chain.will_freeze
-          ? `You'd need ${needed} more by ${weekEnd}. If it's not happening, a freeze keeps your ${chain.current}-week streak. Rest if you need it.`
+          ? t("coach.risk.frozenBody", { needed, day: weekEnd, weeks: String(chain.current) })
           : needed > chain.days_left
-            ? `This week is out of reach. A repair can fix it later this month, so no need to train sore to save it.`
-            : `By ${weekEnd}${main_ ? "" : ` on '${chain.name}'`}. ${
-                chain.freezes_available > 0 && chain.current > 0
-                  ? `If it slips, one of your ${plural(chain.freezes_available, "freeze")} covers the week automatically.`
-                  : "Skip it if you're hurt or wiped: one missed week a month can be repaired."
-              }`,
-        primary: { kind: "log", label: "Log a session", discipline: chain.disciplines.length === 1 ? chain.disciplines[0] : undefined },
-        secondary: { kind: "link", label: "How streaks work", to: "/progress#streaks" },
+            ? t("coach.risk.outOfReach")
+            : chain.freezes_available > 0 && chain.current > 0
+              ? main_
+                ? t("coach.risk.byFreeze", { day: weekEnd, count: chain.freezes_available })
+                : t("coach.risk.byChainFreeze", { day: weekEnd, name: chain.name, count: chain.freezes_available })
+              : main_
+                ? t("coach.risk.bySkip", { day: weekEnd })
+                : t("coach.risk.byChainSkip", { day: weekEnd, name: chain.name }),
+        primary: { kind: "log", label: t("nav.log"), discipline: chain.disciplines.length === 1 ? chain.disciplines[0] : undefined },
+        secondary: { kind: "link", label: t("coach.howStreaks"), to: "/progress#streaks" },
       });
     }
 
@@ -354,9 +362,9 @@ export function buildCards(ctx: CoachContext): CoachCard[] {
           id: `repair:${chain.id}:${chain.repairable_week}`,
           tone: "neutral",
           icon: "repair",
-          title: `Repair the week of ${fmtMonthDay(chain.repairable_week)}?`,
-          body: `It fell short on '${chain.name}'. You get one repair a month; using it puts the week back in your streak.`,
-          primary: { kind: "repair", label: "Repair it", chainId: chain.id, week: chain.repairable_week },
+          title: t("coach.repair.title", { date: fmtMonthDay(chain.repairable_week) }),
+          body: t("coach.repair.body", { name: chain.name }),
+          primary: { kind: "repair", label: t("coach.repair.action"), chainId: chain.id, week: chain.repairable_week },
           dismissible: true,
         });
         break;
@@ -368,9 +376,9 @@ export function buildCards(ctx: CoachContext): CoachCard[] {
         id: `welcome-back:${stats?.last_active}`,
         tone: "accent",
         icon: "sun",
-        title: "Welcome back",
-        body: "No catching up to do. This week is a fresh one; start with something easy.",
-        primary: { kind: "log", label: "Log a session" },
+        title: t("coach.welcomeBack.title"),
+        body: t("coach.welcomeBack.body"),
+        primary: { kind: "log", label: t("nav.log") },
       });
     } else if (week.trainedToday) {
       const kept = weekDays >= target;
@@ -378,20 +386,20 @@ export function buildCards(ctx: CoachContext): CoachCard[] {
         id: `done:${today}:${weekDays}`,
         tone: "accent",
         icon: "check",
-        title: kept ? "Week kept" : "Done for today",
+        title: kept ? t("coach.done.keptTitle") : t("coach.done.title"),
         body: kept
-          ? `${weekDays} of ${target} days. Anything more this week is a bonus, and rest counts too.`
-          : `${weekDays} of ${target} this week, ${plural(target - weekDays, "day")} to go by ${weekEnd}.`,
-        secondary: { kind: "log", label: "Log another" },
+          ? t("coach.done.keptBody", { days: weekDays, target })
+          : t("coach.done.body", { days: weekDays, target, count: target - weekDays, day: weekEnd }),
+        secondary: { kind: "log", label: t("coach.done.another") },
       });
     } else if (weekDays >= target) {
       cards.push({
         id: `kept:${today}`,
         tone: "accent",
         icon: "check",
-        title: "This week is already kept",
-        body: `${weekDays} of ${target} days done. Train if you want to; rest if you don't. Neither costs you anything.`,
-        secondary: { kind: "log", label: "Log a session" },
+        title: t("coach.kept.title"),
+        body: t("coach.kept.body", { days: weekDays, target }),
+        secondary: { kind: "log", label: t("nav.log") },
       });
     } else if (!cards.some((c) => c.tone === "flame")) {
       const left = target - weekDays;
@@ -400,12 +408,14 @@ export function buildCards(ctx: CoachContext): CoachCard[] {
         id: `today:${today}`,
         tone: "neutral",
         icon: "flame",
-        title: planned ? "Training day" : weekDays === 0 ? "New week, clean slate" : `${weekDays} of ${target} this week`,
+        title: planned ? t("coach.today.planned") : weekDays === 0 ? t("coach.today.fresh") : t("coach.today.progress", { days: weekDays, target }),
         body:
           left === 1
-            ? `One more day keeps the week${main?.current ? ` and makes it ${main.current + 1} in a row` : ""}.`
-            : `${plural(left, "more day")} by ${weekEnd}. Plenty of room for rest.`,
-        primary: { kind: "log", label: "Log a session" },
+            ? main?.current
+              ? t("coach.today.oneMoreRow", { run: String(main.current + 1) })
+              : t("coach.today.oneMore")
+            : t("coach.today.more", { count: left, day: weekEnd }),
+        primary: { kind: "log", label: t("nav.log") },
       });
     }
   }
@@ -419,8 +429,8 @@ export function buildCards(ctx: CoachContext): CoachCard[] {
       tone: "neutral",
       icon: "trophy",
       title: c.title,
-      body: daysLeft <= 0 ? "Last day. Every active day counts." : `${plural(daysLeft + 1, "day")} left, counting distinct active days.`,
-      primary: { kind: "link", label: "See the board", to: `/challenges/${c.id}` },
+      body: daysLeft <= 0 ? t("coach.challenge.lastDay") : t("coach.challenge.left", { count: daysLeft + 1, n: String(daysLeft + 1) }),
+      primary: { kind: "link", label: t("coach.challenge.board"), to: `/challenges/${c.id}` },
     });
   }
 
@@ -429,9 +439,9 @@ export function buildCards(ctx: CoachContext): CoachCard[] {
       id: `requests:${me.follow_requests}`,
       tone: "neutral",
       icon: "users",
-      title: `${plural(me.follow_requests, "person wants", "people want")} to follow you`,
-      body: "They'll see your sessions once you say yes.",
-      primary: { kind: "link", label: "Review", to: "/people?tab=requests" },
+      title: t("coach.requests.title", { count: me.follow_requests, n: String(me.follow_requests) }),
+      body: t("coach.requests.body"),
+      primary: { kind: "link", label: t("coach.review"), to: "/people?tab=requests" },
       dismissible: true,
     });
   }
@@ -442,9 +452,9 @@ export function buildCards(ctx: CoachContext): CoachCard[] {
       id: "verify",
       tone: "neutral",
       icon: "mail",
-      title: "Confirm your email",
-      body: `We sent a code to ${me.user.email}. Following people and groups unlock once it's confirmed.`,
-      primary: { kind: "resend", label: "Send it again" },
+      title: t("coach.verify.title"),
+      body: t("coach.verify.body", { email: me.user.email }),
+      primary: { kind: "resend", label: t("coach.verify.resend") },
       dismissible: true,
     });
   }
@@ -459,9 +469,9 @@ export function buildCards(ctx: CoachContext): CoachCard[] {
       id: `showing:${main.run_started}:${today.slice(0, 7)}`,
       tone: "accent",
       icon: "trophy",
-      title: "What showing up did",
-      body: `In this ${main.current}-week streak your ${showingName} estimated 1RM is up ${showing.pct.toFixed(0)}%. No single session did that; turning up did.`,
-      primary: { kind: "link", label: "See the lift", to: `/exercises/${encodeURIComponent(showing.exerciseId)}` },
+      title: t("coach.showing.title"),
+      body: t("coach.showing.body", { weeks: String(main.current), name: showingName, pct: showing.pct.toFixed(0) }),
+      primary: { kind: "link", label: t("coach.showing.see"), to: `/exercises/${encodeURIComponent(showing.exerciseId)}` },
       dismissible: true,
     });
   }
@@ -471,9 +481,9 @@ export function buildCards(ctx: CoachContext): CoachCard[] {
       id: `level:${stats.level.level}`,
       tone: "neutral",
       icon: "chart",
-      title: `${stats.level.to_next} XP to level ${stats.level.level + 1}`,
-      body: "Showing up earns it. Weight lifted doesn't change a thing.",
-      primary: { kind: "link", label: "Where XP comes from", to: "/progress/xp" },
+      title: t("coach.level.title", { xp: String(stats.level.to_next), level: String(stats.level.level + 1) }),
+      body: t("coach.level.body"),
+      primary: { kind: "link", label: t("coach.level.where"), to: "/progress/xp" },
       dismissible: true,
     });
   }
@@ -483,9 +493,9 @@ export function buildCards(ctx: CoachContext): CoachCard[] {
       id: "push",
       tone: "neutral",
       icon: "bell",
-      title: "Want a heads-up before a week slips?",
-      body: "One nudge on the evening it matters. Never on rest days you've already earned.",
-      primary: { kind: "push", label: "Turn on" },
+      title: t("coach.push.title"),
+      body: t("coach.push.body"),
+      primary: { kind: "push", label: t("coach.push.action") },
       dismissible: true,
     });
   }
@@ -495,9 +505,9 @@ export function buildCards(ctx: CoachContext): CoachCard[] {
       id: "install",
       tone: "neutral",
       icon: "download",
-      title: "Put PaceStreak on your home screen",
-      body: "Opens instantly, works without signal, logs in two taps.",
-      primary: { kind: "install", label: "Install" },
+      title: t("coach.install.title"),
+      body: t("coach.install.body"),
+      primary: { kind: "install", label: t("ui.install.install") },
       dismissible: true,
     });
   }

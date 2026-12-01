@@ -47,7 +47,7 @@ export type TurnstileHandle = {
   /** Resets the widget and resolves with a fresh token once solved - used
    * where one page makes two guarded requests in a row (Signup's immediate
    * auto-login), since a Turnstile token can only be redeemed once. */
-  getFreshToken: () => Promise<string>;
+  getFreshToken(): Promise<string>;
 };
 
 export const Turnstile = forwardRef<TurnstileHandle, { onToken: (token: string | null) => void }>(
@@ -91,8 +91,8 @@ export const Turnstile = forwardRef<TurnstileHandle, { onToken: (token: string |
     }, [ready]);
 
     useImperativeHandle(ref, () => ({
-      getFreshToken: () =>
-        new Promise<string>((resolve, reject) => {
+      getFreshToken: (): Promise<string> =>
+        new Promise((resolve, reject) => {
           const turnstile = window.turnstile;
           if (!turnstile || !widgetId.current) {
             reject(new Error("Turnstile not ready"));

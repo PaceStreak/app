@@ -67,33 +67,6 @@ const NOT_YET = new Set([
   "src/routes/log/LogSheet.tsx",
   "src/routes/log/QuickEdit.tsx",
   "src/routes/log/WorkoutDetail.tsx",
-
-  // general (src/locales/en/general.ts)
-  "src/App.tsx",
-  "src/components/CommandPalette.tsx",
-  "src/components/Confirm.tsx",
-  "src/components/Engagement.tsx",
-  "src/components/GettingStarted.tsx",
-  "src/components/InstallBanner.tsx",
-  "src/components/Reflection.tsx",
-  "src/components/Share.tsx",
-  "src/components/Sheet.tsx",
-  "src/components/Turnstile.tsx",
-  "src/components/toast.tsx",
-  "src/components/ui.tsx",
-  "src/lib/i18n-rich.tsx",
-  "src/lib/session.tsx",
-  "src/routes/History.tsx",
-  "src/routes/Insights.tsx",
-  "src/routes/Journal.tsx",
-  "src/routes/MonthRecap.tsx",
-  "src/routes/NotFound.tsx",
-  "src/routes/Recap.tsx",
-  "src/routes/Review.tsx",
-  "src/routes/RouteError.tsx",
-  "src/routes/Share.tsx",
-  "src/routes/Tools.tsx",
-  "src/routes/Trash.tsx",
 ]);
 
 // Brand and product names are not translated.

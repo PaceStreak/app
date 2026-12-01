@@ -9,6 +9,7 @@ import { canDetectBarcodes, detectBarcode } from "../lib/barcode";
 import { localToday } from "../lib/dates";
 import { addPhoto } from "../lib/photos";
 import { useMe } from "../lib/session";
+import { t } from "../lib/i18n";
 
 const SHARE_CACHE = "pacestreak-share";
 type Pose = "front" | "side" | "back";
@@ -64,7 +65,7 @@ export default function Share() {
     setBusy(true);
     try {
       const code = await detectBarcode(image);
-      if (!code) toast.error("No barcode found in that photo. Try a closer shot.");
+      if (!code) toast.error(t("share.inbox.noBarcode"));
       else await finish(`/food?barcode=${code}`);
     } catch (err) {
       toast.error(errorText(err));
@@ -78,7 +79,7 @@ export default function Share() {
     setBusy(true);
     try {
       await addPhoto(image, today, pose);
-      toast.success("Saved to progress photos", { body: "Kept on this device unless you turned on backup." });
+      toast.success(t("share.inbox.photoSaved"), { body: t("share.inbox.photoSavedBody") });
       await finish("/body");
     } catch (err) {
       toast.error(errorText(err));
@@ -91,7 +92,7 @@ export default function Share() {
     setBusy(true);
     try {
       await saveJournal(today, null, text);
-      toast.success("Added to today's journal");
+      toast.success(t("share.inbox.journalSaved"));
       await finish("/journal");
     } catch (err) {
       toast.error(errorText(err));
@@ -102,13 +103,13 @@ export default function Share() {
   if (loaded && !image && !text) {
     return (
       <div>
-        <PageHeader title="Share" back="/" />
+        <PageHeader title={t("share.inbox.title")} back="/" />
         <Empty
-          title={params.get("error") ? "That share didn't come through" : "Nothing was shared"}
+          title={params.get("error") ? t("share.inbox.failedTitle") : t("share.inbox.emptyTitle")}
           body={
             params.get("error") === "no-worker"
-              ? "PaceStreak was still setting itself up on this device. Now that it's open, share it again."
-              : "Share a photo or text to PaceStreak from another app, and it shows up here to file."
+              ? t("share.inbox.noWorker")
+              : t("share.inbox.emptyBody")
           }
         />
       </div>
@@ -117,30 +118,30 @@ export default function Share() {
 
   return (
     <div>
-      <PageHeader title="Shared with PaceStreak" back="/" subtitle="It's only on this device until you choose what it is." />
-      {preview && <img src={preview} alt="The shared photo" className="card mt-2 max-h-80 w-full object-contain" />}
+      <PageHeader title={t("share.inbox.sharedTitle")} back="/" subtitle={t("share.inbox.sharedSubtitle")} />
+      {preview && <img src={preview} alt={t("share.inbox.photoAlt")} className="card mt-2 max-h-80 w-full object-contain" />}
       {text && <p className="card mt-2 p-4 whitespace-pre-line">{text}</p>}
       <div className="mt-4 space-y-3">
         {image && canDetectBarcodes && (
           <button type="button" className="btn btn-primary w-full" disabled={busy} onClick={() => void scan()}>
-            <Barcode size={18} /> It's a barcode: look up the food
+            <Barcode size={18} /> {t("share.inbox.barcode")}
           </button>
         )}
         {image && (
           <div className="card space-y-3 p-4">
-            <Segmented label="Pose" value={pose} onChange={setPose} options={[{ value: "front", label: "Front" }, { value: "side", label: "Side" }, { value: "back", label: "Back" }]} />
+            <Segmented label={t("share.inbox.pose")} value={pose} onChange={setPose} options={[{ value: "front", label: t("share.inbox.front") }, { value: "side", label: t("share.inbox.side") }, { value: "back", label: t("share.inbox.back") }]} />
             <button type="button" className="btn w-full" disabled={busy} onClick={() => void savePhoto()}>
-              <ImageIcon size={18} /> Save as a progress photo
+              <ImageIcon size={18} /> {t("share.inbox.savePhoto")}
             </button>
           </div>
         )}
         {text && (
           <button type="button" className="btn w-full" disabled={busy} onClick={() => void toJournal()}>
-            <NotePencil size={18} /> Add to today's journal
+            <NotePencil size={18} /> {t("share.inbox.toJournal")}
           </button>
         )}
         <button type="button" className="btn btn-ghost w-full" onClick={() => void finish("/")}>
-          Discard
+          {t("share.inbox.discard")}
         </button>
       </div>
     </div>

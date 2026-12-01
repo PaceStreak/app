@@ -16,6 +16,7 @@ import { ApiError, NetworkError, api, isAuthenticated } from "./api";
 import { db, kvGet, kvSet, notifyWorkoutsChanged, type OutboxOp } from "./db";
 import { flushQueue } from "./requests";
 import type { Outcome, Workout } from "./types";
+import { t } from "./i18n";
 
 const CURSOR_KEY = "sync.cursor";
 
@@ -232,7 +233,7 @@ async function pushOnce(): Promise<void> {
       } else if (!superseded) {
         // A 4xx will fail the same way forever. Park it with the reason so
         // the person can fix or discard it, instead of retrying silently.
-        const error = r.detail ?? "Rejected by the server";
+        const error = r.detail ?? t("app.sync.rejected");
         await tx.objectStore("outbox").put({ ...op, error, attempts: op.attempts + 1 });
         const w = await tx.objectStore("workouts").get(r.id);
         if (w) await tx.objectStore("workouts").put({ ...w, _error: error });
@@ -251,7 +252,7 @@ async function pushOnce(): Promise<void> {
     // 409 on the whole batch: another device wrote one of these sessions at the same moment. Nothing is wrong
     // with the writes, so say nothing and send them again shortly.
     const raced = err instanceof ApiError && err.status === 409;
-    set({ lastError: err instanceof NetworkError || raced ? null : err instanceof ApiError ? err.message : "Sync failed" });
+    set({ lastError: err instanceof NetworkError || raced ? null : err instanceof ApiError ? err.message : t("app.sync.failed") });
     if (raced || !(err instanceof ApiError && err.status < 500)) schedulePush(15_000);
   } finally {
     set({ syncing: false });

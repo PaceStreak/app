@@ -9,7 +9,8 @@ import { ApiError, api } from "../lib/api";
 import { addDays, fmtMonthDay, localToday, weekStart } from "../lib/dates";
 import { useMe } from "../lib/session";
 import type { Recap as RecapData } from "../lib/types";
-import { plural } from "../lib/units";
+import { t } from "../lib/i18n";
+import { rich } from "../lib/i18n-rich";
 
 /**
  * One week, summed up - the screen the Monday digest opens. Attendance only:
@@ -25,25 +26,27 @@ export default function Recap() {
   const week = weekStart(params.get("week") ?? addDays(thisWeek, -7), me.profile.week_starts_on);
   const q = useQuery({
     queryKey: ["recap", week],
-    queryFn: () => api<RecapData>(`/me/recap?week=${week}`),
+    queryFn: () => {
+      return api<RecapData>(`/me/recap?week=${week}`);
+    },
     retry: (count, err) => !(err instanceof ApiError && err.status === 404) && count < 2,
   });
   const go = (w: string) => setParams({ week: w }, { replace: true });
   const canNext = addDays(week, 7) <= thisWeek;
-  const title = week === thisWeek ? "This week" : week === addDays(thisWeek, -7) ? "Last week" : `Week of ${fmtMonthDay(week)}`;
+  const title = week === thisWeek ? t("recap.thisWeek") : week === addDays(thisWeek, -7) ? t("recap.lastWeek") : t("recap.weekOf", { date: fmtMonthDay(week) });
 
   return (
     <div>
       <PageHeader
         title={title}
         back="/progress"
-        subtitle={`${fmtMonthDay(week)} to ${fmtMonthDay(addDays(week, 6))}`}
+        subtitle={t("recap.range", { from: fmtMonthDay(week), to: fmtMonthDay(addDays(week, 6)) })}
         action={
           <div className="flex gap-1">
-            <button type="button" className="btn btn-ghost btn-icon" aria-label="Previous week" onClick={() => go(addDays(week, -7))}>
+            <button type="button" className="btn btn-ghost btn-icon" aria-label={t("recap.previous")} onClick={() => go(addDays(week, -7))}>
               <CaretLeft size={20} />
             </button>
-            <button type="button" className="btn btn-ghost btn-icon" aria-label="Next week" disabled={!canNext} onClick={() => go(addDays(week, 7))}>
+            <button type="button" className="btn btn-ghost btn-icon" aria-label={t("recap.next")} disabled={!canNext} onClick={() => go(addDays(week, 7))}>
               <CaretRight size={20} />
             </button>
           </div>
@@ -51,7 +54,7 @@ export default function Recap() {
       />
       {q.isError ? (
         q.error instanceof ApiError && q.error.status === 404 ? (
-          <Empty icon={<CalendarBlank size={26} />} title="Nothing that week" body="No sessions and no streak yet. Pick another week, or log one." />
+          <Empty icon={<CalendarBlank size={26} />} title={t("recap.emptyTitle")} body={t("recap.emptyBody")} />
         ) : (
           <ErrorState error={q.error} onRetry={() => void q.refetch()} />
         )
@@ -69,17 +72,17 @@ function RecapBody({ recap, today }: { recap: RecapData; today: string }) {
     recap.previous_days === null
       ? null
       : recap.days > recap.previous_days
-        ? `${recap.days - recap.previous_days} more day${recap.days - recap.previous_days === 1 ? "" : "s"} than the week before`
+        ? t("recap.trend.more", { count: recap.days - recap.previous_days })
         : recap.days < recap.previous_days
-          ? `${recap.previous_days - recap.days} fewer than the week before, which is fine`
-          : "Same as the week before";
+          ? t("recap.trend.fewer", { count: recap.previous_days - recap.days })
+          : t("recap.trend.same");
   return (
     <>
       <div className="card p-5">
         <p className={`text-sm font-semibold ${recap.status === "kept" ? "text-accent-text" : "text-muted"}`}>{recap.verdict}</p>
         <p className="num mt-2 text-4xl font-semibold tracking-tight">
           {recap.days}
-          <span className="text-lg font-normal text-dim"> of {plural(recap.target, "day")}</span>
+          <span className="text-lg font-normal text-dim">{t("recap.ofTarget", { count: recap.target })}</span>
         </p>
         <div className="mt-4">
           <WeekDots
@@ -93,13 +96,13 @@ function RecapBody({ recap, today }: { recap: RecapData; today: string }) {
       </div>
 
       <div className="mt-4 grid grid-cols-3 gap-3">
-        <Stat label="Sessions" value={recap.sessions} />
-        <Stat label="Streak" value={`${recap.streak} wk`} sub={`best ${recap.longest}`} />
-        <Stat label="Freezes" value={recap.freezes_available} />
+        <Stat label={t("recap.sessions")} value={recap.sessions} />
+        <Stat label={t("recap.streak")} value={t("recap.weeks", { weeks: String(recap.streak) })} sub={t("recap.best", { weeks: String(recap.longest) })} />
+        <Stat label={t("recap.freezes")} value={recap.freezes_available} />
       </div>
 
       {recap.disciplines.length > 0 && (
-        <Section title="What you did">
+        <Section title={t("recap.whatYouDid")}>
           <ul className="card divide-y divide-line">
             {recap.disciplines.map((d) => (
               <li key={d.id} className="flex items-center justify-between px-4 py-3">
@@ -112,7 +115,7 @@ function RecapBody({ recap, today }: { recap: RecapData; today: string }) {
       )}
 
       {(recap.records.length > 0 || recap.badges.length > 0) && (
-        <Section title="New this week">
+        <Section title={t("recap.newThisWeek")}>
           <ul className="card divide-y divide-line">
             {recap.records.map((r) => (
               <li key={`${r.label}-${r.day}`} className="flex items-center gap-3 px-4 py-3">
@@ -136,10 +139,17 @@ function RecapBody({ recap, today }: { recap: RecapData; today: string }) {
       <ShareWeekButton recap={recap} />
 
       <p className="mt-8 text-center text-sm text-dim">
-        This week's target is {recap.this_week_target}.{" "}
-        <Link to="/log" className="text-accent-text">
-          Log a session
-        </Link>
+        {rich(
+          "recap.nextTarget",
+          {
+            log: (text) => (
+              <Link to="/log" className="text-accent-text">
+                {text}
+              </Link>
+            ),
+          },
+          { target: String(recap.this_week_target) },
+        )}
       </p>
     </>
   );

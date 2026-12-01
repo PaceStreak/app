@@ -9,8 +9,9 @@ import { queryClient } from "./lib/queries";
 import { useEmailCapability } from "./lib/capabilities";
 import { SessionProvider, useSession } from "./lib/session";
 import Today from "./routes/Today";
+import { t } from "./lib/i18n";
 
-const page = (load: () => Promise<{ default: React.ComponentType }>) => {
+const page = (load: Parameters<typeof lazy>[0]) => {
   const Component = lazy(load);
   return (
     <Suspense fallback={<RouteFallback />}>
@@ -21,7 +22,7 @@ const page = (load: () => Promise<{ default: React.ComponentType }>) => {
 
 function RouteFallback() {
   return (
-    <div className="space-y-3 pt-6" role="status" aria-label="Loading">
+    <div className="space-y-3 pt-6" role="status" aria-label={t("common.loading")}>
       <div className="skeleton h-9 w-40" />
       <div className="skeleton h-28" />
       <div className="skeleton h-20" />

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { CheckCircle, Info, Warning, X } from "@phosphor-icons/react";
+import { t as tr } from "../lib/i18n";
 
 /**
  * Toasts, after Sonner's rules: call toast() from anywhere, one <Toaster />
@@ -18,21 +19,22 @@ export interface Toast {
   icon?: React.ReactNode;
   duration: number;
 }
+type ToastOptions = Partial<Omit<Toast, "id" | "title">>;
 
 let toasts: Toast[] = [];
 let seq = 0;
 const subs = new Set<() => void>();
 const emit = () => subs.forEach((s) => s());
 
-export function toast(title: string, opts: Partial<Omit<Toast, "id" | "title">> = {}) {
+export function toast(title: string, opts: ToastOptions = {}) {
   const t: Toast = { id: ++seq, kind: opts.kind ?? "info", title, duration: opts.duration ?? 4000, ...opts };
   toasts = [...toasts.slice(-3), t];
   emit();
   return t.id;
 }
-toast.success = (title: string, opts: Partial<Omit<Toast, "id" | "title">> = {}) => toast(title, { ...opts, kind: "success" });
-toast.error = (title: string, opts: Partial<Omit<Toast, "id" | "title">> = {}) => toast(title, { ...opts, kind: "error", duration: 6000 });
-toast.celebrate = (title: string, opts: Partial<Omit<Toast, "id" | "title">> = {}) =>
+toast.success = (title: string, opts: ToastOptions = {}) => toast(title, { ...opts, kind: "success" });
+toast.error = (title: string, opts: ToastOptions = {}) => toast(title, { ...opts, kind: "error", duration: 6000 });
+toast.celebrate = (title: string, opts: ToastOptions = {}) =>
   toast(title, { ...opts, kind: "celebrate", duration: 5500 });
 
 function dismissToast(id: number) {
@@ -60,7 +62,7 @@ export function Toaster() {
   }, []);
   return (
     <section
-      aria-label="Notifications"
+      aria-label={tr("nav.notifications")}
       aria-live="polite"
       className="toaster"
       onPointerEnter={() => setPaused(true)}
@@ -152,7 +154,7 @@ function ToastItem({ toast: t, paused, depth }: { toast: Toast; paused: boolean;
           {t.action.label}
         </button>
       )}
-      <button type="button" aria-label="Dismiss" className="toast-close" onClick={() => dismissToast(t.id)}>
+      <button type="button" aria-label={tr("ui.dismiss")} className="toast-close" onClick={() => dismissToast(t.id)}>
         <X size={14} />
       </button>
     </div>
