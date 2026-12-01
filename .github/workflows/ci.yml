@@ -33,6 +33,7 @@ jobs:
           test -f dist/404.html
           test -f dist/_redirects
           grep -q "Disallow: /" dist/robots.txt
+          grep -qx "Disallow: /\*" dist/robots.txt
           grep -q "X-Robots-Tag: noindex" dist/_headers
           # No inline <script> bodies: script-src 'self' would block them.
           ! grep -E '<script[^>]*>[^<]' dist/index.html

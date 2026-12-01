@@ -1,4 +1,12 @@
 # The app is behind a login and must never be indexed. This is NOT the
 # marketing site's robots.txt - the two are not interchangeable.
+#
+# Cloudflare's managed robots.txt (the zone's AI crawler setting) puts its own
+# "User-agent: * / Allow: /" group above this file. Crawlers merge groups for
+# the same agent, and on a tie between "Allow: /" and "Disallow: /" the less
+# restrictive rule wins, which cancelled the line below. "Disallow: /*" is the
+# longer rule, so it takes precedence. The X-Robots-Tag noindex header in
+# _headers is the second guard.
 User-agent: *
 Disallow: /
+Disallow: /*
