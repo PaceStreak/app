@@ -44,13 +44,13 @@ vi.mock("./api", () => {
     ApiError,
     NetworkError,
     isAuthenticated: () => true,
-    api: (path: string, opts: { body?: unknown }) =>
-      path.startsWith("/workouts/batch") ? net.batch(opts.body) : net.changes(path),
+    api: (path: string, opts: { body?: unknown; signal?: AbortSignal } = {}) =>
+      path.startsWith("/workouts/batch") ? net.batch(opts.body, opts.signal) : net.changes(path, opts.signal),
   };
 });
 
 import { db, kvSet } from "./db";
-import { deleteWorkout, discardFailed, pull, push, saveWorkout, settlePush, subscribeSync } from "./sync";
+import { deleteWorkout, discardFailed, finalPush, pull, push, resumeSync, saveWorkout, settlePush, subscribeSync } from "./sync";
 import type { Workout } from "./types";
 
 function workout(id: string, extra: Partial<Workout> = {}): Workout {
@@ -202,6 +202,19 @@ describe("rejections", () => {
     expect(net.batch).not.toHaveBeenCalled();
   });
 
+  it("a batch refused as a lost race (409) stays queued, unflagged, for the next push", async () => {
+    const { ApiError } = await import("./api");
+    net.batch.mockRejectedValue(new ApiError(409, "That was saved twice at once. Try again."));
+    const states: { lastError: string | null }[] = [];
+    const stop = subscribeSync((s) => states.push(s));
+    await saveWorkout(workout("a"));
+    await push();
+    stop();
+    const [op] = await outbox();
+    expect(op.error).toBeFalsy();
+    expect(states.at(-1)?.lastError).toBeNull();
+  });
+
   it("discarding a never-synced write removes the local copy", async () => {
     net.batch.mockResolvedValue({ results: [{ id: "a", ok: false, detail: "nope" }], outcome: null });
     await saveWorkout(workout("a"));
@@ -258,5 +271,74 @@ describe("pulling", () => {
     });
     await pull();
     expect((await (await db()).get("workouts", "a"))?.title).toBe("mine, newer");
+  });
+});
+
+/** A request that never answers until its signal is aborted, like a dead connection. */
+function hangUntilAborted(_body: unknown, signal?: AbortSignal) {
+  return new Promise((_, reject) => signal?.addEventListener("abort", () => reject(Object.assign(new Error("aborted"), { name: "AbortError" }))));
+}
+
+describe("signing out", () => {
+  afterEach(() => {
+    resumeSync();
+  });
+
+  it("waits for the push in flight, and nothing syncs after it", async () => {
+    const releases: (() => void)[] = [];
+    net.batch.mockImplementation(
+      (body: { ops: { id: string; workout?: Workout }[] }) =>
+        new Promise((resolve) => {
+          releases.push(() => resolve({ results: body.ops.map((o) => ({ id: o.id, ok: true, workout: o.workout })), outcome: null }));
+        }),
+    );
+    await saveWorkout(workout("a"));
+    void push();
+    await vi.waitFor(() => expect(net.batch).toHaveBeenCalledTimes(1));
+    let done = false;
+    const out = finalPush(2000).then(() => (done = true));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(done).toBe(false);
+    releases[0]();
+    await out;
+    expect(await outbox()).toHaveLength(0);
+    // A save after sign-out stays on the device for whoever signs in next.
+    await saveWorkout(workout("b"));
+    await push();
+    await new Promise((r) => setTimeout(r, 450));
+    expect(net.batch).toHaveBeenCalledTimes(1);
+    expect((await outbox()).map((o) => o.id)).toEqual(["b"]);
+  });
+
+  it("cuts a dead connection off after the limit and keeps the write", async () => {
+    net.batch.mockImplementation(hangUntilAborted);
+    await saveWorkout(workout("a"));
+    const started = Date.now();
+    await finalPush(60);
+    expect(Date.now() - started).toBeLessThan(1000);
+    expect((await outbox()).map((o) => o.id)).toEqual(["a"]);
+  });
+
+  it("drops what a pull in flight brings back instead of storing it", async () => {
+    net.changes.mockImplementation(
+      (_path: string, signal?: AbortSignal) =>
+        new Promise((resolve) => signal?.addEventListener("abort", () => resolve({ workouts: [workout("theirs")], cursor: 9, more: false }))),
+    );
+    const pulling = pull();
+    await vi.waitFor(() => expect(net.changes).toHaveBeenCalled());
+    await finalPush(30);
+    await pulling;
+    expect(await (await db()).getAll("workouts")).toEqual([]);
+  });
+
+  it("resumes on the next sign-in", async () => {
+    acceptAll();
+    await finalPush(30);
+    await saveWorkout(workout("a"));
+    await push();
+    expect(net.batch).not.toHaveBeenCalled();
+    resumeSync();
+    await push();
+    expect(await outbox()).toHaveLength(0);
   });
 });

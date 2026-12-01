@@ -27,6 +27,9 @@ test("a run logged offline and left unsent survives sign-out and uploads on retu
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText(/haven't synced/i);
   await dialog.getByRole("button", { name: /sign out/i }).click();
+  // Sign-out has finished only once the app shows the login page. Going
+  // there before that reloads a page that still holds the session.
+  await expect(page).toHaveURL(/\/login/, { timeout: 20_000 });
   expect(await serverWorkouts(token)).toEqual([]);
 
   await context.unroute(`${new URL(API).origin}/**`, cut);

@@ -133,7 +133,15 @@ function strip(w: Workout) {
 /** The push in flight, so settlePush can wait for it. */
 let current: Promise<void> | null = null;
 
+/**
+ * Aborted at sign-out. Until the next sign-in no push or pull starts, and the
+ * request of one already running is cut off, so nothing the previous
+ * person's session sends or receives lands in the next person's store.
+ */
+let halt = new AbortController();
+
 export function push(): Promise<void> {
+  if (halt.signal.aborted) return Promise.resolve();
   if (current) {
     // A save landed while a push was in flight: go again once it finishes,
     // rather than leaving it for the next periodic sync.
@@ -145,6 +153,28 @@ export function push(): Promise<void> {
     current = null;
   });
   return current;
+}
+
+/**
+ * Sign-out's last push: wait out the one in flight, send whatever is still
+ * queued, then stop syncing until the next sign-in. A dead connection gets
+ * `ms` before its request is aborted, so it can't hold sign-out hostage.
+ * Whatever didn't go stays in the outbox, which sign-out parks.
+ */
+export async function finalPush(ms = 5000): Promise<void> {
+  const work = (async () => {
+    await settlePush();
+    await push();
+    await settlePush();
+  })();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([work, new Promise((r) => (timer = setTimeout(r, ms)))]);
+  clearTimeout(timer);
+  halt.abort();
+  clearTimeout(pushTimer);
+  pushAgain = false;
+  // An aborted request fails at once; wait for each to let go of the store.
+  await Promise.allSettled([work, current, pulling]);
 }
 
 /**
@@ -173,6 +203,7 @@ async function pushOnce(): Promise<void> {
       "/workouts/batch",
       {
         method: "POST",
+        signal: halt.signal,
         body: {
           ops: ops.map((o) => ({
             op: o.op,
@@ -216,8 +247,12 @@ async function pushOnce(): Promise<void> {
     // size) goes straight away. Parked errors wait for the person.
     if ((await d.getAll("outbox")).some((o) => !o.error)) pushAgain = true;
   } catch (err) {
-    set({ lastError: err instanceof NetworkError ? null : err instanceof ApiError ? err.message : "Sync failed" });
-    if (!(err instanceof ApiError && err.status < 500)) schedulePush(15_000);
+    if (halt.signal.aborted) return;
+    // 409 on the whole batch: another device wrote one of these sessions at the same moment. Nothing is wrong
+    // with the writes, so say nothing and send them again shortly.
+    const raced = err instanceof ApiError && err.status === 409;
+    set({ lastError: err instanceof NetworkError || raced ? null : err instanceof ApiError ? err.message : "Sync failed" });
+    if (raced || !(err instanceof ApiError && err.status < 500)) schedulePush(15_000);
   } finally {
     set({ syncing: false });
     await refreshPending();
@@ -241,15 +276,22 @@ export async function discardFailed(id: string) {
   await refreshPending();
 }
 
-let pulling = false;
-export async function pull(): Promise<void> {
-  if (pulling || !isAuthenticated() || !navigator.onLine) return;
-  pulling = true;
+let pulling: Promise<void> | null = null;
+export function pull(): Promise<void> {
+  if (pulling || halt.signal.aborted || !isAuthenticated() || !navigator.onLine) return Promise.resolve();
+  pulling = pullOnce().finally(() => {
+    pulling = null;
+  });
+  return pulling;
+}
+
+async function pullOnce(): Promise<void> {
   try {
     let cursor = (await kvGet<number>(CURSOR_KEY)) ?? 0;
     const d = await db();
     for (let page = 0; page < 50; page++) {
-      const res = await api<{ workouts: Workout[]; cursor: number; more: boolean }>(`/workouts/changes?since=${cursor}`);
+      const res = await api<{ workouts: Workout[]; cursor: number; more: boolean }>(`/workouts/changes?since=${cursor}`, { signal: halt.signal });
+      if (halt.signal.aborted) return;
       const tx = d.transaction(["workouts", "outbox"], "readwrite");
       for (const w of res.workouts) {
         // A local edit still waiting to go up wins over what the server has.
@@ -266,8 +308,6 @@ export async function pull(): Promise<void> {
     notifyWorkoutsChanged();
   } catch {
     /* next trigger retries */
-  } finally {
-    pulling = false;
   }
 }
 
@@ -277,9 +317,21 @@ export async function syncNow() {
   await flushQueue();
 }
 
+/** Lift the sign-out halt. True if sync had been halted. */
+export function resumeSync(): boolean {
+  if (!halt.signal.aborted) return false;
+  halt = new AbortController();
+  return true;
+}
+
 let started = false;
 /** Wire the triggers once, after sign-in. */
 export function startSync() {
+  // Signed in again after a sign-out on this page: catch up straight away.
+  if (resumeSync()) {
+    void refreshPending();
+    void syncNow();
+  }
   if (started) return;
   started = true;
   void refreshPending();

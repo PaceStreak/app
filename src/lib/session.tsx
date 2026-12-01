@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { NetworkError, api, clearSession, hasSession, refresh, setTokens } from "./api";
 import { kvGet, kvSet, unpark, wipe } from "./db";
 import { queryClient, warmOfflineCache } from "./queries";
-import { push, schedulePush, startSync } from "./sync";
+import { finalPush, schedulePush, startSync } from "./sync";
 import type { Me } from "./types";
 
 type Status = "loading" | "anon" | "ready";
@@ -115,12 +115,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   );
 
   const signOut = useCallback(async (everywhere = false) => {
-    // Last chance to send anything still queued while the session is valid.
-    try {
-      await push();
-    } catch {
-      /* offline: what's left is parked below */
-    }
+    // Last chance to send anything still queued while the session is valid,
+    // and no sync may run past this point: one finishing after the wipe
+    // below would write this person's data into the next person's store.
+    await finalPush();
     try {
       if (everywhere) await api("/auth/logout-all", { method: "POST" });
       else await api("/auth/logout", { method: "POST", csrf: true, auth: false });
