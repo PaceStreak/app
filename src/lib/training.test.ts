@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adjustRoutineItems, fuzzyMatch, localWeek, muscleRecovery, parseShorthand, loadedTotal, planMatches, platesFor, substitutes, suggestNext, volumeNudge } from "./training";
+import { adjustRoutineItems, fuzzyMatch, localWeek, muscleRecovery, parseShorthand, loadedTotal, planMatches, platesFor, substitutes, setsBySlot, suggestNext, volumeNudge } from "./training";
 import type { Exercise, Workout } from "./types";
 
 const w = (date: string, discipline = "run") => ({ id: date + discipline, local_date: date, discipline, deleted_at: null }) as Workout;
@@ -264,5 +264,15 @@ describe("planMatches", () => {
     expect(planMatches(hybrid, "gym", ["barbell", "dumbbell", "cable"])).toBe(true);
     expect(planMatches(run, "gym", ["dumbbell"])).toBe(true);
     expect(planMatches(hybrid, "gym", null)).toBe(true);
+  });
+});
+
+describe("setsBySlot", () => {
+  const s = (exercise_id: string, position: number, set_index: number) => ({ exercise_id, position, set_index });
+
+  it("keeps an exercise done twice as two entries, in order", () => {
+    const slots = setsBySlot([s("bench", 2, 0), s("bench", 0, 1), s("squat", 1, 0), s("bench", 0, 0)]);
+    expect(slots.map((x) => x.exercise_id)).toEqual(["bench", "squat", "bench"]);
+    expect(slots[0].sets.map((x) => x.set_index)).toEqual([0, 1]);
   });
 });

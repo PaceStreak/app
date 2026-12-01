@@ -9,7 +9,7 @@ import { useMe } from "../../lib/session";
 import { saveWorkout } from "../../lib/sync";
 import { EFFORT, FEEL } from "../../lib/training";
 import type { Workout } from "../../lib/types";
-import { distance, parseDuration, parseNumber, toMetres, type DistanceUnit } from "../../lib/units";
+import { distanceField, durationField, parseDuration, parseNumber, toMetres, type DistanceUnit } from "../../lib/units";
 import { FeelIcon } from "./FeelIcon";
 import { t } from "../../lib/i18n";
 
@@ -20,8 +20,12 @@ export function QuickEdit({ workout }: { workout: Workout }) {
   const unit = me.profile.distance_unit as DistanceUnit;
   const [discipline, setDiscipline] = useState(workout.discipline);
   const [start, setStart] = useState(toLocalInput(workout.started_at));
-  const [dur, setDur] = useState(workout.duration_sec ? `${Math.floor(workout.duration_sec / 3600)}:${String(Math.round((workout.duration_sec % 3600) / 60)).padStart(2, "0")}` : "");
-  const [dist, setDist] = useState(workout.distance_m ? distance(workout.distance_m, unit, false) : "");
+  // Shown exactly as stored, and kept as stored unless retyped: an edit to
+  // the title must not round a half marathon to 21.1 km or drop a run's seconds.
+  const initialDur = workout.duration_sec ? durationField(workout.duration_sec) : "";
+  const initialDist = workout.distance_m ? distanceField(workout.distance_m, unit) : "";
+  const [dur, setDur] = useState(initialDur);
+  const [dist, setDist] = useState(initialDist);
   const [elev, setElev] = useState(workout.elevation_m ? String(workout.elevation_m) : "");
   const [effort, setEffort] = useState(workout.effort);
   const [feel, setFeel] = useState(workout.feel);
@@ -39,8 +43,8 @@ export function QuickEdit({ workout }: { workout: Workout }) {
       discipline,
       started_at: started.toISOString(),
       local_date: localDateOf(started, me.profile.timezone),
-      duration_sec: parseDuration(dur),
-      distance_m: metrics.has("distance") && d ? toMetres(d, unit) : null,
+      duration_sec: dur === initialDur ? workout.duration_sec : parseDuration(dur),
+      distance_m: metrics.has("distance") && d ? (dist === initialDist ? workout.distance_m : toMetres(d, unit)) : null,
       elevation_m: metrics.has("elevation") ? parseNumber(elev) : null,
       effort,
       feel,

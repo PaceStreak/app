@@ -26,6 +26,30 @@ export function weight(kg: number | null | undefined, unit: WeightUnit, withUnit
   return withUnit ? `${text} ${unit}` : text;
 }
 
+/** A stored weight as text for an input that will be parsed back: no plate
+ * rounding, so 61.25 kg (1.25 kg plates) stays 61.25 when a session is
+ * edited, and a pound value converted to kilograms comes back as typed. */
+export function weightField(kg: number, unit: WeightUnit): string {
+  return trimmed(fromKg(kg, unit), 2);
+}
+
+/** A stored distance as text for an input, to the metre: distance() is for
+ * reading and rounds 21.0975 km to 21.1, which an edit would then save. */
+export function distanceField(m: number, unit: DistanceUnit): string {
+  return trimmed(fromMetres(m, unit), unit === "km" ? 3 : 4);
+}
+
+/** A stored session length as "h:mm", or "h:mm:ss" when it has seconds, so
+ * parseDuration() gives back exactly the same number. */
+export function durationField(sec: number): string {
+  const s = Math.max(0, Math.round(sec));
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const hm = `${Math.floor(s / 3600)}:${pad(Math.floor((s % 3600) / 60))}`;
+  return s % 60 ? `${hm}:${pad(s % 60)}` : hm;
+}
+
+const trimmed = (v: number, digits: number) => String(Number(v.toFixed(digits)));
+
 export function distance(m: number | null | undefined, unit: DistanceUnit, withUnit = true): string {
   if (m == null) return "";
   const v = fromMetres(m, unit);
