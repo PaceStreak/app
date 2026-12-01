@@ -36,6 +36,13 @@ npm run build     # tsc -b + vite build; CI also checks dist for 404, noindex
 - Palette is near-black with lime `#d3ff3e` and flame `#ff6b35`; see
   `DESIGN.md`. Paint activity-grid cells only via the level class.
 - Measure contrast against the real background (WCAG AA).
+- Every visible string goes through `t()` (`src/lib/i18n.ts`) with its
+  English in `src/locales/en/<area>.ts`; `i18n.guard.test.ts` fails the
+  build on hard-coded JSX text or a literal `title`/`label`/... prop.
+  Plurals are plural messages, never `n === 1`. Signed-out screens, the
+  splash and the error screen may only use keys in `core.ts`: the other
+  areas load after the first paint (`loadMessages()`), and signed-in
+  screens wait for them.
 
 ## Deploying
 
