@@ -34,7 +34,7 @@ import { WorkoutRow } from "../components/WorkoutRow";
 import { Skeleton } from "../components/ui";
 import { api, errorText } from "../lib/api";
 import { buildCards, placeName, type CardAction, type CoachCard } from "../lib/coach";
-import { addDays, localToday, parseDay } from "../lib/dates";
+import { addDays, currentDay, parseDay } from "../lib/dates";
 import { kvGet } from "../lib/db";
 import { haptic, prefs } from "../lib/prefs";
 import { canInstall, currentPushSubscription, enablePush, install, onInstallChange, pushSupported } from "../lib/pwa";
@@ -87,7 +87,7 @@ export default function Today() {
   const sync = useSyncState();
   const { openLog } = useLog();
   const navigate = useNavigate();
-  const today = stats.data?.today ?? localToday(me.profile.timezone);
+  const today = currentDay(stats.data?.today, me.profile.timezone);
   const main = stats.data?.chains[0] ?? null;
   const week = useMemo(
     () => localWeek(workouts ?? [], main, today, me.profile.week_starts_on),

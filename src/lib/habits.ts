@@ -40,6 +40,19 @@ export function isDone(h: Pick<Habit, "kind" | "daily_goal">, amount: number): b
   return amount >= (h.daily_goal ?? 1);
 }
 
+/**
+ * Today's amount. `h.today` is the server's today when the list was fetched;
+ * a copy kept from before midnight (offline, or before the refetch lands)
+ * carries yesterday's amount there, and + on today's row added to it. The
+ * seven `recent` days end on the day the copy was made, so that tells.
+ */
+export function amountToday(h: Pick<Habit, "today" | "recent">, today: string): number {
+  const recent = h.recent ?? [];
+  const last = recent[recent.length - 1];
+  if (!last || last.date === today) return h.today.amount;
+  return recent.find((d) => d.date === today)?.amount ?? 0;
+}
+
 /** "3 / 6 glasses", "12 / 20 min", or nothing for a check. */
 export function progressText(h: Pick<Habit, "kind" | "daily_goal" | "unit">, amount: number): string | null {
   if (h.kind !== "count" && h.kind !== "duration") return null;

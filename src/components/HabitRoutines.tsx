@@ -7,7 +7,7 @@ import { toast } from "./toast";
 import { t } from "../lib/i18n";
 import { Field, Section, Segmented } from "./ui";
 import { api, errorText, post, put } from "../lib/api";
-import { TIMES, isDone, partOfDay, setHabitDay } from "../lib/habits";
+import { amountToday, isDone, partOfDay, setHabitDay, TIMES } from "../lib/habits";
 import { queryClient } from "../lib/queries";
 import { deleteWithUndo } from "../lib/undo";
 import type { Habit, HabitRoutine, TimeOfDay } from "../lib/types";
@@ -161,7 +161,8 @@ function RoutineRunner({ routine, steps, today, onClose }: { routine: HabitRouti
     try {
       // A check is a tick; a count or duration is its daily goal, unless more is already logged.
       const goal = step.kind === "check" ? 1 : (step.daily_goal ?? 1);
-      if (!isDone(step, step.today.amount)) await setHabitDay(step, today, Math.max(goal, step.today.amount), today);
+      const had = amountToday(step, today);
+      if (!isDone(step, had)) await setHabitDay(step, today, Math.max(goal, had), today);
       next();
     } catch (err) {
       toast.error(errorText(err));

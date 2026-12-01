@@ -61,6 +61,18 @@ export function localToday(tz?: string): string {
   }
 }
 
+/**
+ * Today for a screen that has the server's answer too. The server's "today"
+ * comes with the stats, which this device keeps and shows offline - after
+ * midnight that copy still says yesterday, and a habit ticked on "today"
+ * went to yesterday. The later of the two is right: a stale copy is only
+ * ever behind, and a device clock that's behind loses to the server.
+ */
+export function currentDay(serverToday: string | undefined, tz?: string): string {
+  const local = localToday(tz);
+  return serverToday && serverToday > local ? serverToday : local;
+}
+
 export function localDateOf(instant: Date, tz?: string): string {
   try {
     return new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(instant);

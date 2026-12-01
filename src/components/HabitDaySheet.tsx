@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { fmtFullDay, relativeDay } from "../lib/dates";
-import { isDone, setHabitDay, stepFor } from "../lib/habits";
+import { amountToday, isDone, setHabitDay, stepFor } from "../lib/habits";
 import { parseNumber } from "../lib/units";
 import type { Habit } from "../lib/types";
 import { Check, Minus, Plus } from "./phosphor";
@@ -134,7 +134,7 @@ export function HabitDaySheet({ habit, day, today, onClose }: { habit: Habit; da
 }
 
 function amountOn(habit: Habit, day: string, today: string): number {
-  if (day === today) return habit.today.amount;
+  if (day === today) return amountToday(habit, today);
   return habit.days?.find((d) => d.date === day)?.amount ?? habit.recent?.find((d) => d.date === day)?.amount ?? 0;
 }
 

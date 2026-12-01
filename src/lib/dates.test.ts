@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fmtMonthDay, instantFromInput, localDateOf, timeAgo, zonedTime } from "./dates";
+import { currentDay, fmtMonthDay, instantFromInput, localDateOf, timeAgo, zonedTime } from "./dates";
 
 describe("instantFromInput", () => {
   const now = Date.parse("2026-11-30T12:00:00Z");
@@ -51,5 +51,20 @@ describe("timeAgo", () => {
     vi.setSystemTime(new Date("2026-11-30T12:00:00Z"));
     // 20:00 UTC on the 20th is 01:30 on the 21st in India.
     expect(timeAgo("2026-11-20T20:00:00Z")).toBe(fmtMonthDay("2026-11-21"));
+  });
+});
+
+describe("currentDay", () => {
+  afterEach(() => vi.useRealTimers());
+  it("moves on at midnight even when the kept stats still say yesterday", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-11-30T19:15:00Z")); // 00:45 on Dec 1 in India
+    expect(currentDay("2026-11-30", "Asia/Kolkata")).toBe("2026-12-01");
+  });
+  it("trusts the server when the device clock is behind", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-11-29T12:00:00Z"));
+    expect(currentDay("2026-11-30", "UTC")).toBe("2026-11-30");
+    expect(currentDay(undefined, "UTC")).toBe("2026-11-29");
   });
 });
