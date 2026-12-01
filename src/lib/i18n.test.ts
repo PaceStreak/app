@@ -30,6 +30,7 @@ describe("rich", () => {
   });
 });
 
+import { PARTS } from "../locales/en";
 import { CATALOGS } from "./i18n";
 
 // Guards any future translation: once a second catalog is added, these check
@@ -37,6 +38,15 @@ import { CATALOGS } from "./i18n";
 describe("catalogs", () => {
   it("has English as the source catalog", () => {
     expect(Object.keys(CATALOGS)).toContain("en");
+  });
+  it("gives every English key one home: no area file overrides another's", () => {
+    const seen = new Map<string, string>();
+    for (const [area, part] of Object.entries(PARTS)) {
+      for (const key of Object.keys(part)) {
+        expect(seen.get(key), `${key} is in both ${seen.get(key)} and ${area}`).toBeUndefined();
+        seen.set(key, area);
+      }
+    }
   });
   const shape = (m: unknown) => {
     const text = typeof m === "string" ? m : Object.values(m as Record<string, string>).join(" ");
