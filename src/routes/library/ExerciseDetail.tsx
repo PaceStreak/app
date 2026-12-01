@@ -13,6 +13,7 @@ import { sendOrQueue } from "../../lib/requests";
 import { useMe } from "../../lib/session";
 import { fromKg, weight } from "../../lib/units";
 import { pctChange, signed } from "../../lib/weight";
+import { t, type MessageKey } from "../../lib/i18n";
 
 interface History {
   sessions: { workout_id: string; date: string; sets: { kind: string; weight_kg: number | null; reps: number | null; rpe: number | null; duration_sec: number | null }[]; best_e1rm: number; volume_kg: number; top_weight_kg: number }[];
@@ -26,9 +27,9 @@ export default function ExerciseDetail() {
   const [editing, setEditing] = useState(false);
   const e = lib?.byId.get(id);
   const wu = me.profile.weight_unit;
-  const q = useQuery({ queryKey: ["exercise-history", id], queryFn: () => api<History>(`/exercises/${encodeURIComponent(id)}/history?limit=60`) });
+  const q = useQuery({ queryKey: ["exercise-history", id], queryFn: () => { return api<History>(`/exercises/${encodeURIComponent(id)}/history?limit=60`); } });
   const trend = [...(q.data?.sessions ?? [])].reverse().filter((s) => s.best_e1rm > 0).slice(-20);
-  const best = q.data?.records.find((r) => r.current && r.key.startsWith("e1rm"));
+  const best = q.data?.records.find((r) => { return r.current && r.key.startsWith("e1rm"); });
   const notes = useExerciseNotes();
   const pinned = notes.data?.[id] ?? "";
   const [noteDraft, setNoteDraft] = useState<string | null>(null);
@@ -44,20 +45,20 @@ export default function ExerciseDetail() {
     try {
       await sendOrQueue(`/exercise-notes/${encodeURIComponent(id)}`, "PUT", { note: text });
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Couldn't save the note");
+      toast.error(err instanceof Error ? err.message : t("library.exercise.noteFailed"));
     }
   };
 
   return (
     <div>
       <PageHeader
-        title={e?.name ?? "Exercise"}
+        title={e?.name ?? t("library.exercise.fallback")}
         back
         subtitle={e ? `${lib?.lib.patterns[e.pattern] ?? e.pattern} · ${lib?.lib.equipment[e.equipment] ?? e.equipment}` : undefined}
         action={
           e?.custom && (
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditing(true)}>
-              <PencilSimple size={16} /> Edit
+              <PencilSimple size={16} /> {t("library.exercise.edit")}
             </button>
           )
         }
@@ -73,73 +74,73 @@ export default function ExerciseDetail() {
               <span key={m} className="chip">{lib?.lib.muscles[m]}</span>
             ))}
           </div>
-          <p className="mt-3 text-sm text-dim">Default rest {Math.round(e.rest_sec / 60 * 10) / 10} min{e.unilateral ? " · one side at a time" : ""}</p>
+          <p className="mt-3 text-sm text-dim">{t("library.exercise.rest", { minutes: String(Math.round(e.rest_sec / 60 * 10) / 10) })}{e.unilateral ? t("library.exercise.unilateral") : ""}</p>
         </div>
       )}
       {noteDraft !== null ? (
         <div className="card mt-3 p-3">
-          <textarea className="input" rows={3} maxLength={500} autoFocus value={noteDraft} onChange={(ev) => setNoteDraft(ev.target.value)} aria-label="Pinned note" placeholder="Seat height, grip, a cue that works." />
+          <textarea className="input" rows={3} maxLength={500} autoFocus value={noteDraft} onChange={(ev) => setNoteDraft(ev.target.value)} aria-label={t("library.exercise.note")} placeholder={t("library.exercise.notePlaceholder")} />
           <div className="mt-2 flex justify-end gap-2">
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => setNoteDraft(null)}>
-              Cancel
+              {t("library.exercise.cancel")}
             </button>
             <button type="button" className="btn btn-primary btn-sm" onClick={() => void saveNote()}>
-              Save
+              {t("library.exercise.save")}
             </button>
           </div>
         </div>
       ) : (
         <button type="button" className="press mt-3 flex w-full items-start gap-2 rounded-md border border-dashed border-line px-4 py-3 text-left text-sm" onClick={() => setNoteDraft(pinned)}>
           <PushPin size={16} className="mt-0.5 shrink-0 text-dim" aria-hidden />
-          <span className={pinned ? "text-muted" : "text-dim"}>{pinned || "Pin a note: seat height, grip, a cue. Shown whenever you do this exercise."}</span>
+          <span className={pinned ? "text-muted" : "text-dim"}>{pinned || t("library.exercise.notePrompt")}</span>
         </button>
       )}
 
       {q.isError ? (
         <ErrorState error={q.error} onRetry={() => void q.refetch()} />
       ) : q.data && q.data.sessions.length === 0 ? (
-        <p className="mt-8 text-center text-muted">You haven't logged this yet.</p>
+        <p className="mt-8 text-center text-muted">{t("library.exercise.none")}</p>
       ) : (
         <>
           {best && (
-            <Section title="Best">
+            <Section title={t("library.exercise.best")}>
               <div className="card flex items-center gap-4 p-4">
                 <Trophy size={26} weight="fill" className="text-accent-text" />
                 <div>
                   <p className="num text-2xl font-semibold tracking-tight">{weight(best.value, wu)}</p>
-                  <p className="text-sm text-dim">Estimated 1RM · {fmtMonthDay(best.date)}</p>
+                  <p className="text-sm text-dim">{t("library.exercise.bestDate", { date: fmtMonthDay(best.date) })}</p>
                 </div>
               </div>
             </Section>
           )}
           {trend.length > 1 && (
-            <Section title="Estimated 1RM over time">
+            <Section title={t("library.exercise.trend")}>
               <div className="card p-4">
                 <div className="mb-4 grid grid-cols-3 gap-3">
                   {(
                     [
-                      ["Est. 1RM", (x: (typeof trend)[number]) => x.best_e1rm],
-                      ["Top set", (x: (typeof trend)[number]) => x.top_weight_kg],
-                      ["Volume", (x: (typeof trend)[number]) => x.volume_kg],
-                    ] as const
+                      ["library.exercise.e1rm", (x: (typeof trend)[number]) => x.best_e1rm],
+                      ["library.exercise.topSet", (x: (typeof trend)[number]) => x.top_weight_kg],
+                      ["library.exercise.volume", (x: (typeof trend)[number]) => x.volume_kg],
+                    ] as const satisfies readonly (readonly [MessageKey, unknown])[]
                   ).map(([label, pick]) => {
                     const pct = pctChange(pick(trend[0]), pick(trend[trend.length - 1]));
                     return (
                       <div key={label}>
-                        <p className="text-sm text-dim">{label}</p>
+                        <p className="text-sm text-dim">{t(label)}</p>
                         <p className="num mt-0.5 text-lg font-semibold">{pct == null ? "–" : `${signed(pct)}%`}</p>
                       </div>
                     );
                   })}
                 </div>
                 <p className="-mt-2 mb-4 text-xs text-dim">
-                  Change across these {trend.length} sessions, since {fmtMonthDay(trend[0].date)}.
+                  {t("library.exercise.change", { count: String(trend.length), date: fmtMonthDay(trend[0].date) })}
                 </p>
-                <BarChart title="Estimated one-rep max by session" bars={trend.map((s) => ({ key: s.workout_id, label: fmtMonthDay(s.date), value: fromKg(s.best_e1rm, wu), display: weight(s.best_e1rm, wu) }))} />
+                <BarChart title={t("library.exercise.chart")} bars={trend.map((s) => ({ key: s.workout_id, label: fmtMonthDay(s.date), value: fromKg(s.best_e1rm, wu), display: weight(s.best_e1rm, wu) }))} />
               </div>
             </Section>
           )}
-          <Section title="Sessions">
+          <Section title={t("library.exercise.sessions")}>
             <ul className="card divide-y divide-line">
               {(q.data?.sessions ?? []).slice(0, 30).map((s) => (
                 <li key={s.workout_id}>

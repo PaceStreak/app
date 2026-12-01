@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { t } from "../lib/i18n";
 
 export interface LinePoint {
   key: string;
@@ -45,7 +46,7 @@ export function LineChart({ title, points, unit }: { title: string; points: Line
         <p className="num min-h-5 truncate text-xs text-muted" aria-hidden>
           {a ? (
             <>
-              <b className="text-ink">{a.display}</b> {a.label} · 7-day {a.trendDisplay}
+              <b className="text-ink">{a.display}</b> {t("charts.line.tip", { label: a.label, trend: a.trendDisplay })}
             </>
           ) : (
             <span className="text-dim">
@@ -54,7 +55,7 @@ export function LineChart({ title, points, unit }: { title: string; points: Line
           )}
         </p>
         <button type="button" className="chart-toggle" aria-pressed={asTable} onClick={() => setAsTable(!asTable)}>
-          {asTable ? "Chart" : "Table"}
+          {asTable ? t("charts.chart") : t("charts.table")}
         </button>
       </div>
       {!asTable && (
@@ -86,9 +87,9 @@ export function LineChart({ title, points, unit }: { title: string; points: Line
         <caption className={asTable ? "sr-only" : undefined}>{title}</caption>
         <thead className={asTable ? undefined : "sr-only"}>
           <tr>
-            <th scope="col">Day</th>
-            <th scope="col">Reading</th>
-            <th scope="col">7-day average</th>
+            <th scope="col">{t("charts.line.day")}</th>
+            <th scope="col">{t("charts.line.reading")}</th>
+            <th scope="col">{t("charts.line.average")}</th>
           </tr>
         </thead>
         <tbody>

@@ -5,6 +5,7 @@ import { Empty, PageHeader, Section } from "../../components/ui";
 import { api, errorText } from "../../lib/api";
 import { queryClient, useLibrary, useRoutines } from "../../lib/queries";
 import type { Routine } from "../../lib/types";
+import { t } from "../../lib/i18n";
 
 export default function Routines() {
   const lib = useLibrary();
@@ -24,40 +25,40 @@ export default function Routines() {
   return (
     <div>
       <PageHeader
-        title="Routines"
+        title={t("library.routines.title")}
         back="/you"
         action={
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => navigate("/routines/new")}>
-            <Plus size={16} /> New
+            <Plus size={16} /> {t("library.routines.new")}
           </button>
         }
       />
       {routines.data && routines.data.length === 0 ? (
-        <Empty icon={<Barbell size={26} />} title="No routines yet" body="Save a workout you repeat, then start it in one tap. Or start from one below." />
+        <Empty icon={<Barbell size={26} />} title={t("library.routines.empty.title")} body={t("library.routines.empty.body")} />
       ) : (
         <div className="space-y-3">
           {(routines.data ?? []).map((r) => (
             <div key={r.id} className="card flex items-center gap-3 p-4">
               <button type="button" className="min-w-0 flex-1 text-left" onClick={() => navigate(`/routines/${r.id}`)}>
                 <span className="block truncate font-semibold">{r.name}</span>
-                <span className="block truncate text-sm text-dim">{r.items.map((i) => lib?.byId.get(i.exercise_id)?.name ?? "Exercise").join(", ")}</span>
+                <span className="block truncate text-sm text-dim">{r.items.map((i) => lib?.byId.get(i.exercise_id)?.name ?? t("library.exercise.fallback")).join(", ")}</span>
               </button>
-              <button type="button" className="btn btn-primary btn-sm" onClick={() => navigate(`/workouts/live?routine=${r.id}`)} aria-label={`Start ${r.name}`}>
-                <Play size={16} weight="fill" /> Start
+              <button type="button" className="btn btn-primary btn-sm" onClick={() => navigate(`/workouts/live?routine=${r.id}`)} aria-label={t("library.routines.startNamed", { name: r.name })}>
+                <Play size={16} weight="fill" /> {t("library.routines.start")}
               </button>
             </div>
           ))}
         </div>
       )}
 
-      <Section title="Starting points">
-        <p className="mb-3 text-sm text-dim">Generic plans for when you don't have one. Copy one and it becomes yours to change.</p>
+      <Section title={t("library.routines.templates")}>
+        <p className="mb-3 text-sm text-dim">{t("library.routines.templatesIntro")}</p>
         <div className="grid gap-3 sm:grid-cols-2">
-          {lib?.lib.templates.map((t) => (
-            <button key={t.id} type="button" onClick={() => void fromTemplate(t.id)} className="press card p-4 text-left hover:border-line-lit">
-              <span className="block font-semibold">{t.name}</span>
-              <span className="mt-1 block text-sm text-muted">{t.summary}</span>
-              <span className="mt-2 block text-xs text-dim">{t.items.length} exercises</span>
+          {lib?.lib.templates.map((tpl) => (
+            <button key={tpl.id} type="button" onClick={() => void fromTemplate(tpl.id)} className="press card p-4 text-left hover:border-line-lit">
+              <span className="block font-semibold">{tpl.name}</span>
+              <span className="mt-1 block text-sm text-muted">{tpl.summary}</span>
+              <span className="mt-2 block text-xs text-dim">{t("library.routines.exerciseCount", { count: String(tpl.items.length) })}</span>
             </button>
           ))}
         </div>

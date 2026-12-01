@@ -1,20 +1,23 @@
 import { addDays, localDateOf, weekStart } from "./dates";
+import { t } from "./i18n";
 import { e1rm, fromKg, toKg, type WeightUnit } from "./units";
 import type { Chain, Exercise, Gear, Workout, WorkoutSet } from "./types";
 
+// Labels are getters so the text is looked up in the active language each
+// time it is shown, never frozen when this module loads.
 export const FEEL = [
-  { value: 1, label: "Rough" },
-  { value: 2, label: "Flat" },
-  { value: 3, label: "Fine" },
-  { value: 4, label: "Good" },
-  { value: 5, label: "Great" },
+  { value: 1, get label() { return t("library.training.feel.rough"); } },
+  { value: 2, get label() { return t("library.training.feel.flat"); } },
+  { value: 3, get label() { return t("library.training.feel.fine"); } },
+  { value: 4, get label() { return t("library.training.feel.good"); } },
+  { value: 5, get label() { return t("library.training.feel.great"); } },
 ] as const;
 
 export const EFFORT = [
-  { value: 3, label: "Easy" },
-  { value: 5, label: "Steady" },
-  { value: 7, label: "Hard" },
-  { value: 9, label: "All out" },
+  { value: 3, get label() { return t("library.training.effort.easy"); } },
+  { value: 5, get label() { return t("library.training.effort.steady"); } },
+  { value: 7, get label() { return t("library.training.effort.hard"); } },
+  { value: 9, get label() { return t("library.training.effort.allOut"); } },
 ] as const;
 
 export function blankWorkout(id: string, discipline: string, startedAt = new Date()): Workout {
@@ -137,7 +140,7 @@ export function suggestNext(
     return {
       weight_kg: round((top.weight_kg ?? 0) * 0.9),
       reps: opts.repsMax ?? top.reps,
-      reason: shortTwice ? "Two sessions short of the range: step back 10% and build again" : "Stuck at this weight for three sessions: step back 10% and build again",
+      reason: shortTwice ? t("library.training.suggest.shortTwice") : t("library.training.suggest.stuck"),
       reset: true,
     };
   }
@@ -147,16 +150,16 @@ export function suggestNext(
     const pct = Math.max(-0.12, Math.min(0.12, gap * 0.03));
     const next = round((top.weight_kg ?? 0) * (1 + pct));
     const reason =
-      gap > 0.4 ? "Last time felt easier than planned" : gap < -0.4 ? "Last time was harder than planned" : "Right on target last time";
+      gap > 0.4 ? t("library.training.suggest.easier") : gap < -0.4 ? t("library.training.suggest.harder") : t("library.training.suggest.onTarget");
     return { weight_kg: next, reps: top.reps, reason };
   }
   const repsMax = opts.repsMax ?? null;
   const allTop = repsMax != null && work.every((s) => (s.reps ?? 0) >= repsMax);
   const easy = lastSet.rpe == null || lastSet.rpe <= 8.5;
   if (allTop && easy) {
-    return { weight_kg: round((top.weight_kg ?? 0) + step), reps: null, reason: "You hit the top of the range" };
+    return { weight_kg: round((top.weight_kg ?? 0) + step), reps: null, reason: t("library.training.suggest.topOfRange") };
   }
-  return { weight_kg: top.weight_kg ?? 0, reps: (top.reps ?? 0) + 1, reason: "Same weight, one more rep" };
+  return { weight_kg: top.weight_kg ?? 0, reps: (top.reps ?? 0) + 1, reason: t("library.training.suggest.oneMoreRep") };
 }
 
 /**
@@ -174,15 +177,15 @@ function suggestUnloaded(
   if (holds.length) {
     const best = Math.max(...holds.map((s) => s.duration_sec ?? 0));
     const step = best < 60 ? 5 : 10;
-    return { weight_kg: 0, reps: null, duration_sec: best + step, reason: `${step} seconds more than your best hold` };
+    return { weight_kg: 0, reps: null, duration_sec: best + step, reason: t("library.training.suggest.longerHold", { seconds: String(step) }) };
   }
   const reps = work.filter((s) => s.reps);
   if (!reps.length) return null;
   const best = Math.max(...reps.map((s) => s.reps ?? 0));
   if (repsMax != null && reps.every((s) => (s.reps ?? 0) >= repsMax)) {
-    return { weight_kg: 0, reps: repsMax, reason: "Top of the range: time for a harder variation or a little load" };
+    return { weight_kg: 0, reps: repsMax, reason: t("library.training.suggest.harderVariation") };
   }
-  return { weight_kg: 0, reps: best + 1, reason: "One more rep than last time" };
+  return { weight_kg: 0, reps: best + 1, reason: t("library.training.suggest.oneMoreThanLast") };
 }
 
 export const PLATES_KG = [25, 20, 15, 10, 5, 2.5, 1.25, 0.5];

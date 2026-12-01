@@ -1,15 +1,20 @@
 import { addDays } from "./dates";
+import { t, type MessageKey } from "./i18n";
 import type { WeighIn, WeighInMoment } from "./types";
 
-export const MOMENTS: { value: WeighInMoment; label: string; short: string }[] = [
-  { value: "waking", label: "After waking", short: "Waking" },
-  { value: "pre_workout", label: "Before training", short: "Pre" },
-  { value: "post_workout", label: "After training", short: "Post" },
-  { value: "bedtime", label: "Before bed", short: "Bed" },
-  { value: "other", label: "Other", short: "Other" },
+/** Catalog keys, not text: call t() on `label` and `short` when showing them. */
+export const MOMENTS: { value: WeighInMoment; label: MessageKey; short: MessageKey }[] = [
+  { value: "waking", label: "body.moment.waking", short: "body.moment.wakingShort" },
+  { value: "pre_workout", label: "body.moment.preWorkout", short: "body.moment.preWorkoutShort" },
+  { value: "post_workout", label: "body.moment.postWorkout", short: "body.moment.postWorkoutShort" },
+  { value: "bedtime", label: "body.moment.bedtime", short: "body.moment.bedtimeShort" },
+  { value: "other", label: "body.moment.other", short: "body.moment.otherShort" },
 ];
 
-export const momentLabel = (m: WeighInMoment) => MOMENTS.find((x) => x.value === m)?.label ?? m;
+export const momentLabel = (m: WeighInMoment) => {
+  const known = MOMENTS.find((x) => x.value === m);
+  return known ? t(known.label) : m;
+};
 
 /** A sensible default for the moment picker, from the local hour. */
 export function guessMoment(hour: number): WeighInMoment {

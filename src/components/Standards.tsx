@@ -8,6 +8,16 @@ import { LEVELS, STANDARD_LIFTS, standing, type StandardsSet } from "../lib/stan
 import type { RecordRow, WeighIn } from "../lib/types";
 import { weight, type WeightUnit } from "../lib/units";
 import { dailySeries } from "../lib/weight";
+import { t, type MessageKey } from "../lib/i18n";
+import { rich } from "../lib/i18n-rich";
+
+const LEVEL_LABEL: Record<(typeof LEVELS)[number], MessageKey> = {
+  Beginner: "progress.standards.level.beginner",
+  Novice: "progress.standards.level.novice",
+  Intermediate: "progress.standards.level.intermediate",
+  Advanced: "progress.standards.level.advanced",
+  Elite: "progress.standards.level.elite",
+};
 
 /**
  * Where the big four sit against published strength standards, at your
@@ -17,7 +27,7 @@ import { dailySeries } from "../lib/weight";
 export function Standards({ records, unit }: { records: RecordRow[]; unit: WeightUnit }) {
   const [set, setSet] = useState<StandardsSet | null>(prefs.standards());
   const lib = useLibrary();
-  const weighs = useQuery({ queryKey: ["weigh-ins", 60], queryFn: () => api<WeighIn[]>("/weigh-ins?days=60"), enabled: set !== null });
+  const weighs = useQuery({ queryKey: ["weigh-ins", 60], queryFn: () => { return api<WeighIn[]>("/weigh-ins?days=60"); }, enabled: set !== null });
   const series = dailySeries(weighs.data ?? []);
   const bodyweight = series.length ? series[series.length - 1].avg : null;
   const choose = (v: StandardsSet | null) => {
@@ -29,14 +39,14 @@ export function Standards({ records, unit }: { records: RecordRow[]; unit: Weigh
     return (
       <div className="card p-4 text-sm">
         <p className="text-muted">
-          See roughly where your squat, bench, deadlift and overhead press sit against common strength standards? It uses your recent weigh-ins, and nobody else sees it.
+          {t("progress.standards.offer")}
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => choose("men")}>
-            Men's tables
+            {t("progress.standards.men")}
           </button>
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => choose("women")}>
-            Women's tables
+            {t("progress.standards.women")}
           </button>
         </div>
       </div>
@@ -52,7 +62,7 @@ export function Standards({ records, unit }: { records: RecordRow[]; unit: Weigh
     <div className="card p-4">
       {!bodyweight ? (
         <p className="text-sm text-muted">
-          Standards compare with bodyweight. <Link to="/body" className="underline">Weigh in</Link> and they'll show here.
+          {rich("progress.standards.needWeight", { weigh: (x) => <Link to="/body" className="underline">{x}</Link> })}
         </p>
       ) : (
         <ul className="space-y-4">
@@ -60,7 +70,7 @@ export function Standards({ records, unit }: { records: RecordRow[]; unit: Weigh
             <li key={id}>
               <div className="flex items-baseline justify-between gap-3 text-sm">
                 <span className="font-medium">{name}</span>
-                <span className="num text-dim">{best ? `${weight(best.value, unit)} · ${s?.ratio.toFixed(2)}× bodyweight` : "Not logged yet"}</span>
+                <span className="num text-dim">{best ? t("progress.standards.best", { weight: weight(best.value, unit), ratio: String(s?.ratio.toFixed(2)) }) : t("progress.standards.notLogged")}</span>
               </div>
               {s && (
                 <>
@@ -76,8 +86,8 @@ export function Standards({ records, unit }: { records: RecordRow[]; unit: Weigh
                     })}
                   </div>
                   <p className="mt-1 text-xs text-dim">
-                    {s.level ?? "Below beginner"}
-                    {s.next ? ` · ${s.next.level} at about ${weight(s.next.kg, unit)}` : " · the top of the table"}
+                    {s.level ? t(LEVEL_LABEL[s.level]) : t("progress.standards.below")}
+                    {s.next ? t("progress.standards.next", { level: t(LEVEL_LABEL[s.next.level]), weight: weight(s.next.kg, unit) }) : t("progress.standards.top")}
                   </p>
                 </>
               )}
@@ -86,14 +96,22 @@ export function Standards({ records, unit }: { records: RecordRow[]; unit: Weigh
         </ul>
       )}
       <p className="mt-4 text-xs text-dim">
-        A rough guide from widely published tables for estimated one-rep maxes. Age, height and training history all matter more than any table.{" "}
-        <button type="button" className="underline" onClick={() => choose(set === "men" ? "women" : "men")}>
-          Use {set === "men" ? "women's" : "men's"} tables
-        </button>{" "}
-        ·{" "}
-        <button type="button" className="underline" onClick={() => choose(null)}>
-          Hide
-        </button>
+        {rich(
+          "progress.standards.footer",
+          {
+            swap: (x) => (
+              <button type="button" className="underline" onClick={() => choose(set === "men" ? "women" : "men")}>
+                {x}
+              </button>
+            ),
+            hide: (x) => (
+              <button type="button" className="underline" onClick={() => choose(null)}>
+                {x}
+              </button>
+            ),
+          },
+          { other: set === "men" ? t("progress.standards.womens") : t("progress.standards.mens") },
+        )}
       </p>
     </div>
   );

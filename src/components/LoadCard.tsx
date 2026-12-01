@@ -4,14 +4,15 @@ import { trainingLoad } from "../lib/load";
 import { useWorkouts } from "../lib/queries";
 import { BarChart } from "./BarChart";
 import { Section } from "./ui";
+import { t, type MessageKey } from "../lib/i18n";
 
 const STATE = {
-  new: { title: "Building a baseline", body: "Three weeks of sessions and this compares each week with your usual." },
-  easing: { title: "Easier than usual", body: "A lighter stretch. Good after a hard block, or a sign life got busy." },
-  steady: { title: "Steady", body: "About your usual. The sweet spot for building fitness without niggles." },
-  building: { title: "Building", body: "A bit more than usual. Fine for a week or two; keep the easy days easy." },
-  spike: { title: "A big jump", body: "Well above your last four weeks. Jumps like this are when niggles start, so an easier day or two helps." },
-} as const;
+  new: { title: "charts.load.new", body: "charts.load.newBody" },
+  easing: { title: "charts.load.easing", body: "charts.load.easingBody" },
+  steady: { title: "charts.load.steady", body: "charts.load.steadyBody" },
+  building: { title: "charts.load.building", body: "charts.load.buildingBody" },
+  spike: { title: "charts.load.spike", body: "charts.load.spikeBody" },
+} as const satisfies Record<string, { title: MessageKey; body: MessageKey }>;
 
 /**
  * Training load: minutes x effort per week, and this week against the last
@@ -25,22 +26,22 @@ export function LoadCard({ today }: { today: string }) {
   const state = STATE[load.state];
   const current = load.weeks.length - 1;
   return (
-    <Section title="Training load">
+    <Section title={t("charts.load.title")}>
       <div id="load" className="card p-4">
-        <p className="font-semibold">{state.title}</p>
+        <p className="font-semibold">{t(state.title)}</p>
         <p className="text-sm text-muted">
-          {state.body}
-          {load.ratio != null && ` This week is ${Math.round(load.ratio * 100)}% of your recent weekly average.`}
+          {t(state.body)}
+          {load.ratio != null && t("charts.load.ratio", { pct: String(Math.round(load.ratio * 100)) })}
         </p>
         <div className="mt-4">
           <BarChart
-            title="Training load by week"
-            bars={load.weeks.map((w, i) => ({ key: w.start, label: fmtMonthDay(w.start), value: w.load, display: `${w.load} load`, dim: i === current }))}
+            title={t("charts.load.chart")}
+            bars={load.weeks.map((w, i) => ({ key: w.start, label: fmtMonthDay(w.start), value: w.load, display: t("charts.load.value", { load: String(w.load) }), dim: i === current }))}
             target={load.chronic || null}
-            targetLabel="Your four-week average"
+            targetLabel={t("charts.load.average")}
           />
         </div>
-        <p className="mt-3 text-xs text-dim">Minutes times how hard each session felt (1-10); sessions without an effort rating count as 5.</p>
+        <p className="mt-3 text-xs text-dim">{t("charts.load.note")}</p>
       </div>
     </Section>
   );

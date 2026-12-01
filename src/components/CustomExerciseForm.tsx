@@ -4,6 +4,7 @@ import { queryClient, useLibrary } from "../lib/queries";
 import type { Exercise } from "../lib/types";
 import { Sheet } from "./Sheet";
 import { toast } from "./toast";
+import { t, type MessageKey } from "../lib/i18n";
 
 export function CustomExerciseForm({
   open,
@@ -52,21 +53,21 @@ export function CustomExerciseForm({
     <Sheet
       open={open}
       onClose={onClose}
-      title={existing ? "Edit exercise" : "New exercise"}
+      title={existing ? t("library.custom.edit") : t("library.custom.new")}
       footer={
         <button type="button" className="btn btn-primary w-full" disabled={busy || !name.trim()} onClick={save}>
-          {busy ? "Saving…" : "Save exercise"}
+          {busy ? t("library.custom.saving") : t("library.custom.save")}
         </button>
       }
     >
       <div className="space-y-5">
         <div>
-          <label className="field-label" htmlFor="cx-name">Name</label>
+          <label className="field-label" htmlFor="cx-name">{t("library.custom.name")}</label>
           <input id="cx-name" className="input" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} autoFocus />
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="field-label" htmlFor="cx-pattern">Movement</label>
+            <label className="field-label" htmlFor="cx-pattern">{t("library.custom.movement")}</label>
             <select id="cx-pattern" className="input" value={pattern} onChange={(e) => setPattern(e.target.value)}>
               {Object.entries(lib?.lib.patterns ?? {}).map(([id, n]) => (
                 <option key={id} value={id}>{n}</option>
@@ -74,7 +75,7 @@ export function CustomExerciseForm({
             </select>
           </div>
           <div>
-            <label className="field-label" htmlFor="cx-equipment">Equipment</label>
+            <label className="field-label" htmlFor="cx-equipment">{t("library.custom.equipment")}</label>
             <select id="cx-equipment" className="input" value={equipment} onChange={(e) => setEquipment(e.target.value)}>
               {Object.entries(lib?.lib.equipment ?? {}).map(([id, n]) => (
                 <option key={id} value={id}>{n}</option>
@@ -83,24 +84,24 @@ export function CustomExerciseForm({
           </div>
         </div>
         <div>
-          <p className="field-label">Logged as</p>
-          <div className="seg" role="group" aria-label="How it is logged">
+          <p className="field-label">{t("library.custom.loggedAs")}</p>
+          <div className="seg" role="group" aria-label={t("library.custom.loggedAsLabel")}>
             {(
               [
-                ["weight", "Weight × reps"],
-                ["bodyweight", "Reps"],
-                ["weighted_bw", "Added weight"],
-                ["time", "Time"],
-              ] as const
+                ["weight", "library.custom.load.weight"],
+                ["bodyweight", "library.custom.load.bodyweight"],
+                ["weighted_bw", "library.custom.load.weightedBw"],
+                ["time", "library.custom.load.time"],
+              ] as const satisfies readonly (readonly [Exercise["load_type"], MessageKey])[]
             ).map(([v, l]) => (
               <button key={v} type="button" aria-pressed={loadType === v} onClick={() => setLoadType(v)} className="px-1 text-xs sm:text-sm">
-                {l}
+                {t(l)}
               </button>
             ))}
           </div>
         </div>
         <div>
-          <p className="field-label">Main muscles</p>
+          <p className="field-label">{t("library.custom.muscles")}</p>
           <div className="flex flex-wrap gap-2">
             {Object.entries(lib?.lib.muscles ?? {}).map(([id, n]) => {
               const on = primary.includes(id);
@@ -113,7 +114,7 @@ export function CustomExerciseForm({
           </div>
         </div>
         <div>
-          <label className="field-label" htmlFor="cx-rest">Default rest (seconds)</label>
+          <label className="field-label" htmlFor="cx-rest">{t("library.custom.rest")}</label>
           <input id="cx-rest" className="input" inputMode="numeric" value={rest} onChange={(e) => setRest(Number(e.target.value.replace(/\D/g, "")) || 0)} />
         </div>
       </div>

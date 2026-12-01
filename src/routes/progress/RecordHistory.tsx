@@ -8,6 +8,7 @@ import { fmtMonthDay } from "../../lib/dates";
 import { useMe } from "../../lib/session";
 import type { RecordRow } from "../../lib/types";
 import { formatRecord } from "./Records";
+import { t } from "../../lib/i18n";
 
 interface Point {
   value: number;
@@ -34,7 +35,7 @@ export default function RecordHistory() {
   const key = params.get("key") ?? "";
   const q = useQuery({
     queryKey: ["record-history", key],
-    queryFn: () => api<History>(`/me/records/history?key=${encodeURIComponent(key)}`),
+    queryFn: () => { return api<History>(`/me/records/history?key=${encodeURIComponent(key)}`); },
     enabled: !!key,
     retry: (count, err) => !(err instanceof ApiError && err.status === 404) && count < 2,
   });
@@ -44,7 +45,7 @@ export default function RecordHistory() {
 
   if (q.isError) {
     return q.error instanceof ApiError && q.error.status === 404 ? (
-      <Empty icon={<Trophy size={26} />} title="No record here" body="It may have been removed along with the session that set it." />
+      <Empty icon={<Trophy size={26} />} title={t("progress.recordHistory.missing.title")} body={t("progress.recordHistory.missing.body")} />
     ) : (
       <ErrorState error={q.error} onRetry={() => void q.refetch()} />
     );
@@ -56,26 +57,26 @@ export default function RecordHistory() {
 
   return (
     <div>
-      <PageHeader title={h.label} back="/records" subtitle={`Current best since ${fmtMonthDay(h.since)}`} />
+      <PageHeader title={h.label} back="/records" subtitle={t("progress.recordHistory.since", { date: fmtMonthDay(h.since) })} />
       <div className="card p-5">
-        <p className="text-sm text-dim">Current best</p>
+        <p className="text-sm text-dim">{t("progress.recordHistory.current")}</p>
         <p className="num mt-1 text-4xl font-semibold tracking-tight">{show(h, h.current)}</p>
         {h.points.length > 1 && (
           <p className="mt-2 text-sm text-muted">
-            From {show(h, h.points[0].value)} across {moves.length} improvement{moves.length === 1 ? "" : "s"}.
+            {t("progress.recordHistory.from", { from: show(h, h.points[0].value), count: moves.length })}
           </p>
         )}
       </div>
 
       {h.points.length > 1 && (
-        <Section title="How it moved">
+        <Section title={t("progress.recordHistory.moved")}>
           <div className="card p-4">
             <BarChart
-              title={`${h.label}, each time it improved`}
+              title={t("progress.recordHistory.chart", { label: h.label })}
               axisLabels={false}
               bars={h.points.map((p, i) => ({
                 key: `${i}`,
-                label: p.day ? fmtMonthDay(p.day) : "First",
+                label: p.day ? fmtMonthDay(p.day) : t("progress.recordHistory.first"),
                 value: h.kind.startsWith("pace") ? 1 / p.value : p.value,
                 display: show(h, p.value),
                 dim: p.kind === "flagged",
@@ -85,7 +86,7 @@ export default function RecordHistory() {
         </Section>
       )}
 
-      <Section title="Timeline">
+      <Section title={t("progress.recordHistory.timeline")}>
         <ol className="card divide-y divide-line">
           {[...h.points].reverse().map((p, i) => (
             <li key={i} className="flex items-center gap-3 px-4 py-3">
@@ -93,13 +94,13 @@ export default function RecordHistory() {
               <span className="min-w-0 flex-1">
                 <span className="num block font-semibold">{show(h, p.value)}</span>
                 <span className="block text-sm text-dim">
-                  {p.kind === "first" ? "Where it started" : fmtMonthDay(p.day!)}
-                  {p.kind === "flagged" && " · a big jump, kept but not scored"}
+                  {p.kind === "first" ? t("progress.recordHistory.started") : fmtMonthDay(p.day!)}
+                  {p.kind === "flagged" && t("progress.records.flagged")}
                 </span>
               </span>
               {p.gain_pct != null && <span className="num text-sm text-accent-text">+{p.gain_pct.toFixed(1)}%</span>}
               {p.workout_id && (
-                <Link to={`/workouts/${p.workout_id}`} className="btn btn-ghost btn-icon btn-sm" aria-label="Open that session">
+                <Link to={`/workouts/${p.workout_id}`} className="btn btn-ghost btn-icon btn-sm" aria-label={t("progress.recordHistory.open")}>
                   <ArrowRight size={16} />
                 </Link>
               )}
@@ -110,7 +111,7 @@ export default function RecordHistory() {
 
       {exercise && (
         <Link to={`/exercises/${h.subject}`} className="btn btn-secondary mt-6 w-full">
-          All history for this exercise
+          {t("progress.recordHistory.allHistory")}
         </Link>
       )}
     </div>

@@ -16,45 +16,46 @@ import type { BodyMetric, WeighIn, WeighInMoment, WeightGoal } from "../../lib/t
 import { fromCm, fromKg, parseNumber, toCm, toKg, type LengthUnit } from "../../lib/units";
 import { MOMENTS, changeOver, dailySeries, daySwing, goalView, guessMoment, momentLabel, signed } from "../../lib/weight";
 import { usePersistentState } from "../../lib/persist";
+import { t, type MessageKey } from "../../lib/i18n";
 
 type Tape = "neck_cm" | "shoulders_cm" | "chest_cm" | "waist_cm" | "arm_cm" | "forearm_cm" | "hips_cm" | "thigh_cm" | "calf_cm";
 type Field = "body_fat_pct" | "resting_hr" | "sleep_hours" | Tape;
-const TAPE: { key: Tape; label: string; hint?: string }[] = [
-  { key: "waist_cm", label: "Waist", hint: "at the navel" },
-  { key: "chest_cm", label: "Chest" },
-  { key: "hips_cm", label: "Hips" },
-  { key: "shoulders_cm", label: "Shoulders" },
-  { key: "neck_cm", label: "Neck" },
-  { key: "arm_cm", label: "Upper arm", hint: "relaxed" },
-  { key: "forearm_cm", label: "Forearm" },
-  { key: "thigh_cm", label: "Thigh" },
-  { key: "calf_cm", label: "Calf" },
+const TAPE: { key: Tape; label: MessageKey; hint?: MessageKey }[] = [
+  { key: "waist_cm", label: "body.tape.waist", hint: "body.tape.waistHint" },
+  { key: "chest_cm", label: "body.tape.chest" },
+  { key: "hips_cm", label: "body.tape.hips" },
+  { key: "shoulders_cm", label: "body.tape.shoulders" },
+  { key: "neck_cm", label: "body.tape.neck" },
+  { key: "arm_cm", label: "body.tape.arm", hint: "body.tape.armHint" },
+  { key: "forearm_cm", label: "body.tape.forearm" },
+  { key: "thigh_cm", label: "body.tape.thigh" },
+  { key: "calf_cm", label: "body.tape.calf" },
 ];
-const DAILY: { key: Field; label: string; suffix: string }[] = [
-  { key: "sleep_hours", label: "Sleep", suffix: "h" },
-  { key: "resting_hr", label: "Resting HR", suffix: "bpm" },
-  { key: "body_fat_pct", label: "Body fat", suffix: "%" },
+const DAILY: { key: Field; label: MessageKey; suffix: string }[] = [
+  { key: "sleep_hours", label: "body.daily.sleep", suffix: "h" },
+  { key: "resting_hr", label: "body.daily.restingHr", suffix: "bpm" },
+  { key: "body_fat_pct", label: "body.daily.bodyFat", suffix: "%" },
 ];
-const FIELDS: Field[] = [...DAILY.map((d) => d.key), ...TAPE.map((t) => t.key)];
+const FIELDS: Field[] = [...DAILY.map((d) => d.key), ...TAPE.map((tape) => tape.key)];
 const isTape = (f: Field): f is Tape => f.endsWith("_cm");
-const labelOf = (f: Field) => DAILY.find((d) => d.key === f)?.label ?? TAPE.find((t) => t.key === f)!.label;
+const labelOf = (f: Field) => t(DAILY.find((d) => d.key === f)?.label ?? TAPE.find((tape) => tape.key === f)!.label);
 
 export default function Body() {
   const me = useMe();
   const wu = me.profile.weight_unit;
   const today = localToday(me.profile.timezone);
-  const weighs = useQuery({ queryKey: ["weigh-ins"], queryFn: () => api<WeighIn[]>("/weigh-ins?days=730") });
-  const q = useQuery({ queryKey: ["body"], queryFn: () => api<BodyMetric[]>("/body-metrics?days=365") });
+  const weighs = useQuery({ queryKey: ["weigh-ins"], queryFn: () => { return api<WeighIn[]>("/weigh-ins?days=730"); } });
+  const q = useQuery({ queryKey: ["body"], queryFn: () => { return api<BodyMetric[]>("/body-metrics?days=365"); } });
   const [measureDay, setMeasureDay] = useState(today);
   const onDay = q.data?.find((m) => m.date === measureDay);
   const lu: LengthUnit = me.profile.distance_unit === "mi" ? "in" : "cm";
-  const goalQ = useQuery({ queryKey: ["weight-goal"], queryFn: () => api<WeightGoal | null>("/weight-goal") });
+  const goalQ = useQuery({ queryKey: ["weight-goal"], queryFn: () => { return api<WeightGoal | null>("/weight-goal"); } });
   // Writes made with no signal, shown straight away and sent later.
   const [queue, setQueue] = useState<QueuedRequest[]>([]);
-  useEffect(() => onQueueChange(setQueue), []);
+  useEffect(() => { return onQueueChange(setQueue); }, []);
 
   const [kg, setKg] = useState("");
-  const [moment, setMoment] = useState<WeighInMoment>(() => guessMoment(new Date().getHours()));
+  const [moment, setMoment] = useState<WeighInMoment>(() => { return guessMoment(new Date().getHours()); });
   const [when, setWhen] = useState<string | null>(null);
   const [filter, setFilter] = useState<WeighInMoment | "all">("all");
   const [range, setRange] = usePersistentState<30 | 90 | 365>("body.range", 90, [30, 90, 365]);
@@ -77,7 +78,7 @@ export default function Body() {
       setKg("");
       setWhen(null);
       await queryClient.invalidateQueries({ queryKey: ["weigh-ins"] });
-      toast.success(result === "queued" ? "Saved on this phone. It syncs when you're back online." : `Saved · ${momentLabel(moment).toLowerCase()}`);
+      toast.success(result === "queued" ? t("body.savedOffline") : t("body.weighIn.saved", { moment: momentLabel(moment).toLowerCase() }));
     } catch (err) {
       toast.error(errorText(err));
     } finally {
@@ -104,7 +105,7 @@ export default function Body() {
       const result = await sendOrQueue(`/body-metrics/${measureDay}`, "PUT", { ...body, note: onDay?.note ?? null });
       setForm({});
       await queryClient.invalidateQueries({ queryKey: ["body"] });
-      toast.success(result === "queued" ? "Saved on this phone. It syncs when you're back online." : measureDay === today ? "Saved for today" : `Saved for ${fmtMonthDay(measureDay)}`);
+      toast.success(result === "queued" ? t("body.savedOffline") : measureDay === today ? t("body.measure.savedToday") : t("body.measure.savedFor", { date: fmtMonthDay(measureDay) }));
     } catch (err) {
       toast.error(errorText(err));
     } finally {
@@ -144,9 +145,9 @@ export default function Body() {
   const fmt = (m: BodyMetric, f: Field, named = false) => {
     const v = m[f];
     if (v == null) return "";
-    if (f === "body_fat_pct") return `${v}% fat`;
+    if (f === "body_fat_pct") return t("body.fmt.fat", { value: String(v) });
     if (f === "resting_hr") return `${v} bpm`;
-    if (f === "sleep_hours") return `${v} h sleep`;
+    if (f === "sleep_hours") return t("body.fmt.sleep", { value: String(v) });
     return `${named ? `${labelOf(f).toLowerCase()} ` : ""}${len(v)} ${lu}`;
   };
   // Latest value of each field, for placeholders and the progress table.
@@ -167,40 +168,40 @@ export default function Body() {
       </div>
     );
   };
-  const tapeProgress = TAPE.map((t) => ({ ...t, last: latest(t.key), first: first(t.key) })).filter((t) => t.last);
+  const tapeProgress = TAPE.map((tape) => ({ ...tape, last: latest(tape.key), first: first(tape.key) })).filter((tape) => tape.last);
 
   return (
     <div>
-      <PageHeader title="Body" back="/progress" />
+      <PageHeader title={t("body.title")} back="/progress" />
       <Banner icon={<Lock size={18} />}>
-        Only you ever see this. It never feeds XP, badges, leaderboards or anything another person can see, by design.
+        {t("body.private")}
       </Banner>
 
-      <Section title="Weigh in">
+      <Section title={t("body.weighIn.title")}>
         <div className="card space-y-4 p-4">
           <div>
-            <label className="field-label" htmlFor="w-kg">Weight</label>
+            <label className="field-label" htmlFor="w-kg">{t("body.weighIn.weight")}</label>
             <div className="relative">
               <input id="w-kg" className="input num pr-12 text-lg" inputMode="decimal" autoComplete="off" value={kg} onChange={(e) => setKg(e.target.value)} onKeyDown={(e) => e.key === "Enter" && void weighIn()} />
               <span className="absolute inset-y-0 right-4 flex items-center text-sm text-dim">{wu}</span>
             </div>
           </div>
           <div>
-            <p className="field-label">When in your day</p>
-            <Segmented label="When in your day" value={moment} onChange={setMoment} options={MOMENTS.map((m) => ({ value: m.value, label: m.short }))} />
+            <p className="field-label">{t("body.weighIn.when")}</p>
+            <Segmented label={t("body.weighIn.when")} value={moment} onChange={setMoment} options={MOMENTS.map((m) => ({ value: m.value, label: t(m.short) }))} />
           </div>
           {when == null ? (
             <button type="button" className="text-sm text-dim underline underline-offset-2" onClick={() => setWhen(toLocalInput(new Date().toISOString()))}>
-              Weighed earlier?
+              {t("body.weighIn.earlier")}
             </button>
           ) : (
             <div>
-              <label className="field-label" htmlFor="w-when">Time</label>
+              <label className="field-label" htmlFor="w-when">{t("body.weighIn.time")}</label>
               <input id="w-when" type="datetime-local" className="input" value={when} min={toLocalInput(new Date(Date.now() - 30 * 86_400_000).toISOString())} max={toLocalInput(new Date().toISOString())} onChange={(e) => setWhen(e.target.value)} />
             </div>
           )}
           <button type="button" className="btn btn-primary w-full" disabled={busy || !parseNumber(kg)} onClick={() => void weighIn()}>
-            Save weigh-in
+            {t("body.weighIn.save")}
           </button>
           {todaysWeighs.length > 0 && (
             <div className="border-t border-line pt-3">
@@ -210,8 +211,8 @@ export default function Body() {
                     <span className="w-16 shrink-0 text-dim">{timeOfDay(w.weighed_at)}</span>
                     <span className="flex-1 truncate text-muted">{momentLabel(w.moment)}</span>
                     <span className="num">{kgText(w.weight_kg)}</span>
-                    {w.pending && <span className="chip h-5 px-1.5 text-[0.7rem]" title="Saved on this phone, waiting for signal">Waiting</span>}
-                    <button type="button" className="btn btn-ghost btn-icon btn-sm text-dim" aria-label={`Delete the ${timeOfDay(w.weighed_at)} weigh-in`} onClick={() => void removeWeighIn(w.id)}>
+                    {w.pending && <span className="chip h-5 px-1.5 text-[0.7rem]" title={t("body.weighIn.pendingTitle")}>{t("body.weighIn.pending")}</span>}
+                    <button type="button" className="btn btn-ghost btn-icon btn-sm text-dim" aria-label={t("body.weighIn.delete", { time: timeOfDay(w.weighed_at) })} onClick={() => void removeWeighIn(w.id)}>
                       <Trash size={16} />
                     </button>
                   </li>
@@ -219,7 +220,7 @@ export default function Body() {
               </ul>
               {swing != null && (
                 <p className="mt-2 text-xs text-dim">
-                  {kgText(swing)} between your lightest and heaviest reading today. Water and food move it; it isn't fat.
+                  {t("body.weighIn.swing", { swing: kgText(swing) })}
                 </p>
               )}
             </div>
@@ -232,49 +233,49 @@ export default function Body() {
       ) : !weighs.data ? (
         <Loading />
       ) : all.length > 0 ? (
-        <Section title="Weight trend">
+        <Section title={t("body.trend.title")}>
           <div className="card space-y-4 p-4">
             <Segmented
-              label="Which readings"
+              label={t("body.trend.which")}
               value={filter}
               onChange={setFilter}
-              options={[{ value: "all" as const, label: "All" }, ...MOMENTS.filter((m) => m.value !== "other" && usedMoments.has(m.value)).map((m) => ({ value: m.value, label: m.short }))]}
+              options={[{ value: "all" as const, label: t("body.trend.all") }, ...MOMENTS.filter((m) => m.value !== "other" && usedMoments.has(m.value)).map((m) => ({ value: m.value, label: t(m.short) }))]}
             />
             {series.length === 0 ? (
-              <p className="py-8 text-center text-sm text-dim">No readings at this time of day yet.</p>
+              <p className="py-8 text-center text-sm text-dim">{t("body.trend.noneAtTime")}</p>
             ) : (
               <>
                 <div className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
                   <div>
-                    <p className="text-sm text-dim">7-day average</p>
+                    <p className="text-sm text-dim">{t("body.trend.average")}</p>
                     <p className="num mt-0.5 text-2xl font-semibold tracking-tight">{kgText(series[series.length - 1].avg)}</p>
                   </div>
                   {changes.map(({ days, c }) => (
                     <div key={days}>
-                      <p className="text-sm text-dim">{days} days</p>
+                      <p className="text-sm text-dim">{t("body.trend.days", { days })}</p>
                       {c ? (
                         <>
                           <p className="num mt-0.5 text-lg font-semibold">{signed(fromKg(c.kg, wu))} {wu}</p>
                           <p className="num text-sm text-muted">{signed(c.pct, 2)}%</p>
                         </>
                       ) : (
-                        <p className="mt-0.5 text-sm text-dim">Not enough history</p>
+                        <p className="mt-0.5 text-sm text-dim">{t("body.trend.notEnough")}</p>
                       )}
                     </div>
                   ))}
                 </div>
-                <Segmented label="Range" value={range} onChange={setRange} options={[{ value: 30 as const, label: "30 days" }, { value: 90 as const, label: "90 days" }, { value: 365 as const, label: "Year" }]} />
+                <Segmented label={t("body.trend.range")} value={range} onChange={setRange} options={[{ value: 30 as const, label: t("body.trend.range30") }, { value: 90 as const, label: t("body.trend.range90") }, { value: 365 as const, label: t("body.trend.range365") }]} />
                 {shown.length ? (
                   <LineChart
-                    title="Weight by day, with the 7-day average"
+                    title={t("body.trend.chart")}
                     unit={wu}
                     points={shown.map((p) => ({ key: p.date, label: fmtMonthDay(p.date), value: fromKg(p.kg, wu), trend: fromKg(p.avg, wu), display: kgText(p.kg), trendDisplay: kgText(p.avg) }))}
                   />
                 ) : (
-                  <p className="py-8 text-center text-sm text-dim">Nothing in this range.</p>
+                  <p className="py-8 text-center text-sm text-dim">{t("body.trend.emptyRange")}</p>
                 )}
                 <p className="text-xs text-dim">
-                  The line is a 7-day average, and changes compare averages, so one salty dinner doesn't show up as a trend. For the steadiest line, compare readings from the same time of day.
+                  {t("body.trend.note")}
                 </p>
               </>
             )}
@@ -283,48 +284,48 @@ export default function Body() {
       ) : null}
 
       {all.length > 0 && (
-        <Section title="Goal">
+        <Section title={t("body.goal.title")}>
           <GoalCard goal={goalQ.data ?? null} loading={!goalQ.isFetched} series={allSeries} today={today} unit={wu} />
         </Section>
       )}
 
-      <Section title="Progress photos">
+      <Section title={t("body.photos")}>
         <ProgressPhotos today={today} />
       </Section>
 
-      <Section title="Measurements">
+      <Section title={t("body.measure.title")}>
         <div className="card space-y-5 p-4">
           <div>
-            <label className="field-label" htmlFor="m-day">Day</label>
+            <label className="field-label" htmlFor="m-day">{t("body.measure.day")}</label>
             <input id="m-day" type="date" className="input" value={measureDay} max={today} min={addDays(today, -365)} onChange={(e) => { setMeasureDay(e.target.value || today); setForm({}); }} />
           </div>
-          <div className="grid grid-cols-3 gap-3">{DAILY.map((d) => <div key={d.key}>{input(d.key, d.label, d.suffix)}</div>)}</div>
+          <div className="grid grid-cols-3 gap-3">{DAILY.map((d) => <div key={d.key}>{input(d.key, t(d.label), d.suffix)}</div>)}</div>
           <div>
-            <p className="font-semibold">Tape measure</p>
-            <p className="field-hint mt-0.5">Same side, same time of day, tape snug but not pressing. Grey numbers are your last reading.</p>
-            <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">{TAPE.map((t) => <div key={t.key}>{input(t.key, t.label, lu, t.hint)}</div>)}</div>
+            <p className="font-semibold">{t("body.measure.tape")}</p>
+            <p className="field-hint mt-0.5">{t("body.measure.tapeHint")}</p>
+            <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">{TAPE.map((tape) => <div key={tape.key}>{input(tape.key, t(tape.label), lu, tape.hint && t(tape.hint))}</div>)}</div>
           </div>
           <button type="button" className="btn btn-primary w-full" disabled={busy || Object.values(form).every((v) => !v)} onClick={() => void save()}>
-            {measureDay === today ? "Save for today" : `Save for ${fmtMonthDay(measureDay)}`}
+            {measureDay === today ? t("body.measure.saveToday") : t("body.measure.saveFor", { date: fmtMonthDay(measureDay) })}
           </button>
-          <p className="text-xs text-dim">Saved to your account, so it's on every device you sign in on. Only you can see it.</p>
+          <p className="text-xs text-dim">{t("body.measure.note")}</p>
         </div>
       </Section>
 
       {tapeProgress.length > 0 && (
-        <Section title="Tape progress">
+        <Section title={t("body.tapeProgress.title")}>
           <ul className="card divide-y divide-line">
-            {tapeProgress.map((t) => {
-              const now = t.last![t.key]!;
-              const was = t.first![t.key]!;
+            {tapeProgress.map((tape) => {
+              const now = tape.last![tape.key]!;
+              const was = tape.first![tape.key]!;
               const delta = len(now) - len(was);
               return (
-                <li key={t.key}>
-                  <button type="button" className="press flex w-full items-center gap-3 px-4 py-3 text-left" onClick={() => setChart(t.key)}>
-                    <span className="flex-1 font-medium">{t.label}</span>
+                <li key={tape.key}>
+                  <button type="button" className="press flex w-full items-center gap-3 px-4 py-3 text-left" onClick={() => setChart(tape.key)}>
+                    <span className="flex-1 font-medium">{t(tape.label)}</span>
                     <span className="num font-semibold">{len(now)} {lu}</span>
                     <span className={`num w-24 text-right text-sm ${delta === 0 ? "text-dim" : "text-muted"}`}>
-                      {t.first!.date === t.last!.date ? "first reading" : `${signed(delta)} since ${fmtMonthDay(t.first!.date)}`}
+                      {tape.first!.date === tape.last!.date ? t("body.tapeProgress.first") : t("body.tapeProgress.since", { delta: signed(delta), date: fmtMonthDay(tape.first!.date) })}
                     </span>
                   </button>
                 </li>
@@ -339,13 +340,13 @@ export default function Body() {
       ) : !q.data ? (
         <Loading />
       ) : q.data.length === 0 && all.length === 0 ? (
-        <Empty title="Nothing logged yet" body="Weight through the day, sleep and resting heart rate over time, if you want them." />
+        <Empty title={t("body.empty.title")} body={t("body.empty.body")} />
       ) : (
         <>
           {q.data.length > 0 && (
-            <Section title="Measures trend">
+            <Section title={t("body.measures.title")}>
               <div className="card p-4">
-                <label className="sr-only" htmlFor="m-chart">Measure</label>
+                <label className="sr-only" htmlFor="m-chart">{t("body.measures.measure")}</label>
                 <select id="m-chart" className="input" value={chart} onChange={(e) => setChart(e.target.value as Field)}>
                   {FIELDS.filter((f) => (q.data ?? []).some((m) => m[f] != null)).map((f) => (
                     <option key={f} value={f}>{labelOf(f)}</option>
@@ -353,21 +354,21 @@ export default function Body() {
                 </select>
                 <div className="mt-5">
                   {metricSeries.length ? (
-                    <BarChart title="Body trend" bars={metricSeries.map((m) => ({ key: m.date, label: fmtMonthDay(m.date), value: show(chart, m[chart]!), display: fmt(m, chart) }))} />
+                    <BarChart title={t("body.measures.chart")} bars={metricSeries.map((m) => ({ key: m.date, label: fmtMonthDay(m.date), value: show(chart, m[chart]!), display: fmt(m, chart) }))} />
                   ) : (
-                    <p className="py-8 text-center text-sm text-dim">Nothing recorded for this yet.</p>
+                    <p className="py-8 text-center text-sm text-dim">{t("body.measures.empty")}</p>
                   )}
                 </div>
               </div>
             </Section>
           )}
-          <Section title="History">
+          <Section title={t("body.history")}>
             <ul className="card divide-y divide-line">
               {historyDays(all, q.data).slice(0, 60).map((day) => {
                 const dayWeighs = all.filter((w) => w.date === day);
                 const m = q.data.find((x) => x.date === day);
                 const parts = [
-                  ...dayWeighs.map((w) => `${kgText(w.weight_kg)} ${MOMENTS.find((x) => x.value === w.moment)!.short.toLowerCase()}`),
+                  ...dayWeighs.map((w) => `${kgText(w.weight_kg)} ${t(MOMENTS.find((x) => x.value === w.moment)!.short).toLowerCase()}`),
                   ...(m ? FIELDS.map((f) => fmt(m, f, true)) : []),
                 ].filter(Boolean);
                 return (
@@ -375,7 +376,7 @@ export default function Body() {
                     <span className="w-16 shrink-0 text-dim">{fmtMonthDay(day)}</span>
                     <span className="num flex-1 truncate">{parts.join(" · ")}</span>
                     {m && (
-                      <button type="button" className="btn btn-ghost btn-icon btn-sm text-dim" aria-label={`Delete measurements for ${fmtMonthDay(day)}`} onClick={() => void remove(day)}>
+                      <button type="button" className="btn btn-ghost btn-icon btn-sm text-dim" aria-label={t("body.history.delete", { date: fmtMonthDay(day) })} onClick={() => void remove(day)}>
                         <Trash size={16} />
                       </button>
                     )}
@@ -402,10 +403,10 @@ function GoalCard({ goal, loading, series, today, unit }: { goal: WeightGoal | n
   const fmt = (kg: number) => `${fromKg(kg, unit).toFixed(1)} ${unit}`;
 
   const save = async () => {
-    const t = parseNumber(target);
-    if (t == null) return;
+    const value = parseNumber(target);
+    if (value == null) return;
     try {
-      await api("/weight-goal", { method: "PUT", body: { target_kg: toKg(t, unit), milestone_kg: toKg(step, unit) } });
+      await api("/weight-goal", { method: "PUT", body: { target_kg: toKg(value, unit), milestone_kg: toKg(step, unit) } });
       setEditing(false);
       setTarget("");
       await queryClient.invalidateQueries({ queryKey: ["weight-goal"] });
@@ -423,18 +424,18 @@ function GoalCard({ goal, loading, series, today, unit }: { goal: WeightGoal | n
     return (
       <div className="card space-y-4 p-4">
         <p className="text-sm text-muted">
-          Optional, and only ever seen by you. Progress is measured on the 7-day average, broken into small milestones. There are no rewards for it, on purpose.
+          {t("body.goal.intro")}
         </p>
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="field-label" htmlFor="goal-target">Target</label>
+            <label className="field-label" htmlFor="goal-target">{t("body.goal.target")}</label>
             <div className="relative">
               <input id="goal-target" className="input num pr-12" inputMode="decimal" value={target} placeholder={goal ? fromKg(goal.target_kg, unit).toFixed(1) : ""} onChange={(e) => setTarget(e.target.value)} />
               <span className="absolute inset-y-0 right-4 flex items-center text-sm text-dim">{unit}</span>
             </div>
           </div>
           <div>
-            <label className="field-label" htmlFor="goal-step">Milestones every</label>
+            <label className="field-label" htmlFor="goal-step">{t("body.goal.step")}</label>
             <select id="goal-step" className="input" value={step} onChange={(e) => setStep(Number(e.target.value))}>
               {(unit === "kg" ? [1, 2, 5] : [2, 5, 10]).map((v) => (
                 <option key={v} value={v}>{v} {unit}</option>
@@ -445,11 +446,11 @@ function GoalCard({ goal, loading, series, today, unit }: { goal: WeightGoal | n
         <div className="flex gap-2">
           {goal && (
             <button type="button" className="btn btn-ghost flex-1" onClick={() => setEditing(false)}>
-              Cancel
+              {t("body.goal.cancel")}
             </button>
           )}
           <button type="button" className="btn btn-secondary flex-1" disabled={parseNumber(target) == null} onClick={() => void save()}>
-            {goal ? "Update goal" : "Set a goal"}
+            {goal ? t("body.goal.update") : t("body.goal.set")}
           </button>
         </div>
       </div>
@@ -459,35 +460,35 @@ function GoalCard({ goal, loading, series, today, unit }: { goal: WeightGoal | n
     <div className="card space-y-3 p-4">
       <div className="flex items-baseline justify-between gap-3">
         <p className="font-semibold">
-          {fmt(goal.target_kg)} <span className="text-sm font-normal text-dim">from {fmt(goal.start_kg)} on {fmtMonthDay(goal.set_on)}</span>
+          {fmt(goal.target_kg)} <span className="text-sm font-normal text-dim">{t("body.goal.from", { from: fmt(goal.start_kg), date: fmtMonthDay(goal.set_on) })}</span>
         </p>
         <button type="button" className="text-sm text-dim underline underline-offset-2" onClick={() => setEditing(true)}>
-          Change
+          {t("body.goal.change")}
         </button>
       </div>
       {view && (
         <>
-          <div className="h-2 overflow-hidden rounded-none bg-surface-2" role="progressbar" aria-valuenow={Math.round(view.progress * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="Progress to goal">
+          <div className="h-2 overflow-hidden rounded-none bg-surface-2" role="progressbar" aria-valuenow={Math.round(view.progress * 100)} aria-valuemin={0} aria-valuemax={100} aria-label={t("body.goal.progress")}>
             <div className="h-full rounded-none bg-accent" style={{ width: `${view.progress * 100}%` }} />
           </div>
           <p className="text-sm text-muted">
             {view.reached
-              ? `You're there: the 7-day average is ${fmt(view.current)}. Keep logging if it's useful, or clear the goal.`
-              : `Now ${fmt(view.current)} · milestone ${view.milestonesPassed} of ${view.milestonesTotal}, next at ${fmt(view.nextMilestone!)}.`}
+              ? t("body.goal.reached", { current: fmt(view.current) })
+              : t("body.goal.now", { current: fmt(view.current), passed: String(view.milestonesPassed), total: String(view.milestonesTotal), next: fmt(view.nextMilestone!) })}
           </p>
           {!view.reached && (
             <p className="text-sm text-dim">
               {view.eta
-                ? `At the last four weeks' pace (${signed(fromKg(view.rate!, unit))} ${unit} a week), around ${fmtProjected(view.eta, today)}.`
+                ? t("body.goal.eta", { rate: signed(fromKg(view.rate!, unit)), unit, date: fmtProjected(view.eta, today) })
                 : view.rate == null
-                  ? "A few more weeks of weigh-ins and this will show a pace."
-                  : "The trend isn't heading that way at the moment. That's information, not a verdict."}
+                  ? t("body.goal.noPace")
+                  : t("body.goal.wrongWay")}
             </p>
           )}
         </>
       )}
       <button type="button" className="text-xs text-dim underline underline-offset-2" onClick={() => void clear()}>
-        Clear goal
+        {t("body.goal.clear")}
       </button>
     </div>
   );

@@ -10,6 +10,7 @@ import { queryClient, useLibrary, useRoutines } from "../../lib/queries";
 import { useMe } from "../../lib/session";
 import type { Routine, RoutineItem } from "../../lib/types";
 import { weight as fmtWeight, parseNumber, toKg, type WeightUnit } from "../../lib/units";
+import { t, type MessageKey } from "../../lib/i18n";
 
 export default function RoutineEditor() {
   const { id = "new" } = useParams();
@@ -51,7 +52,7 @@ export default function RoutineEditor() {
       await queryClient.invalidateQueries({ queryKey: ["routines"] });
       if (start) navigate(`/workouts/live?routine=${saved.id}`);
       else {
-        toast.success("Routine saved");
+        toast.success(t("library.routine.saved"));
         navigate("/routines");
       }
     } catch (err) {
@@ -62,7 +63,7 @@ export default function RoutineEditor() {
   };
 
   const remove = async () => {
-    if (!(await ask({ title: "Delete this routine?", body: "Sessions you've already logged from it are kept.", confirm: "Delete", danger: true }))) return;
+    if (!(await ask({ title: t("library.routine.delete.title"), body: t("library.routine.delete.body"), confirm: t("library.routine.delete.confirm"), danger: true }))) return;
     await api(`/routines/${id}`, { method: "DELETE" });
     await queryClient.invalidateQueries({ queryKey: ["routines"] });
     navigate("/routines", { replace: true });
@@ -73,43 +74,43 @@ export default function RoutineEditor() {
   return (
     <div>
       <PageHeader
-        title={isNew ? "New routine" : "Edit routine"}
+        title={isNew ? t("library.routine.new") : t("library.routine.edit")}
         back="/routines"
         action={
           !isNew && (
-            <button type="button" className="btn btn-ghost btn-icon text-danger" aria-label="Delete routine" onClick={remove}>
+            <button type="button" className="btn btn-ghost btn-icon text-danger" aria-label={t("library.routine.deleteLabel")} onClick={remove}>
               <Trash size={20} />
             </button>
           )
         }
       />
-      <input className="input text-lg font-semibold" placeholder="Name, e.g. Upper A" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} aria-label="Routine name" />
+      <input className="input text-lg font-semibold" placeholder={t("library.routine.namePlaceholder")} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} aria-label={t("library.routine.name")} />
       <div className="mt-4 space-y-3">
         {items.map((it, i) => (
           <div key={`${it.exercise_id}-${i}`} className="card p-4">
             <div className="flex items-center gap-2">
-              <p className="min-w-0 flex-1 truncate font-semibold">{lib?.byId.get(it.exercise_id)?.name ?? "Exercise"}</p>
-              <button type="button" className="btn btn-ghost btn-icon btn-sm" aria-label="Move up" onClick={() => move(i, -1)}>
+              <p className="min-w-0 flex-1 truncate font-semibold">{lib?.byId.get(it.exercise_id)?.name ?? t("library.exercise.fallback")}</p>
+              <button type="button" className="btn btn-ghost btn-icon btn-sm" aria-label={t("library.routine.moveUp")} onClick={() => move(i, -1)}>
                 <ArrowUp size={16} />
               </button>
-              <button type="button" className="btn btn-ghost btn-icon btn-sm" aria-label="Move down" onClick={() => move(i, 1)}>
+              <button type="button" className="btn btn-ghost btn-icon btn-sm" aria-label={t("library.routine.moveDown")} onClick={() => move(i, 1)}>
                 <ArrowDown size={16} />
               </button>
-              <button type="button" className="btn btn-ghost btn-icon btn-sm text-dim" aria-label="Remove" onClick={() => setItems(items.filter((_, j) => j !== i))}>
+              <button type="button" className="btn btn-ghost btn-icon btn-sm text-dim" aria-label={t("library.routine.remove")} onClick={() => setItems(items.filter((_, j) => j !== i))}>
                 <X size={16} />
               </button>
             </div>
             <div className="mt-3 grid grid-cols-4 gap-2">
               {(
                 [
-                  ["Sets", "sets"],
-                  ["Min reps", "reps_min"],
-                  ["Max reps", "reps_max"],
-                  ["RPE", "target_rpe"],
-                ] as const
+                  ["library.routine.sets", "sets"],
+                  ["library.routine.repsMin", "reps_min"],
+                  ["library.routine.repsMax", "reps_max"],
+                  ["library.routine.rpe", "target_rpe"],
+                ] as const satisfies readonly (readonly [MessageKey, string])[]
               ).map(([label, key]) => (
                 <label key={key} className="text-xs text-dim">
-                  {label}
+                  {t(label)}
                   <input
                     className="set-input num mt-1"
                     inputMode="numeric"
@@ -122,11 +123,11 @@ export default function RoutineEditor() {
             <div className="mt-2 grid grid-cols-4 gap-2">
               {lib?.byId.get(it.exercise_id)?.load_type === "weight" && (
                 <label className="text-xs text-dim">
-                  Start ({unit})
+                  {t("library.routine.startWeight", { unit })}
                   <input
                     className="set-input num mt-1"
                     inputMode="decimal"
-                    placeholder="Optional"
+                    placeholder={t("library.routine.optional")}
                     // Uncontrolled: typing "2.5" must not be re-rounded through kg mid-keystroke.
                     defaultValue={it.weight_kg != null ? fmtWeight(it.weight_kg, unit, false) : ""}
                     onChange={(e) => {
@@ -138,7 +139,7 @@ export default function RoutineEditor() {
               )}
               {lib?.byId.get(it.exercise_id)?.load_type === "weight" && (
                 <label className="text-xs text-dim">
-                  Step ({unit})
+                  {t("library.routine.step", { unit })}
                   <input
                     className="set-input num mt-1"
                     inputMode="decimal"
@@ -152,7 +153,7 @@ export default function RoutineEditor() {
                 </label>
               )}
               <label className="col-span-2 text-xs text-dim">
-                Rest (seconds)
+                {t("library.routine.rest")}
                 <input
                   className="set-input num mt-1"
                   inputMode="numeric"
@@ -167,25 +168,25 @@ export default function RoutineEditor() {
             </div>
             <input
               className="input mt-2 text-sm"
-              placeholder="Note, e.g. pause at the bottom"
+              placeholder={t("library.routine.notePlaceholder")}
               maxLength={140}
               value={it.note ?? ""}
               onChange={(e) => patchItem(i, { note: e.target.value || null })}
-              aria-label={`Note for ${lib?.byId.get(it.exercise_id)?.name ?? "exercise"}`}
+              aria-label={t("library.routine.noteFor", { name: lib?.byId.get(it.exercise_id)?.name ?? t("library.routine.exerciseLower") })}
             />
           </div>
         ))}
       </div>
       <button type="button" className="btn btn-secondary mt-4 w-full" onClick={() => setPicker(true)}>
-        <Plus size={18} /> Add exercise
+        <Plus size={18} /> {t("library.routine.addExercise")}
       </button>
-      <textarea className="input mt-4" placeholder="Notes" value={notes} maxLength={500} onChange={(e) => setNotes(e.target.value)} aria-label="Notes" />
+      <textarea className="input mt-4" placeholder={t("library.routine.notes")} value={notes} maxLength={500} onChange={(e) => setNotes(e.target.value)} aria-label={t("library.routine.notes")} />
       <div className="mt-6 flex gap-3">
         <button type="button" className="btn btn-secondary flex-1" disabled={busy || !items.length} onClick={() => void save()}>
-          Save
+          {t("library.routine.save")}
         </button>
         <button type="button" className="btn btn-primary flex-1" disabled={busy || !items.length} onClick={() => void save(true)}>
-          <Play size={16} weight="fill" /> Save and start
+          <Play size={16} weight="fill" /> {t("library.routine.saveAndStart")}
         </button>
       </div>
       <ExercisePicker

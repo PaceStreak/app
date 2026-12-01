@@ -6,20 +6,26 @@ import { api } from "../../lib/api";
 import { fmtMonthDay } from "../../lib/dates";
 import type { Achievement } from "../../lib/types";
 import { compact } from "../../lib/units";
+import { t, type MessageKey } from "../../lib/i18n";
 
 const TIERS = ["bronze", "silver", "gold"] as const;
-const CATEGORY: Record<string, string> = {
-  milestone: "Milestones",
-  consistency: "Consistency",
-  collection: "Breadth",
-  volume: "Lifetime",
-  pr: "Records",
-  social: "Together",
-  hidden: "Hidden",
+const TIER_LABEL: Record<(typeof TIERS)[number], MessageKey> = {
+  bronze: "progress.achievements.tier.bronze",
+  silver: "progress.achievements.tier.silver",
+  gold: "progress.achievements.tier.gold",
+};
+const CATEGORY: Record<string, MessageKey> = {
+  milestone: "progress.achievements.cat.milestone",
+  consistency: "progress.achievements.cat.consistency",
+  collection: "progress.achievements.cat.collection",
+  volume: "progress.achievements.cat.volume",
+  pr: "progress.achievements.cat.pr",
+  social: "progress.achievements.cat.social",
+  hidden: "progress.achievements.cat.hidden",
 };
 
 export default function Achievements() {
-  const q = useQuery({ queryKey: ["achievements"], queryFn: () => api<{ achievements: Achievement[]; unlocked_count: number }>("/me/achievements") });
+  const q = useQuery({ queryKey: ["achievements"], queryFn: () => { return api<{ achievements: Achievement[]; unlocked_count: number }>("/me/achievements"); } });
   const [filter, setFilter] = useState<"all" | "earned" | "next">("all");
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   const list = q.data?.achievements ?? [];
@@ -33,8 +39,8 @@ export default function Achievements() {
 
   return (
     <div>
-      <PageHeader title="Achievements" back="/progress" subtitle={q.data ? `${q.data.unlocked_count} earned` : undefined} />
-      <Segmented label="Show" value={filter} onChange={setFilter} options={[{ value: "all", label: "All" }, { value: "earned", label: "Earned" }, { value: "next", label: "In progress" }]} />
+      <PageHeader title={t("progress.achievements.title")} back="/progress" subtitle={q.data ? t("progress.achievements.earnedCount", { count: q.data.unlocked_count }) : undefined} />
+      <Segmented label={t("progress.achievements.show")} value={filter} onChange={setFilter} options={[{ value: "all", label: t("progress.achievements.filter.all") }, { value: "earned", label: t("progress.achievements.filter.earned") }, { value: "next", label: t("progress.achievements.filter.next") }]} />
       {!q.data ? (
         <div className="mt-6">
           <Loading rows={4} />
@@ -42,13 +48,13 @@ export default function Achievements() {
       ) : groups.length === 0 ? (
         <Empty
           icon={<Medal size={26} />}
-          title={filter === "earned" ? "Nothing earned yet" : "Nothing here"}
-          body={filter === "earned" ? "Badges reward showing up. Keep your first week and the first one lands." : "Switch the filter to see every badge."}
+          title={filter === "earned" ? t("progress.achievements.emptyEarned.title") : t("progress.achievements.empty.title")}
+          body={filter === "earned" ? t("progress.achievements.emptyEarned.body") : t("progress.achievements.empty.body")}
         />
       ) : (
         groups.map(([cat, items]) => (
           <section key={cat} className="mt-8">
-            <h2 className="mb-3 font-semibold">{CATEGORY[cat]}</h2>
+            <h2 className="mb-3 font-semibold">{t(CATEGORY[cat])}</h2>
             <div className="grid gap-3 sm:grid-cols-2">
               {items.map((a) => (
                 <Badge key={a.id} a={a} />
@@ -62,7 +68,7 @@ export default function Achievements() {
 }
 
 function Badge({ a }: { a: Achievement }) {
-  const earnedTiers = TIERS.filter((t) => a.unlocked[t]);
+  const earnedTiers = TIERS.filter((tier) => a.unlocked[tier]);
   const earned = a.tiered ? earnedTiers.length > 0 : Boolean(a.unlocked.single);
   const top = earnedTiers[earnedTiers.length - 1];
   const date = a.tiered ? (top ? a.unlocked[top] : null) : a.unlocked.single;
@@ -81,27 +87,27 @@ function Badge({ a }: { a: Achievement }) {
         </div>
       </div>
       {a.tiered && !a.secret && (
-        <div className="mt-3 flex gap-1.5" aria-label={`Tiers earned: ${earnedTiers.join(", ") || "none"}`}>
-          {TIERS.map((t, i) => (
-            <span key={t} className={`chip h-6 px-2 text-xs ${a.unlocked[t] ? "chip-accent" : ""}`}>
-              {t} · {compact(a.thresholds[i])}
+        <div className="mt-3 flex gap-1.5" aria-label={t("progress.achievements.tiersEarned", { tiers: earnedTiers.map((tier) => t(TIER_LABEL[tier])).join(", ") || t("progress.achievements.tiersNone") })}>
+          {TIERS.map((tier, i) => (
+            <span key={tier} className={`chip h-6 px-2 text-xs ${a.unlocked[tier] ? "chip-accent" : ""}`}>
+              {t(TIER_LABEL[tier])} · {compact(a.thresholds[i])}
             </span>
           ))}
         </div>
       )}
       {!a.secret && a.progress?.next != null && (
         <div className="mt-3">
-          <div className="h-1.5 rounded-full bg-surface-3" role="progressbar" aria-valuemin={0} aria-valuemax={a.progress.next} aria-valuenow={a.progress.value} aria-label={`${a.title} progress`}>
+          <div className="h-1.5 rounded-full bg-surface-3" role="progressbar" aria-valuemin={0} aria-valuemax={a.progress.next} aria-valuenow={a.progress.value} aria-label={t("progress.achievements.progressLabel", { title: a.title })}>
             <div className="h-full rounded-full bg-[var(--chart)]" style={{ width: `${pct}%` }} />
           </div>
           <p className="num mt-1.5 text-xs text-dim">
-            {compact(a.progress.value)} of {compact(a.progress.next)} {a.unit}
+            {t("progress.achievements.progress", { value: compact(a.progress.value), next: compact(a.progress.next), unit: a.unit })}
           </p>
         </div>
       )}
       <p className="mt-3 text-xs text-dim">
-        {date ? `Earned ${fmtMonthDay(date)} · ` : ""}
-        {rarity != null ? `${rarity}% of people have this` : ""}
+        {date ? t("progress.achievements.earnedOn", { date: fmtMonthDay(date) }) : ""}
+        {rarity != null ? t("progress.achievements.rarity", { pct: String(rarity) }) : ""}
       </p>
     </article>
   );
