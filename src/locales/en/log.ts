@@ -633,6 +633,8 @@ export default {
   "log.sheet.logged": "Logged",
   "log.sheet.offline": "Saved on this phone. It'll sync when you're back online.",
   "log.sheet.badTime": "Pick a date and time that isn't in the future.",
+  "log.save.failed": "Couldn't save this session on this device. Its storage may be full or turned off in this browser.",
+  "log.delete.failed": "Couldn't delete this session on this device. Its storage may be full or turned off in this browser.",
   "log.sheet.back": "Pick a different activity",
   "log.sheet.track": "Track sets as you go",
   "log.sheet.trackBody": "Or just save below - a session counts either way.",

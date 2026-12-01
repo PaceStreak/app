@@ -1,7 +1,7 @@
 import { QueryClient, useQuery, type QueryKey } from "@tanstack/react-query";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { ApiError, api } from "./api";
-import { allWorkouts, kvGet, kvSet, onWorkoutsChanged } from "./db";
+import { allWorkouts, getWorkout, kvGet, kvSet, onWorkoutsChanged } from "./db";
 import { subscribeSync, type SyncState } from "./sync";
 import type { Exercise, Gear, Gym, Habit, HabitTemplate, Library, Routine, Stats, Workout } from "./types";
 
@@ -150,20 +150,94 @@ export function useRoutines() {
   return useCachedQuery<Routine[]>(["routines"], "/routines");
 }
 
-/** Every workout on this device, live: re-reads after any local or synced change. */
-export function useWorkouts(): Workout[] | null {
+/**
+ * Every workout from the server, for a browser that won't open the
+ * on-device store (storage disabled, some private modes, a broken profile).
+ * The same feed the sync pulls, kept in memory for 30 seconds so the screens
+ * that each read the list share one fetch.
+ */
+function serverWorkouts(): Promise<Workout[]> {
+  return queryClient.fetchQuery({
+    queryKey: ["workouts-server"],
+    staleTime: 30_000,
+    retry: false,
+    queryFn: async () => {
+      const rows = new Map<string, Workout>();
+      let cursor = 0;
+      for (let page = 0; page < 50; page++) {
+        const res = await api<{ workouts: Workout[]; cursor: number; more: boolean }>(`/workouts/changes?since=${cursor}`);
+        for (const w of res.workouts) {
+          if (w.deleted_at) rows.delete(w.id);
+          else rows.set(w.id, { ...w, _pending: false });
+        }
+        cursor = res.cursor;
+        if (!res.more) break;
+      }
+      return [...rows.values()].sort((a, b) => (a.started_at < b.started_at ? 1 : -1));
+    },
+  });
+}
+
+/** Every workout to show: this device's, or the server's when there is no device store. */
+export async function readWorkouts(): Promise<Workout[]> {
+  try {
+    return await allWorkouts();
+  } catch {
+    return serverWorkouts();
+  }
+}
+
+/** One workout, the same way. Undefined when it doesn't exist (or isn't this person's). */
+export async function readWorkout(id: string): Promise<Workout | undefined> {
+  try {
+    return await getWorkout(id);
+  } catch {
+    try {
+      return { ...(await api<Workout>(`/workouts/${id}`)), _pending: false };
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) return undefined;
+      throw err;
+    }
+  }
+}
+
+/**
+ * Every workout, live: re-reads after any local or synced change. Null while
+ * loading. With neither a device store nor a connection there is nothing to
+ * read: `error` says so and the rows are empty, so no screen waits forever.
+ */
+export function useWorkoutList(): { rows: Workout[] | null; error: unknown; retry: () => void } {
   const [rows, setRows] = useState<Workout[] | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let alive = true;
-    const load = () => void allWorkouts().then((w) => alive && setRows(w));
+    const load = () =>
+      void readWorkouts().then(
+        (w) => {
+          if (!alive) return;
+          setRows(w);
+          setError(null);
+        },
+        (err: unknown) => {
+          if (!alive) return;
+          setRows((prev) => prev ?? []);
+          setError(err);
+        },
+      );
     load();
     const off = onWorkoutsChanged(load);
     return () => {
       alive = false;
       off();
     };
-  }, []);
-  return rows;
+  }, [attempt]);
+  return { rows, error, retry: () => setAttempt((n) => n + 1) };
+}
+
+/** Every workout, live. Null while loading; empty when they can't be read at all. */
+export function useWorkouts(): Workout[] | null {
+  return useWorkoutList().rows;
 }
 
 let syncState: SyncState = { pending: 0, syncing: false, lastError: null, lastSyncedAt: null, failed: [] };
