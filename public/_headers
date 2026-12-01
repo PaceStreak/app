@@ -2,6 +2,9 @@
 # CSP then blocks (a console error on every page). /assets/* and /sw.js
 # replace it below.
 /*
+  # HTTPS only for a year once seen; no includeSubDomains or preload, so no other
+  # host under pacestreak.com is bound by it.
+  Strict-Transport-Security: max-age=31536000
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
