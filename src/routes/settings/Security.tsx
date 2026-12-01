@@ -224,8 +224,12 @@ export function Security() {
 
   const revoke = async (s: SessionRow) => {
     if (s.current) return void signOut();
-    await api(`/auth/sessions/${s.id}`, { method: "DELETE" });
-    void sessions.refetch();
+    try {
+      await api(`/auth/sessions/${s.id}`, { method: "DELETE" });
+      void sessions.refetch();
+    } catch (err) {
+      toast.error(errorText(err));
+    }
   };
 
   const everywhere = async () => {

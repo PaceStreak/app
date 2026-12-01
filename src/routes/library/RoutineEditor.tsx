@@ -64,9 +64,13 @@ export default function RoutineEditor() {
 
   const remove = async () => {
     if (!(await ask({ title: t("library.routine.delete.title"), body: t("library.routine.delete.body"), confirm: t("library.routine.delete.confirm"), danger: true }))) return;
-    await api(`/routines/${id}`, { method: "DELETE" });
-    await queryClient.invalidateQueries({ queryKey: ["routines"] });
-    navigate("/routines", { replace: true });
+    try {
+      await api(`/routines/${id}`, { method: "DELETE" });
+      await queryClient.invalidateQueries({ queryKey: ["routines"] });
+      navigate("/routines", { replace: true });
+    } catch (err) {
+      toast.error(errorText(err));
+    }
   };
 
   const num = (v: string) => (v === "" ? null : Number(v.replace(/\D/g, "")));

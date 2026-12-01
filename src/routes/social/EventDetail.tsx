@@ -47,14 +47,22 @@ export default function EventDetail() {
 
   const removeComment = async (c: CommentRow) => {
     if (!(await ask({ title: t("social.comment.deleteTitle"), confirm: t("social.comment.delete"), danger: true }))) return;
-    await api(`/comments/${c.id}`, { method: "DELETE" });
-    await comments.refetch();
+    try {
+      await api(`/comments/${c.id}`, { method: "DELETE" });
+      await comments.refetch();
+    } catch (err) {
+      toast.error(errorText(err));
+    }
   };
 
   const removeEvent = async () => {
     if (!(await ask({ title: t("social.post.removeTitle"), body: t("social.post.removeBody"), confirm: t("social.post.remove"), danger: true }))) return;
-    await api(`/events/${id}`, { method: "DELETE" });
-    navigate("/feed", { replace: true });
+    try {
+      await api(`/events/${id}`, { method: "DELETE" });
+      navigate("/feed", { replace: true });
+    } catch (err) {
+      toast.error(errorText(err));
+    }
   };
 
   if (event.isError) return <ErrorState error={event.error} onRetry={() => void event.refetch()} />;

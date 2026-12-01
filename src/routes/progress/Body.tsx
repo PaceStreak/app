@@ -93,8 +93,12 @@ export default function Body() {
   };
 
   const removeWeighIn = async (id: string) => {
-    await sendOrQueue(`/weigh-ins/${id}`, "DELETE");
-    await queryClient.invalidateQueries({ queryKey: ["weigh-ins"] });
+    try {
+      await sendOrQueue(`/weigh-ins/${id}`, "DELETE");
+      await queryClient.invalidateQueries({ queryKey: ["weigh-ins"] });
+    } catch (err) {
+      toast.error(errorText(err));
+    }
   };
 
   const save = async () => {
@@ -120,8 +124,12 @@ export default function Body() {
   };
 
   const remove = async (date: string) => {
-    await sendOrQueue(`/body-metrics/${date}`, "DELETE");
-    await queryClient.invalidateQueries({ queryKey: ["body"] });
+    try {
+      await sendOrQueue(`/body-metrics/${date}`, "DELETE");
+      await queryClient.invalidateQueries({ queryKey: ["body"] });
+    } catch (err) {
+      toast.error(errorText(err));
+    }
   };
 
   const tz = me.profile.timezone;
@@ -421,8 +429,12 @@ function GoalCard({ goal, loading, series, today, unit }: { goal: WeightGoal | n
     }
   };
   const clear = async () => {
-    await api("/weight-goal", { method: "DELETE" });
-    await queryClient.invalidateQueries({ queryKey: ["weight-goal"] });
+    try {
+      await api("/weight-goal", { method: "DELETE" });
+      await queryClient.invalidateQueries({ queryKey: ["weight-goal"] });
+    } catch (err) {
+      toast.error(errorText(err));
+    }
   };
 
   if (loading) return <Loading rows={1} />;
