@@ -2,7 +2,7 @@
 // own timezone (the API computes local_date the same way), and are only ever
 // turned into Date objects at noon UTC to dodge DST edges.
 
-import { getLocale } from "./i18n";
+import { getLocale, t } from "./i18n";
 
 const DAY = 86_400_000;
 
@@ -133,21 +133,33 @@ export function fmtProjected(iso: string, today: string): string {
 /** "Today", "Yesterday", "Tuesday", or "Mar 4" for older. */
 export function relativeDay(iso: string, today: string): string {
   const diff = daysBetween(iso, today);
-  if (diff === 0) return "Today";
-  if (diff === 1) return "Yesterday";
+  if (diff === 0) return t("dates.today");
+  if (diff === 1) return t("dates.yesterday");
   if (diff > 1 && diff < 7) return fullDay.format(parseDay(iso)).split(",")[0];
   return fmtMonthDay(iso);
 }
 
-export function timeAgo(isoInstant: string): string {
+type Elapsed = { unit: "now" } | { unit: "m" | "h" | "d"; n: number } | { unit: "date"; date: string };
+
+function elapsed(isoInstant: string): Elapsed {
   const sec = (Date.now() - new Date(isoInstant).getTime()) / 1000;
-  if (sec < 60) return "just now";
-  if (sec < 3600) return `${Math.floor(sec / 60)}m`;
-  if (sec < 86400) return `${Math.floor(sec / 3600)}h`;
-  if (sec < 604800) return `${Math.floor(sec / 86400)}d`;
+  if (sec < 60) return { unit: "now" };
+  if (sec < 3600) return { unit: "m", n: Math.floor(sec / 60) };
+  if (sec < 86400) return { unit: "h", n: Math.floor(sec / 3600) };
+  if (sec < 604800) return { unit: "d", n: Math.floor(sec / 86400) };
   // The day it was where the reader is, not in UTC: 20:00Z is already
   // tomorrow in India.
-  return fmtMonthDay(localDateOf(new Date(isoInstant)));
+  return { unit: "date", date: fmtMonthDay(localDateOf(new Date(isoInstant))) };
+}
+
+const SHORT = { m: "dates.minutesShort", h: "dates.hoursShort", d: "dates.daysShort" } as const;
+
+/** Compact labels: "just now", "5m", "3h", "2d", or "12 Sept" after a week. */
+export function timeAgo(isoInstant: string): string {
+  const e = elapsed(isoInstant);
+  if (e.unit === "now") return t("dates.justNow");
+  if (e.unit === "date") return e.date;
+  return t(SHORT[e.unit], { n: String(e.n) });
 }
 
 /**
@@ -156,9 +168,10 @@ export function timeAgo(isoInstant: string): string {
  * produced "just now ago" and "12 Sept ago".
  */
 export function ago(isoInstant: string): string {
-  const short = timeAgo(isoInstant);
-  if (short === "just now") return short;
-  return /^\d+[mhd]$/.test(short) ? `${short} ago` : `on ${short}`;
+  const e = elapsed(isoInstant);
+  if (e.unit === "now") return t("dates.justNow");
+  if (e.unit === "date") return t("dates.on", { date: e.date });
+  return t("dates.ago", { time: t(SHORT[e.unit], { n: String(e.n) }) });
 }
 
 export function timeOfDay(isoInstant: string): string {

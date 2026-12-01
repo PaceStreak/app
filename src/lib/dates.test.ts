@@ -68,3 +68,20 @@ describe("currentDay", () => {
     expect(currentDay(undefined, "UTC")).toBe("2026-11-29");
   });
 });
+
+describe("relative times", () => {
+  it("read the same in labels and in sentences, from the catalog", async () => {
+    const { ago, relativeDay, timeAgo } = await import("./dates");
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-01T12:00:00Z"));
+    const before = (sec: number) => new Date(Date.now() - sec * 1000).toISOString();
+    expect([timeAgo(before(30)), ago(before(30))]).toEqual(["just now", "just now"]);
+    expect([timeAgo(before(5 * 60)), ago(before(5 * 60))]).toEqual(["5m", "5m ago"]);
+    expect([timeAgo(before(3 * 3600)), ago(before(3 * 3600))]).toEqual(["3h", "3h ago"]);
+    expect([timeAgo(before(2 * 86400)), ago(before(2 * 86400))]).toEqual(["2d", "2d ago"]);
+    expect(ago(before(10 * 86400))).toMatch(/^on \S/);
+    expect(relativeDay("2026-12-01", "2026-12-01")).toBe("Today");
+    expect(relativeDay("2026-11-30", "2026-12-01")).toBe("Yesterday");
+    vi.useRealTimers();
+  });
+});

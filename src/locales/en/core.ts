@@ -158,4 +158,12 @@ export default {
   "app.passkey.notCreated": "No passkey was created",
   "app.passkey.notChosen": "No passkey was chosen",
   "shell.splash": "Loading PaceStreak",
+  "dates.today": "Today",
+  "dates.yesterday": "Yesterday",
+  "dates.justNow": "just now",
+  "dates.minutesShort": "{n}m",
+  "dates.hoursShort": "{n}h",
+  "dates.daysShort": "{n}d",
+  "dates.ago": "{time} ago",
+  "dates.on": "on {date}",
 } satisfies Record<string, Message>;
