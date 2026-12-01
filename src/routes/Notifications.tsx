@@ -5,6 +5,7 @@ import { Bell, Checks, Gear } from "../components/phosphor";
 import { Avatar, Empty, ErrorState, Loading, PageHeader } from "../components/ui";
 import { api } from "../lib/api";
 import { timeAgo } from "../lib/dates";
+import { t } from "../lib/i18n";
 import { queryClient } from "../lib/queries";
 import type { Notification } from "../lib/types";
 
@@ -13,7 +14,7 @@ export default function Notifications() {
   const q = useInfiniteQuery({
     queryKey: ["notifications"],
     initialPageParam: null as string | null,
-    queryFn: ({ pageParam }) => api<{ items: Notification[]; next: string | null }>(`/notifications${pageParam ? `?before=${encodeURIComponent(pageParam)}` : ""}`),
+    queryFn: ({ pageParam }) => { return api<{ items: Notification[]; next: string | null }>(`/notifications${pageParam ? `?before=${encodeURIComponent(pageParam)}` : ""}`); },
     getNextPageParam: (l) => l.next,
   });
   const items = q.data?.pages.flatMap((p) => p.items) ?? [];
@@ -22,24 +23,24 @@ export default function Notifications() {
   // Opening the inbox reads it; the bell and the app badge clear.
   useEffect(() => {
     if (!unread) return;
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       void api("/notifications/read", { body: {} }).then(() => queryClient.invalidateQueries({ queryKey: ["unread"] }));
     }, 1200);
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
   }, [unread]);
 
   return (
     <div>
       <PageHeader
-        title="Notifications"
+        title={t("nav.notifications")}
         action={
           <div className="flex">
             {unread > 0 && (
-              <button type="button" className="btn btn-ghost btn-icon" aria-label="Mark all read" onClick={() => void api("/notifications/read", { body: {} }).then(() => q.refetch())}>
+              <button type="button" className="btn btn-ghost btn-icon" aria-label={t("notifications.markRead")} onClick={() => void api("/notifications/read", { body: {} }).then(() => q.refetch())}>
                 <Checks size={20} />
               </button>
             )}
-            <Link to="/settings/notifications" className="btn btn-ghost btn-icon" aria-label="Notification settings">
+            <Link to="/settings/notifications" className="btn btn-ghost btn-icon" aria-label={t("notifications.settings")}>
               <Gear size={20} />
             </Link>
           </div>
@@ -50,7 +51,7 @@ export default function Notifications() {
       ) : q.isLoading ? (
         <Loading />
       ) : items.length === 0 ? (
-        <Empty icon={<Bell size={26} />} title="Nothing yet" body="Follows, kudos, records and streak nudges land here." />
+        <Empty icon={<Bell size={26} />} title={t("notifications.emptyTitle")} body={t("notifications.emptyBody")} />
       ) : (
         <ul className="card divide-y divide-line overflow-hidden">
           {items.map((n) => (
@@ -68,7 +69,7 @@ export default function Notifications() {
                   {n.body && <span className="mt-0.5 line-clamp-2 block text-sm whitespace-pre-line text-muted">{n.body}</span>}
                 </span>
                 <span className="shrink-0 text-xs text-dim">{timeAgo(n.created_at)}</span>
-                {!n.read && <span className="mt-2 size-2 shrink-0 rounded-full bg-flame" aria-label="Unread" />}
+                {!n.read && <span className="mt-2 size-2 shrink-0 rounded-full bg-flame" aria-label={t("notifications.unread")} />}
               </button>
             </li>
           ))}
@@ -76,7 +77,7 @@ export default function Notifications() {
       )}
       {q.hasNextPage && (
         <button type="button" className="btn btn-secondary mt-4 w-full" onClick={() => void q.fetchNextPage()}>
-          Older
+          {t("social.older")}
         </button>
       )}
     </div>

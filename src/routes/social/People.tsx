@@ -6,6 +6,7 @@ import { FollowButton, PersonRow } from "../../components/social";
 import { toast } from "../../components/toast";
 import { PageHeader, Section, Segmented } from "../../components/ui";
 import { api, errorText } from "../../lib/api";
+import { t } from "../../lib/i18n";
 import { useSession } from "../../lib/session";
 import type { Person } from "../../lib/types";
 import { SocialGate } from "./SocialNav";
@@ -19,13 +20,13 @@ export default function People() {
   const [q, setQ] = useState("");
   const [term, setTerm] = useState("");
   useEffect(() => {
-    const t = setTimeout(() => setTerm(q.trim()), 250);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setTerm(q.trim()), 250);
+    return () => clearTimeout(timer);
   }, [q]);
 
-  const search = useQuery({ queryKey: ["people-search", term], queryFn: () => api<Person[]>(`/people/search?q=${encodeURIComponent(term)}`), enabled: term.length > 0 });
-  const suggested = useQuery({ queryKey: ["people-suggested"], queryFn: () => api<Person[]>("/people/suggested") });
-  const requests = useQuery({ queryKey: ["follow-requests"], queryFn: () => api<(Person & { request_id: string })[]>("/me/follow-requests") });
+  const search = useQuery({ queryKey: ["people-search", term], queryFn: () => { return api<Person[]>(`/people/search?q=${encodeURIComponent(term)}`); }, enabled: term.length > 0 });
+  const suggested = useQuery({ queryKey: ["people-suggested"], queryFn: () => { return api<Person[]>("/people/suggested"); } });
+  const requests = useQuery({ queryKey: ["follow-requests"], queryFn: () => { return api<(Person & { request_id: string })[]>("/me/follow-requests"); } });
 
   const answer = async (id: string, decision: "accept" | "decline") => {
     try {
@@ -47,35 +48,35 @@ export default function People() {
 
   return (
     <div>
-      <PageHeader title="People" back="/feed" />
+      <PageHeader title={t("social.people.title")} back="/feed" />
       <SocialGate>
         <Segmented
-          label="View"
+          label={t("social.people.view")}
           value={tab}
-          onChange={(t) => setParams(t === "find" ? {} : { tab: t })}
+          onChange={(v) => setParams(v === "find" ? {} : { tab: v })}
           options={[
-            { value: "find", label: "Find" },
-            { value: "requests", label: `Requests${requests.data?.length ? ` (${requests.data.length})` : ""}` },
+            { value: "find", label: t("social.people.find") },
+            { value: "requests", label: requests.data?.length ? t("social.people.requestsCount", { count: String(requests.data.length) }) : t("social.people.requests") },
           ]}
         />
         {tab === "find" ? (
           <>
             <div className="relative mt-4">
               <MagnifyingGlass size={18} className="absolute top-1/2 left-4 -translate-y-1/2 text-dim" />
-              <input className="input pl-11" placeholder="Start of a handle or name" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search people" autoCapitalize="none" />
+              <input className="input pl-11" placeholder={t("social.people.placeholder")} value={q} onChange={(e) => setQ(e.target.value)} aria-label={t("social.people.search")} autoCapitalize="none" />
             </div>
             {term ? (
-              <Section title="Results">{search.data?.length === 0 ? <p className="text-muted">Nobody whose handle or name starts with that, or their account is private.</p> : list(search.data)}</Section>
+              <Section title={t("social.people.results")}>{search.data?.length === 0 ? <p className="text-muted">{t("social.people.noResults")}</p> : list(search.data)}</Section>
             ) : suggested.data && suggested.data.length > 0 ? (
-              <Section title="People you might know">{list(suggested.data)}</Section>
+              <Section title={t("social.people.suggested")}>{list(suggested.data)}</Section>
             ) : (
-              <p className="mt-6 text-[0.95rem] text-muted">Search for friends by the start of their handle or name. Private accounts never show up in search.</p>
+              <p className="mt-6 text-[0.95rem] text-muted">{t("social.people.intro")}</p>
             )}
           </>
         ) : (
           <Section>
             {requests.data?.length === 0 ? (
-              <p className="text-muted">No requests waiting.</p>
+              <p className="text-muted">{t("social.people.noRequests")}</p>
             ) : (
               <div className="card divide-y divide-line overflow-hidden">
                 {(requests.data ?? []).map((p) => (
@@ -85,10 +86,10 @@ export default function People() {
                     right={
                       <div className="flex gap-2">
                         <button type="button" className="btn btn-secondary btn-sm" onClick={() => void answer(p.request_id, "decline")}>
-                          Decline
+                          {t("social.people.decline")}
                         </button>
                         <button type="button" className="btn btn-primary btn-sm" onClick={() => void answer(p.request_id, "accept")}>
-                          Accept
+                          {t("social.people.accept")}
                         </button>
                       </div>
                     }

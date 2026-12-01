@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, errorText } from "../lib/api";
+import { t } from "../lib/i18n";
 import { HandsClapping } from "./phosphor";
 import { Sheet } from "./Sheet";
 import { toast } from "./toast";
@@ -13,15 +14,15 @@ export function EncourageButton({ handle, className = "btn btn-secondary btn-sm"
   const [open, setOpen] = useState(false);
   const presets = useQuery({
     queryKey: ["encouragement-presets"],
-    queryFn: () => api<{ id: string; text: string }[]>("/encouragement/presets"),
+    queryFn: () => { return api<{ id: string; text: string }[]>("/encouragement/presets"); },
     enabled: open,
     staleTime: Infinity,
   });
   const send = async (preset: string) => {
     try {
       const res = await api<{ sent: boolean }>(`/people/${handle}/encourage`, { body: { preset } });
-      if (res.sent) toast.success(`Sent to @${handle}`);
-      else toast(`You've already encouraged @${handle} today`);
+      if (res.sent) toast.success(t("social.encourage.sent", { handle }));
+      else toast(t("social.encourage.already", { handle }));
       setOpen(false);
     } catch (err) {
       toast.error(errorText(err));
@@ -30,9 +31,9 @@ export function EncourageButton({ handle, className = "btn btn-secondary btn-sm"
   return (
     <>
       <button type="button" className={className} onClick={() => setOpen(true)}>
-        <HandsClapping size={16} aria-hidden /> Encourage
+        <HandsClapping size={16} aria-hidden /> {t("social.encourage.button")}
       </button>
-      <Sheet open={open} onClose={() => setOpen(false)} title={`Encourage @${handle}`}>
+      <Sheet open={open} onClose={() => setOpen(false)} title={t("social.encourage.title", { handle })}>
         <ul className="space-y-2">
           {(presets.data ?? []).map((p) => (
             <li key={p.id}>
@@ -42,7 +43,7 @@ export function EncourageButton({ handle, className = "btn btn-secondary btn-sm"
             </li>
           ))}
         </ul>
-        <p className="field-hint">One a day to each person. They see who sent it.</p>
+        <p className="field-hint">{t("social.encourage.hint")}</p>
       </Sheet>
     </>
   );

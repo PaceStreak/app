@@ -6,19 +6,20 @@ import { Sheet } from "../../components/Sheet";
 import { toast } from "../../components/toast";
 import { Avatar, Empty, ErrorState, Loading, Segmented } from "../../components/ui";
 import { api, errorText } from "../../lib/api";
+import { t } from "../../lib/i18n";
 import { queryClient } from "../../lib/queries";
 import type { Group } from "../../lib/types";
 import { SocialGate, SocialHeader } from "./SocialNav";
 
 export default function Groups() {
-  const q = useQuery({ queryKey: ["groups"], queryFn: () => api<Group[]>("/groups") });
+  const q = useQuery({ queryKey: ["groups"], queryFn: () => { return api<Group[]>("/groups"); } });
   const [sheet, setSheet] = useState<"create" | "join" | null>(null);
   return (
     <div>
       <SocialHeader
-        title="Groups"
+        title={t("social.nav.groups")}
         action={
-          <button type="button" className="btn btn-ghost btn-icon" aria-label="New or join a group" onClick={() => setSheet("create")}>
+          <button type="button" className="btn btn-ghost btn-icon" aria-label={t("social.groups.add")} onClick={() => setSheet("create")}>
             <Plus size={22} />
           </button>
         }
@@ -31,12 +32,12 @@ export default function Groups() {
         ) : q.data.length === 0 ? (
           <Empty
             icon={<UsersThree size={26} />}
-            title="Train with your people"
-            body="A crew sees each other's weekly progress and streaks. A coaching group lets a coach follow the members who opt in."
+            title={t("social.groups.emptyTitle")}
+            body={t("social.groups.emptyBody")}
             action={
               <div className="flex gap-2">
-                <button type="button" className="btn btn-secondary" onClick={() => setSheet("join")}>Join with a code</button>
-                <button type="button" className="btn btn-primary" onClick={() => setSheet("create")}>Start a group</button>
+                <button type="button" className="btn btn-secondary" onClick={() => setSheet("join")}>{t("social.groups.joinCode")}</button>
+                <button type="button" className="btn btn-primary" onClick={() => setSheet("create")}>{t("social.groups.start")}</button>
               </div>
             }
           />
@@ -49,7 +50,7 @@ export default function Groups() {
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold">{g.name}</span>
                     <span className="block text-sm text-dim">
-                      {g.member_count} {g.member_count === 1 ? "member" : "members"} · {g.kind === "coaching" ? "Coaching" : "Crew"}
+                      {t("social.groups.members", { count: g.member_count })} · {g.kind === "coaching" ? t("social.groups.coaching") : t("social.groups.crew")}
                     </span>
                   </span>
                   <CaretRight size={16} className="text-dim" />
@@ -57,7 +58,7 @@ export default function Groups() {
               ))}
             </div>
             <button type="button" className="btn btn-secondary mt-4 w-full" onClick={() => setSheet("join")}>
-              Join with a code
+              {t("social.groups.joinCode")}
             </button>
           </>
         )}
@@ -94,35 +95,35 @@ function GroupSheet({ mode, onClose, onMode }: { mode: "create" | "join" | null;
     <Sheet
       open={mode !== null}
       onClose={onClose}
-      title={mode === "join" ? "Join a group" : "New group"}
+      title={mode === "join" ? t("social.groups.joinTitle") : t("social.groups.newTitle")}
       footer={
         <button type="button" className="btn btn-primary w-full" disabled={busy || (mode === "create" ? name.trim().length < 2 : code.trim().length < 4)} onClick={submit}>
-          {mode === "join" ? "Join" : "Create group"}
+          {mode === "join" ? t("social.groups.join") : t("social.groups.create")}
         </button>
       }
     >
-      <Segmented label="Create or join" value={mode ?? "create"} onChange={onMode} options={[{ value: "create", label: "Create" }, { value: "join", label: "Join" }]} />
+      <Segmented label={t("social.groups.createOrJoin")} value={mode ?? "create"} onChange={onMode} options={[{ value: "create", label: t("social.groups.createTab") }, { value: "join", label: t("social.groups.join") }]} />
       {mode === "join" ? (
         <div className="mt-5">
-          <label className="field-label" htmlFor="g-code">Invite code</label>
-          <input id="g-code" className="input num tracking-[0.2em] lowercase" value={code} onChange={(e) => setCode(e.target.value.toLowerCase().replace(/[^a-z0-9]/g, ""))} maxLength={16} autoCapitalize="none" placeholder="e.g. k3mdq8wt" />
-          <p className="field-hint">Ask whoever runs the group. There's no public directory, by design.</p>
+          <label className="field-label" htmlFor="g-code">{t("social.groups.code")}</label>
+          <input id="g-code" className="input num tracking-[0.2em] lowercase" value={code} onChange={(e) => setCode(e.target.value.toLowerCase().replace(/[^a-z0-9]/g, ""))} maxLength={16} autoCapitalize="none" placeholder={t("social.groups.codePlaceholder")} />
+          <p className="field-hint">{t("social.groups.codeHint")}</p>
         </div>
       ) : (
         <div className="mt-5 space-y-4">
           <div>
-            <label className="field-label" htmlFor="g-name">Name</label>
-            <input id="g-name" className="input" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="Tuesday run club" />
+            <label className="field-label" htmlFor="g-name">{t("social.groups.name")}</label>
+            <input id="g-name" className="input" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder={t("social.groups.namePlaceholder")} />
           </div>
           <div>
-            <label className="field-label" htmlFor="g-desc">Description (optional)</label>
+            <label className="field-label" htmlFor="g-desc">{t("social.groups.description")}</label>
             <textarea id="g-desc" className="input" value={description} maxLength={280} onChange={(e) => setDescription(e.target.value)} />
           </div>
           <div>
-            <p className="field-label">Kind</p>
-            <Segmented label="Kind" value={kind} onChange={setKind} options={[{ value: "crew", label: "Crew" }, { value: "coaching", label: "Coaching" }]} />
+            <p className="field-label">{t("social.groups.kind")}</p>
+            <Segmented label={t("social.groups.kind")} value={kind} onChange={setKind} options={[{ value: "crew", label: t("social.groups.crew") }, { value: "coaching", label: t("social.groups.coaching") }]} />
             <p className="field-hint">
-              {kind === "crew" ? "Everyone sees each other's weekly progress and streaks." : "You can see the training of members who choose to share it with you. Nobody else can."}
+              {kind === "crew" ? t("social.groups.crewHint") : t("social.groups.coachingHint")}
             </p>
           </div>
         </div>

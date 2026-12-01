@@ -4,6 +4,7 @@ import { UsersThree } from "../../components/phosphor";
 import { FeedCard } from "../../components/social";
 import { Empty, ErrorState, Loading } from "../../components/ui";
 import { api } from "../../lib/api";
+import { t } from "../../lib/i18n";
 import type { FeedEvent } from "../../lib/types";
 import { SocialGate, SocialHeader } from "./SocialNav";
 
@@ -11,13 +12,13 @@ export default function Feed() {
   const q = useInfiniteQuery({
     queryKey: ["feed"],
     initialPageParam: null as string | null,
-    queryFn: ({ pageParam }) => api<{ events: FeedEvent[]; next: string | null }>(`/feed${pageParam ? `?before=${encodeURIComponent(pageParam)}` : ""}`),
+    queryFn: ({ pageParam }) => { return api<{ events: FeedEvent[]; next: string | null }>(`/feed${pageParam ? `?before=${encodeURIComponent(pageParam)}` : ""}`); },
     getNextPageParam: (last) => last.next,
   });
   const events = q.data?.pages.flatMap((p) => p.events) ?? [];
   return (
     <div>
-      <SocialHeader title="Social" />
+      <SocialHeader title={t("nav.social")} />
       <SocialGate>
         {q.isError ? (
           <ErrorState error={q.error} onRetry={() => void q.refetch()} />
@@ -27,9 +28,9 @@ export default function Feed() {
           <>
             <Empty
               icon={<UsersThree size={26} />}
-              title="Training is better watched by friends"
-              body="Follow people you train with and their sessions, records and streaks show up here. Kudos only; no one-upping."
-              action={<Link to="/people" className="btn btn-primary">Find people</Link>}
+              title={t("social.feed.emptyTitle")}
+              body={t("social.feed.emptyBody")}
+              action={<Link to="/people" className="btn btn-primary">{t("social.findPeople")}</Link>}
             />
             <div className="space-y-3">
               {events.map((e) => (
@@ -44,7 +45,7 @@ export default function Feed() {
             ))}
             {q.hasNextPage && (
               <button type="button" className="btn btn-secondary w-full" disabled={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>
-                {q.isFetchingNextPage ? "Loading…" : "Older"}
+                {q.isFetchingNextPage ? t("social.loadingMore") : t("social.older")}
               </button>
             )}
           </div>
