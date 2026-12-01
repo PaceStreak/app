@@ -207,6 +207,40 @@ export async function settlePush(): Promise<void> {
   }
 }
 
+type BatchResult = { results: { id: string; ok: boolean; applied?: boolean; workout?: Workout; detail?: string; status?: number }[]; outcome: Outcome | null };
+
+/**
+ * Send ops to /workouts/batch. The API validates the whole request before
+ * looking at any op, so one write it can't accept (a value out of range)
+ * fails them all with a 422, and sent as is it would hold back every write
+ * queued after it, for good. On a 422 the batch is halved until that write
+ * is alone; it comes back as refused, to be parked with the reason like any
+ * other refusal, and the rest go.
+ */
+async function sendBatch(ops: OutboxOp[]): Promise<BatchResult> {
+  try {
+    return await api<BatchResult>("/workouts/batch", {
+      method: "POST",
+      signal: halt.signal,
+      body: {
+        ops: ops.map((o) => ({
+          op: o.op,
+          id: o.id,
+          client_updated_at: o.client_updated_at,
+          workout: o.op === "put" && o.workout ? strip(o.workout) : undefined,
+        })),
+      },
+    });
+  } catch (err) {
+    if (!(err instanceof ApiError && err.status === 422)) throw err;
+    if (ops.length === 1) return { results: [{ id: ops[0].id, ok: false, detail: err.message, status: 422 }], outcome: null };
+    const mid = Math.ceil(ops.length / 2);
+    const first = await sendBatch(ops.slice(0, mid));
+    const second = await sendBatch(ops.slice(mid));
+    return { results: [...first.results, ...second.results], outcome: second.outcome ?? first.outcome };
+  }
+}
+
 async function pushOnce(): Promise<void> {
   pushAgain = false;
   set({ syncing: true });
@@ -214,21 +248,7 @@ async function pushOnce(): Promise<void> {
     const d = await db();
     const ops = (await d.getAll("outbox")).filter((o) => !o.error).slice(0, 100);
     if (!ops.length) return;
-    const res = await api<{ results: { id: string; ok: boolean; applied?: boolean; workout?: Workout; detail?: string; status?: number }[]; outcome: Outcome | null }>(
-      "/workouts/batch",
-      {
-        method: "POST",
-        signal: halt.signal,
-        body: {
-          ops: ops.map((o) => ({
-            op: o.op,
-            id: o.id,
-            client_updated_at: o.client_updated_at,
-            workout: o.op === "put" && o.workout ? strip(o.workout) : undefined,
-          })),
-        },
-      },
-    );
+    const res = await sendBatch(ops);
     const byId = new Map(ops.map((o) => [o.id, o]));
     const tx = d.transaction(["workouts", "outbox"], "readwrite");
     for (const r of res.results) {

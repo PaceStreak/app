@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { amountToday, focusElapsed, isDone, moveItem, orderForToday, orderGroups, partOfDay, progressText, skillProjection, stepFor } from "./habits";
+import { amountToday, fitIcon, focusElapsed, isDone, moveItem, orderForToday, orderGroups, partOfDay, progressText, skillProjection, stepFor } from "./habits";
 import type { Habit } from "./types";
 
 const h = (over: Partial<Habit>) => ({ id: "x", kind: "check", daily_goal: null, unit: null, time_of_day: "anytime", position: 0, today: { amount: 0, done: false }, ...over }) as Habit;
@@ -89,5 +89,29 @@ describe("focusElapsed", () => {
   it("adds the running stretch to what was banked", () => {
     expect(focusElapsed({ startedAt: 1_000, banked: 60_000 }, 61_000)).toBe(120_000);
     expect(focusElapsed({ startedAt: null, banked: 60_000 }, 999_999)).toBe(60_000);
+  });
+});
+
+describe("the icon field", () => {
+  // The API allows 8 code points (habits/schemas.ts cpString(1, 8)); the
+  // input's maxLength counted UTF-16 units, so a family emoji (7 code points,
+  // 11 units) could not be entered and a longer paste was cut mid-sequence.
+  it("takes anything the API takes", () => {
+    for (const icon of ["✨", "👨‍👩‍👧‍👦", "🇮🇳", "🏳️‍🌈", "🛏️", "🇮🇳🇬🇧🇺🇸🇯🇵"]) expect(fitIcon(icon)).toBe(icon);
+  });
+
+  it("cuts only between whole emoji, within the API's 8 code points", () => {
+    expect(fitIcon("👨‍👩‍👧‍👦👨‍👩‍👧‍👦")).toBe("👨‍👩‍👧‍👦");
+    expect(fitIcon("🏃👨‍👩‍👧‍👦")).toBe("🏃👨‍👩‍👧‍👦");
+    expect(fitIcon("🇮🇳🇬🇧🇺🇸🇯🇵🇫🇷")).toBe("🇮🇳🇬🇧🇺🇸🇯🇵");
+    expect(fitIcon("abcdefghij")).toBe("abcdefgh");
+    for (const s of ["👨‍👩‍👧‍👦🏳️‍🌈", "a🏳️‍🌈🏳️‍🌈", "🛏️🛏️🛏️🛏️🛏️"]) {
+      const out = fitIcon(s);
+      expect(Array.from(out).length).toBeLessThanOrEqual(8);
+      expect(s.startsWith(out)).toBe(true);
+      const cut = s.slice(out.length);
+      // What was dropped starts a new grapheme, so nothing kept is half an emoji.
+      expect([...new Intl.Segmenter().segment(s)].some((g) => g.index === out.length) || cut === "").toBe(true);
+    }
   });
 });

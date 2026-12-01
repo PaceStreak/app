@@ -75,7 +75,12 @@ function Chooser({ onPick, onClose }: { onPick: (d: string) => void; onClose: ()
   const again = async () => {
     if (!last) return;
     onClose();
-    const copy = await repeatWorkout(last, today);
+    let copy: Workout;
+    try {
+      copy = await repeatWorkout(last, today);
+    } catch {
+      return void toast.error(t("log.save.failed"));
+    }
     toast.success(t("log.sheet.again"), { body: t("log.sheet.againBody"), action: { label: t("log.sheet.undo"), onClick: () => void deleteWorkout(copy.id) } });
   };
 
@@ -255,7 +260,15 @@ function Details({ discipline, when, prefill, onBack, onDone }: { discipline: st
         return v != null && v >= 30 && v <= 240 ? Math.round(v) : null;
       })(),
     };
-    const saved = await saveWorkout(workout);
+    let saved: Workout;
+    try {
+      saved = await saveWorkout(workout);
+    } catch {
+      // The device store refused it (full, or turned off): say so, and
+      // leave the sheet as it was so nothing typed is lost.
+      setSaving(false);
+      return void toast.error(t("log.save.failed"));
+    }
     haptic([12, 30, 18]);
     const week = localWeek([saved, ...(workouts ?? [])], null, today, me.profile.week_starts_on);
     toast.success(t("log.sheet.saved", { verb: d?.verb ?? t("log.sheet.logged"), count: week.count }), {

@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { api, errorText } from "../lib/api";
 import { weekdayNames } from "../lib/dates";
-import { TIMES } from "../lib/habits";
+import { fitIcon, TIMES } from "../lib/habits";
 import { queryClient, useHabitCatalog } from "../lib/queries";
 import type { Habit, HabitKind, HabitTemplate, TimeOfDay } from "../lib/types";
 import { MagnifyingGlass, Plus } from "./phosphor";
@@ -95,7 +95,7 @@ export function HabitFields({ draft, onChange, categories, editing }: { draft: H
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-[72px_1fr] gap-3">
-        <Field label={t("habits.form.icon")} value={draft.emoji} maxLength={8} onChange={(e) => set({ emoji: e.target.value })} />
+        <Field label={t("habits.form.icon")} value={draft.emoji} onChange={(e) => set({ emoji: fitIcon(e.target.value) })} />
         <Field label={t("habits.form.name")} value={draft.name} maxLength={60} placeholder={t("habits.form.namePlaceholder")} onChange={(e) => set({ name: e.target.value })} />
       </div>
       {!editing && (

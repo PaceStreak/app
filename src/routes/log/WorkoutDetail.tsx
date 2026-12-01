@@ -5,12 +5,12 @@ import { useConfirm } from "../../components/Confirm";
 import { DisciplineIcon } from "../../components/icons";
 import { ArrowsClockwise, CloudArrowUp, Fire, Lock, PencilSimple, Sneaker, Trash, Trophy, WarningCircle } from "../../components/phosphor";
 import { toast } from "../../components/toast";
-import { Banner, PageHeader } from "../../components/ui";
+import { Banner, ErrorState, PageHeader } from "../../components/ui";
 import { workoutTitle } from "../../components/WorkoutRow";
 import { api } from "../../lib/api";
 import { currentDay, fmtFullDay, timeOfDay } from "../../lib/dates";
-import { getWorkout, onWorkoutsChanged } from "../../lib/db";
-import { useGear, useLibrary, useStats, useWorkouts } from "../../lib/queries";
+import { onWorkoutsChanged } from "../../lib/db";
+import { readWorkout, useGear, useLibrary, useStats, useWorkouts } from "../../lib/queries";
 import { useMe } from "../../lib/session";
 import { deleteWorkout, discardFailed, repeatWorkout, saveWorkout } from "../../lib/sync";
 import { EFFORT, FEEL, exerciseOrder, localWeek, volumeKg } from "../../lib/training";
@@ -37,11 +37,27 @@ export default function WorkoutDetail() {
   const unit = me.profile.weight_unit;
   const dunit = me.profile.distance_unit;
 
+  const [error, setError] = useState<unknown>(null);
+  const [attempt, setAttempt] = useState(0);
+
   useEffect(() => {
-    const load = () => void getWorkout(id).then((x) => setW(x && !x.deleted_at ? x : null));
+    let alive = true;
+    const load = () =>
+      void readWorkout(id).then(
+        (x) => {
+          if (!alive) return;
+          setW(x && !x.deleted_at ? x : null);
+          setError(null);
+        },
+        (err: unknown) => alive && setError(err),
+      );
     load();
-    return onWorkoutsChanged(load);
-  }, [id]);
+    const off = onWorkoutsChanged(load);
+    return () => {
+      alive = false;
+      off();
+    };
+  }, [id, attempt]);
 
   const records = useQuery({
     queryKey: ["records"],
@@ -57,6 +73,7 @@ export default function WorkoutDetail() {
   const gear = w?.gear_id ? gearList.data?.find((g) => g.id === w.gear_id) : undefined;
 
   if (w === undefined) {
+    if (error) return <ErrorState error={error} onRetry={() => setAttempt((n) => n + 1)} />;
     return <div className="skeleton mt-6 h-64" />;
   }
   if (w === null)
@@ -78,7 +95,11 @@ export default function WorkoutDetail() {
 
   const remove = async () => {
     if (!(await ask({ title: t("log.detail.deleteTitle"), body: t("log.detail.deleteBody"), confirm: t("log.detail.deleteConfirm"), danger: true }))) return;
-    await deleteWorkout(w.id);
+    try {
+      await deleteWorkout(w.id);
+    } catch {
+      return void toast.error(t("log.delete.failed"));
+    }
     // Undo re-saves it: a newer save un-deletes it everywhere, offline or not,
     // and clears its trash entry on the server.
     toast(t("log.detail.deleted"), { duration: 7000, action: { label: t("log.detail.undo"), onClick: () => void saveWorkout(w).then(() => toast.success(t("log.detail.restored"))) } });
@@ -86,7 +107,12 @@ export default function WorkoutDetail() {
   };
 
   const again = async () => {
-    const copy = await repeatWorkout(w, today);
+    let copy: Workout;
+    try {
+      copy = await repeatWorkout(w, today);
+    } catch {
+      return void toast.error(t("log.save.failed"));
+    }
     toast.success(t("log.detail.again"), { body: t("log.detail.againBody"), action: { label: t("log.detail.undo"), onClick: () => void deleteWorkout(copy.id) } });
     navigate(`/workouts/${copy.id}`, { replace: true });
   };

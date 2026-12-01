@@ -7,10 +7,10 @@ import { useConfirm } from "../components/Confirm";
 import { Sheet } from "../components/Sheet";
 import { deleteWorkouts, restoreWorkouts, updateWorkouts } from "../lib/sync";
 import type { Workout } from "../lib/types";
-import { Empty, PageHeader } from "../components/ui";
+import { Empty, ErrorState, PageHeader } from "../components/ui";
 import { WorkoutRow } from "../components/WorkoutRow";
 import { addDays, currentDay, fmtMonthDay, weekStart } from "../lib/dates";
-import { useGyms, useLibrary, useStats, useWorkouts } from "../lib/queries";
+import { useGyms, useLibrary, useStats, useWorkoutList } from "../lib/queries";
 import { useMe } from "../lib/session";
 import { searchWorkouts } from "../lib/training";
 import { useLog } from "../shell/LogContext";
@@ -20,7 +20,8 @@ export default function History() {
   const me = useMe();
   const lib = useLibrary();
   const stats = useStats();
-  const workouts = useWorkouts();
+  const list = useWorkoutList();
+  const workouts = list.rows;
   const { openLog } = useLog();
   const [params, setParams] = useSearchParams();
   const filter = params.get("filter");
@@ -55,21 +56,36 @@ export default function History() {
   const n = picked.size;
   const bulkDelete = async () => {
     if (!(await ask({ title: t("history.bulk.deleteTitle", { count: n, n: String(n) }), body: t("history.bulk.deleteBody"), confirm: t("history.bulk.delete"), danger: true }))) return;
-    const before = await deleteWorkouts([...picked]);
+    let before: Workout[];
+    try {
+      before = await deleteWorkouts([...picked]);
+    } catch {
+      return void toast.error(t("log.delete.failed"));
+    }
     stopSelecting();
     offerUndo(t("history.bulk.deleted", { count: before.length, n: String(before.length) }), before);
   };
   const bulkTag = async () => {
     const slug = tag.trim().toLowerCase().replace(/^#/, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30);
     if (!slug) return;
-    const before = await updateWorkouts([...picked], (w) => ({ ...w, tags: [...new Set([...(w.tags ?? []), slug])].slice(0, 8) }));
+    let before: Workout[];
+    try {
+      before = await updateWorkouts([...picked], (w) => ({ ...w, tags: [...new Set([...(w.tags ?? []), slug])].slice(0, 8) }));
+    } catch {
+      return void toast.error(t("log.save.failed"));
+    }
     setTagging(false);
     setTag("");
     stopSelecting();
     offerUndo(t("history.bulk.tagged", { tag: slug, count: before.length, n: String(before.length) }), before);
   };
   const bulkGym = async (gymId: string | null) => {
-    const before = await updateWorkouts([...picked], (w) => ({ ...w, gym_id: gymId }));
+    let before: Workout[];
+    try {
+      before = await updateWorkouts([...picked], (w) => ({ ...w, gym_id: gymId }));
+    } catch {
+      return void toast.error(t("log.save.failed"));
+    }
     setPlacing(false);
     stopSelecting();
     const name = gymId ? (gyms.data?.find((g) => g.id === gymId)?.name ?? t("history.bulk.thatGym")) : t("history.bulk.noGymName");
@@ -144,7 +160,9 @@ export default function History() {
         </div>
       )}
 
-      {workouts && rows.length === 0 ? (
+      {list.error && workouts?.length === 0 ? (
+        <ErrorState error={list.error} onRetry={list.retry} />
+      ) : workouts && rows.length === 0 ? (
         <Empty
           icon={<CalendarBlank size={26} />}
           title={filter || query ? t("history.empty.filteredTitle") : t("history.empty.title")}

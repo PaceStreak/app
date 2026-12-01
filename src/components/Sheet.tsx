@@ -9,6 +9,11 @@ import { t } from "../lib/i18n";
  * inert background, Escape, and top-layer stacking, so none of it is
  * reimplemented here. Motion is a CSS transition with the iOS drawer curve;
  * the handle drags to dismiss, and a quick flick counts even when short.
+ *
+ * Focus goes back to whatever opened the sheet when it closes, including
+ * when the sheet is unmounted rather than closed (`{x && <Sheet open />}`):
+ * a removed dialog leaves focus on the page body, and a keyboard or screen
+ * reader user would start again from the top of the page.
  */
 export function Sheet({
   open,
@@ -33,6 +38,17 @@ export function Sheet({
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   const closing = useRef<ReturnType<typeof setTimeout>>(undefined);
+  /** What had focus when the sheet opened. */
+  const opener = useRef<HTMLElement | null>(null);
+
+  /** Hand focus back to the opener, unless something else already took it. */
+  const restoreFocus = (dialog: HTMLDialogElement) => {
+    const el = opener.current;
+    opener.current = null;
+    const active = document.activeElement;
+    const lost = !active || active === document.body || dialog.contains(active);
+    if (el?.isConnected && lost) el.focus({ preventScroll: true });
+  };
 
   useEffect(() => {
     const dialog = ref.current;
@@ -42,6 +58,10 @@ export function Sheet({
       // the first): stop the pending close, or it shuts the new one.
       clearTimeout(closing.current);
       if (dialog.open) dialog.close();
+      else {
+        const active = document.activeElement;
+        opener.current = active instanceof HTMLElement && active !== document.body ? active : null;
+      }
       dialog.showModal();
       dialog.dataset.state = "open";
     } else if (!open && dialog.open) {
@@ -52,6 +72,9 @@ export function Sheet({
       dialog.close();
       dialog.show();
       dialog.dataset.state = "closing";
+      // show() moves focus into the closing sheet: give it back now, not
+      // once the animation ends.
+      restoreFocus(dialog);
       const done = () => {
         dialog.close();
         dialog.dataset.state = "";
@@ -61,6 +84,16 @@ export function Sheet({
       else closing.current = setTimeout(done, 220);
     }
   }, [open]);
+
+  // Unmounted while showing: the dialog is already out of the document, and
+  // focus with it.
+  useEffect(() => {
+    const dialog = ref.current;
+    return () => {
+      clearTimeout(closing.current);
+      if (dialog && !dialog.isConnected) restoreFocus(dialog);
+    };
+  }, []);
 
   useEffect(() => {
     const dialog = ref.current;

@@ -30,9 +30,9 @@ import { Sheet } from "../../components/Sheet";
 import { toast } from "../../components/toast";
 import { localDateOf, uuid } from "../../lib/dates";
 import { api } from "../../lib/api";
-import { getWorkout, kvGet, kvSet } from "../../lib/db";
+import { kvGet, kvSet } from "../../lib/db";
 import { haptic, prefs } from "../../lib/prefs";
-import { queryClient, useExerciseNotes, useGyms, useLibrary, useRoutines, useWorkouts, type LibraryIndex } from "../../lib/queries";
+import { queryClient, readWorkout, useExerciseNotes, useGyms, useLibrary, useRoutines, useWorkouts, type LibraryIndex } from "../../lib/queries";
 import { sendOrQueue } from "../../lib/requests";
 import { useMe } from "../../lib/session";
 import { saveWorkout } from "../../lib/sync";
@@ -278,7 +278,7 @@ export default function LiveWorkout({ editId }: { editId?: string }) {
         return;
       }
       if (editId) {
-        const w = await getWorkout(editId);
+        const w = await readWorkout(editId);
         if (w && alive) {
           loaded.current = true;
           setDraft(fromWorkout(w, unit));
@@ -437,8 +437,14 @@ export default function LiveWorkout({ editId }: { editId?: string }) {
   const finish = async () => {
     if (!draft) return;
     const workout = toWorkout(draft);
-    const previous = draft.editing ? await getWorkout(draft.id) : undefined;
-    await saveWorkout(workout);
+    let previous: Workout | undefined;
+    try {
+      previous = draft.editing ? await readWorkout(draft.id) : undefined;
+      await saveWorkout(workout);
+    } catch {
+      // Not saved; the draft stays on the device (or on screen) to try again.
+      return void toast.error(t("log.save.failed"));
+    }
     await kvSet(storeKey, undefined);
     if (previous) toast.success(t("log.live.saved"), { action: { label: t("log.live.undo"), onClick: () => void saveWorkout(previous).then(() => toast(t("log.live.undone"))) } });
     haptic([12, 30, 18]);

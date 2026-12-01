@@ -39,21 +39,25 @@ export function QuickEdit({ workout }: { workout: Workout }) {
     const started = instantFromInput(start);
     if (!started) return void toast.error(t("log.sheet.badTime"));
     const d = parseNumber(dist);
-    await saveWorkout({
-      ...workout,
-      discipline,
-      started_at: started.toISOString(),
-      local_date: localDateOf(started, me.profile.timezone),
-      duration_sec: dur === initialDur ? workout.duration_sec : parseDuration(dur),
-      distance_m: metrics.has("distance") && d ? (dist === initialDist ? workout.distance_m : toMetres(d, unit)) : null,
-      elevation_m: metrics.has("elevation") ? parseNumber(elev) : null,
-      effort,
-      feel,
-      title: title.trim() || null,
-      notes: notes.trim() || null,
-      tags,
-      gear_id: gearId,
-    });
+    try {
+      await saveWorkout({
+        ...workout,
+        discipline,
+        started_at: started.toISOString(),
+        local_date: localDateOf(started, me.profile.timezone),
+        duration_sec: dur === initialDur ? workout.duration_sec : parseDuration(dur),
+        distance_m: metrics.has("distance") && d ? (dist === initialDist ? workout.distance_m : toMetres(d, unit)) : null,
+        elevation_m: metrics.has("elevation") ? parseNumber(elev) : null,
+        effort,
+        feel,
+        title: title.trim() || null,
+        notes: notes.trim() || null,
+        tags,
+        gear_id: gearId,
+      });
+    } catch {
+      return void toast.error(t("log.save.failed"));
+    }
     // The version from before this edit, so a slip of the thumb is one tap back.
     toast.success(t("log.quickEdit.saved"), { action: { label: t("log.quickEdit.undo"), onClick: () => void saveWorkout(workout).then(() => toast(t("log.quickEdit.undone"))) } });
     navigate(`/workouts/${workout.id}`, { replace: true });

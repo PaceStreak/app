@@ -13,6 +13,24 @@ export const TIMES: { value: TimeOfDay; readonly label: string }[] = [
   { value: "anytime", get label() { return t("habits.time.anytime"); } },
 ];
 
+/**
+ * A habit or routine icon cut to what the API takes: 8 code points
+ * (habits/schemas.ts cpString), not the 8 UTF-16 units an input's maxLength
+ * counts. Cut between whole graphemes, so a family emoji or a flag is kept or
+ * dropped whole, never left as half a sequence.
+ */
+export function fitIcon(value: string, max = 8): string {
+  const parts = typeof Intl.Segmenter === "function" ? Array.from(new Intl.Segmenter().segment(value), (g) => g.segment) : Array.from(value);
+  let out = "";
+  let points = 0;
+  for (const part of parts) {
+    points += Array.from(part).length;
+    if (points > max) break;
+    out += part;
+  }
+  return out;
+}
+
 /** Which part of the day it is now, to put those habits first. */
 export function partOfDay(hour: number): TimeOfDay {
   if (hour >= 4 && hour < 12) return "morning";
