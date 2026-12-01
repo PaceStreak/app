@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig, type Plugin } from "vite";
-import routes from "./src/routes.json";
+import routes from "./src/routes.json" with { type: "json" };
 
 /**
  * Emits the files a static Pages deployment needs around the bundle:
@@ -36,13 +36,13 @@ function pagesArtifacts(): Plugin {
         .map((f) => `/${f}`);
       // Every icon the manifest names - app, maskable and shortcut icons -
       // so an installed app shows them with no signal.
-      const manifest = JSON.parse(readFileSync(resolve(__dirname, "public/manifest.webmanifest"), "utf8")) as {
+      const manifest = JSON.parse(readFileSync(resolve(import.meta.dirname, "public/manifest.webmanifest"), "utf8")) as {
         icons: { src: string }[];
         shortcuts?: { icons?: { src: string }[] }[];
       };
       const icons = [...manifest.icons, ...(manifest.shortcuts ?? []).flatMap((s) => s.icons ?? [])].map((i) => i.src);
       const version = Date.now().toString(36);
-      const source = readFileSync(resolve(__dirname, "sw/sw.js"), "utf8")
+      const source = readFileSync(resolve(import.meta.dirname, "sw/sw.js"), "utf8")
         .replace("__PRECACHE__", JSON.stringify([...new Set(["/", ...assets, "/manifest.webmanifest", ...icons])]))
         .replace("__VERSION__", version);
       this.emitFile({ type: "asset", fileName: "sw.js", source });
