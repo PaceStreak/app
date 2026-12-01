@@ -7,16 +7,17 @@ import { Field, Section } from "../../components/ui";
 import { api, errorText } from "../../lib/api";
 import { ago } from "../../lib/dates";
 import { addPasskey, passkeysSupported, wasCancelled, type Passkey } from "../../lib/passkeys";
+import { t } from "../../lib/i18n";
 
 type Dialog = { kind: "add"; password: string; name: string } | { kind: "rename"; key: Passkey; name: string } | { kind: "remove"; key: Passkey; password: string };
 
 export function PasskeySection() {
-  const keys = useQuery({ queryKey: ["passkeys"], queryFn: () => api<Passkey[]>("/auth/passkeys") });
+  const keys = useQuery({ queryKey: ["passkeys"], queryFn: (): Promise<Passkey[]> => api("/auth/passkeys") });
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [busy, setBusy] = useState(false);
   const supported = passkeysSupported();
 
-  const run = async (fn: () => Promise<unknown>, success: string) => {
+  const run = async (fn: { (): Promise<unknown> }, success: string) => {
     setBusy(true);
     try {
       await fn();
@@ -33,7 +34,7 @@ export function PasskeySection() {
   const list = keys.data ?? [];
 
   return (
-    <Section title="Passkeys">
+    <Section title={t("settings.passkeys.title")}>
       <div className="card">
         {list.length > 0 && (
           <ul className="divide-y divide-line">
@@ -45,16 +46,16 @@ export function PasskeySection() {
                   <span className="flex items-center gap-1 text-sm text-dim">
                     {k.backed_up && (
                       <>
-                        <CloudCheck size={14} aria-hidden /> Synced ·{" "}
+                        <CloudCheck size={14} aria-hidden /> {t("settings.passkeys.synced")}{" "}
                       </>
                     )}
-                    {k.last_used_at ? `Used ${ago(k.last_used_at)}` : `Added ${ago(k.created_at)}`}
+                    {k.last_used_at ? t("settings.passkeys.used", { ago: ago(k.last_used_at) }) : t("settings.passkeys.added", { ago: ago(k.created_at) })}
                   </span>
                 </span>
-                <button type="button" className="btn btn-ghost btn-icon btn-sm" aria-label={`Rename ${k.name}`} onClick={() => setDialog({ kind: "rename", key: k, name: k.name })}>
+                <button type="button" className="btn btn-ghost btn-icon btn-sm" aria-label={t("settings.passkeys.renameLabel", { name: k.name })} onClick={() => setDialog({ kind: "rename", key: k, name: k.name })}>
                   <PencilSimple size={16} />
                 </button>
-                <button type="button" className="btn btn-ghost btn-icon btn-sm" aria-label={`Remove ${k.name}`} onClick={() => setDialog({ kind: "remove", key: k, password: "" })}>
+                <button type="button" className="btn btn-ghost btn-icon btn-sm" aria-label={t("settings.passkeys.removeLabel", { name: k.name })} onClick={() => setDialog({ kind: "remove", key: k, password: "" })}>
                   <Trash size={16} />
                 </button>
               </li>
@@ -64,70 +65,70 @@ export function PasskeySection() {
         <div className={list.length ? "border-t border-line p-4" : "p-4"}>
           {list.length === 0 && (
             <p className="mb-3 text-sm text-muted">
-              Sign in with your fingerprint, face or device PIN instead of typing a password. Nothing to phish, and it counts as two-factor on its own.
+              {t("settings.passkeys.intro")}
             </p>
           )}
           {supported ? (
             <button type="button" className="btn btn-secondary w-full" onClick={() => setDialog({ kind: "add", password: "", name: "" })}>
-              <Fingerprint size={18} aria-hidden /> Add a passkey
+              <Fingerprint size={18} aria-hidden /> {t("settings.passkeys.add")}
             </button>
           ) : (
-            <p className="text-sm text-dim">This browser doesn't support passkeys. Try a current version of Safari, Chrome, Edge or Firefox.</p>
+            <p className="text-sm text-dim">{t("settings.passkeys.unsupported")}</p>
           )}
         </div>
       </div>
 
-      <Sheet open={dialog?.kind === "add"} onClose={() => setDialog(null)} title="Add a passkey">
+      <Sheet open={dialog?.kind === "add"} onClose={() => setDialog(null)} title={t("settings.passkeys.add")}>
         {dialog?.kind === "add" && (
           <form
             className="space-y-4"
             onSubmit={(e) => {
               e.preventDefault();
-              void run(() => addPasskey(dialog.password, dialog.name.trim()), "Passkey added");
+              void run(() => addPasskey(dialog.password, dialog.name.trim()), t("settings.passkeys.addedToast"));
             }}
           >
-            <p className="text-muted">Your browser or password manager will ask you to confirm with your fingerprint, face or PIN.</p>
-            <Field label="Name (optional)" value={dialog.name} maxLength={60} placeholder="e.g. My phone" onChange={(e) => setDialog({ ...dialog, name: e.target.value })} />
-            <Field label="Your password" type="password" autoComplete="current-password" required value={dialog.password} onChange={(e) => setDialog({ ...dialog, password: e.target.value })} hint="Asked so a stolen session can't add its own way in." />
+            <p className="text-muted">{t("settings.passkeys.addBody")}</p>
+            <Field label={t("settings.passkeys.nameOptional")} value={dialog.name} maxLength={60} placeholder={t("settings.passkeys.namePlaceholder")} onChange={(e) => setDialog({ ...dialog, name: e.target.value })} />
+            <Field label={t("settings.yourPassword")} type="password" autoComplete="current-password" required value={dialog.password} onChange={(e) => setDialog({ ...dialog, password: e.target.value })} hint={t("settings.passkeys.passwordHint")} />
             <button className="btn btn-primary w-full" disabled={busy || !dialog.password}>
-              {busy ? "Waiting for your device…" : "Continue"}
+              {busy ? t("settings.passkeys.waiting") : t("settings.data.continue")}
             </button>
           </form>
         )}
       </Sheet>
 
-      <Sheet open={dialog?.kind === "rename"} onClose={() => setDialog(null)} title="Rename passkey">
+      <Sheet open={dialog?.kind === "rename"} onClose={() => setDialog(null)} title={t("settings.passkeys.rename")}>
         {dialog?.kind === "rename" && (
           <form
             className="space-y-4"
             onSubmit={(e) => {
               e.preventDefault();
-              void run(() => api(`/auth/passkeys/${dialog.key.id}`, { method: "PATCH", body: { name: dialog.name.trim() } }), "Renamed");
+              void run(() => api(`/auth/passkeys/${dialog.key.id}`, { method: "PATCH", body: { name: dialog.name.trim() } }), t("settings.passkeys.renamed"));
             }}
           >
-            <Field label="Name" required maxLength={60} value={dialog.name} onChange={(e) => setDialog({ ...dialog, name: e.target.value })} />
+            <Field label={t("settings.passkeys.name")} required maxLength={60} value={dialog.name} onChange={(e) => setDialog({ ...dialog, name: e.target.value })} />
             <button className="btn btn-primary w-full" disabled={busy || !dialog.name.trim()}>
-              Save
+              {t("settings.save")}
             </button>
           </form>
         )}
       </Sheet>
 
-      <Sheet open={dialog?.kind === "remove"} onClose={() => setDialog(null)} title="Remove passkey?">
+      <Sheet open={dialog?.kind === "remove"} onClose={() => setDialog(null)} title={t("settings.passkeys.removeAsk")}>
         {dialog?.kind === "remove" && (
           <form
             className="space-y-4"
             onSubmit={(e) => {
               e.preventDefault();
-              void run(() => api(`/auth/passkeys/${dialog.key.id}/remove`, { body: { password: dialog.password } }), "Passkey removed");
+              void run(() => api(`/auth/passkeys/${dialog.key.id}/remove`, { body: { password: dialog.password } }), t("settings.passkeys.removed"));
             }}
           >
             <p className="text-muted">
-              “{dialog.key.name}” will stop working for PaceStreak. You may also want to delete it from your password manager.
+              {t("settings.passkeys.removeBody", { name: dialog.key.name })}
             </p>
-            <Field label="Your password" type="password" autoComplete="current-password" required value={dialog.password} onChange={(e) => setDialog({ ...dialog, password: e.target.value })} />
+            <Field label={t("settings.yourPassword")} type="password" autoComplete="current-password" required value={dialog.password} onChange={(e) => setDialog({ ...dialog, password: e.target.value })} />
             <button className="btn btn-danger w-full" disabled={busy || !dialog.password}>
-              Remove
+              {t("settings.passkeys.remove")}
             </button>
           </form>
         )}

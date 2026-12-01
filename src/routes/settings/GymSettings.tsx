@@ -10,6 +10,7 @@ import { useMe } from "../../lib/session";
 import { PLATES_KG, PLATES_LB } from "../../lib/training";
 import type { Gym } from "../../lib/types";
 import { fromKg, toKg, type WeightUnit } from "../../lib/units";
+import { t } from "../../lib/i18n";
 
 type Draft = { id: string | null; name: string; equipment: string[]; plates: number[]; bar: number; is_default: boolean };
 
@@ -52,7 +53,7 @@ export function GymSettings() {
   };
 
   const remove = async (g: Gym) => {
-    if (!(await ask({ title: `Delete ${g.name}?`, body: "Sessions logged there keep everything else; they just won't say where.", confirm: "Delete", danger: true }))) return;
+    if (!(await ask({ title: t("settings.gyms.deleteAsk", { name: g.name }), body: t("settings.gyms.deleteAskBody"), confirm: t("settings.delete"), danger: true }))) return;
     await api(`/gyms/${g.id}`, { method: "DELETE" });
     setDraft(null);
     await queryClient.invalidateQueries({ queryKey: ["gyms"] });
@@ -62,11 +63,11 @@ export function GymSettings() {
 
   return (
     <div>
-      <Section title="Your gyms" className="mt-0">
+      <Section title={t("settings.gyms.title")} className="mt-0">
         {!gyms.data ? (
           <Loading />
         ) : gyms.data.length === 0 ? (
-          <Empty title="No gyms yet" body="Add where you train and what it has. The exercise picker and plate calculator then fit the place." />
+          <Empty title={t("settings.gyms.empty")} body={t("settings.gyms.emptyBody")} />
         ) : (
           <ul className="card divide-y divide-line">
             {gyms.data.map((g) => (
@@ -76,43 +77,43 @@ export function GymSettings() {
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">{g.name}</span>
                     <span className="block truncate text-sm text-dim">
-                      {g.equipment.length} kinds of equipment · {g.plates_kg.length ? `${g.plates_kg.length} plate sizes` : "no plates"}
+                      {t("settings.gyms.summary", { equipment: String(g.equipment.length), plates: g.plates_kg.length ? t("settings.gyms.plateSizes", { n: String(g.plates_kg.length) }) : t("settings.gyms.noPlates") })}
                     </span>
                   </span>
-                  {g.is_default && <span className="chip h-6 px-2 text-xs">Default</span>}
+                  {g.is_default && <span className="chip h-6 px-2 text-xs">{t("settings.gyms.default")}</span>}
                 </button>
               </li>
             ))}
           </ul>
         )}
         <button type="button" className="btn btn-secondary mt-3 w-full" onClick={() => edit()}>
-          <Plus size={18} /> Add a gym
+          <Plus size={18} /> {t("settings.gyms.add")}
         </button>
       </Section>
 
       <Sheet
         open={draft !== null}
         onClose={() => setDraft(null)}
-        title={draft?.id ? "Edit gym" : "New gym"}
+        title={draft?.id ? t("settings.gyms.edit") : t("settings.gyms.new")}
         size="lg"
         footer={
           <div className="flex gap-2">
             {draft?.id && (
-              <button type="button" className="btn btn-ghost btn-icon text-danger" aria-label="Delete gym" onClick={() => void remove(gyms.data!.find((g) => g.id === draft.id)!)}>
+              <button type="button" className="btn btn-ghost btn-icon text-danger" aria-label={t("settings.gyms.delete")} onClick={() => void remove(gyms.data!.find((g) => g.id === draft.id)!)}>
                 <Trash size={20} />
               </button>
             )}
             <button type="button" className="btn btn-primary flex-1" disabled={!draft?.name.trim()} onClick={() => void save()}>
-              Save
+              {t("settings.save")}
             </button>
           </div>
         }
       >
         {draft && (
           <div className="space-y-5">
-            <Field label="Name" value={draft.name} maxLength={60} placeholder="Home, Work, Uni gym" onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+            <Field label={t("settings.gyms.name")} value={draft.name} maxLength={60} placeholder={t("settings.gyms.namePlaceholder")} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
             <fieldset>
-              <legend className="field-label">Equipment</legend>
+              <legend className="field-label">{t("settings.gyms.equipment")}</legend>
               <div className="flex flex-wrap gap-2">
                 {Object.entries(lib?.lib.equipment ?? {}).map(([id, name]) => (
                   <button key={id} type="button" aria-pressed={draft.equipment.includes(id)} className={`chip h-8 ${draft.equipment.includes(id) ? "chip-accent" : ""}`} onClick={() => setDraft({ ...draft, equipment: toggle(draft.equipment, id) })}>
@@ -122,7 +123,7 @@ export function GymSettings() {
               </div>
             </fieldset>
             <fieldset>
-              <legend className="field-label">Plates ({unit}, per side)</legend>
+              <legend className="field-label">{t("settings.gyms.plates", { unit })}</legend>
               <div className="flex flex-wrap gap-2">
                 {allPlates.map((p) => (
                   <button key={p} type="button" aria-pressed={draft.plates.includes(p)} className={`chip num h-8 ${draft.plates.includes(p) ? "chip-accent" : ""}`} onClick={() => setDraft({ ...draft, plates: toggle(draft.plates, p).sort((a, b) => b - a) })}>
@@ -132,7 +133,7 @@ export function GymSettings() {
               </div>
             </fieldset>
             <div>
-              <label className="field-label" htmlFor="gym-bar">Bar ({unit})</label>
+              <label className="field-label" htmlFor="gym-bar">{t("settings.gyms.bar", { unit })}</label>
               <select id="gym-bar" className="input" value={draft.bar} onChange={(e) => setDraft({ ...draft, bar: Number(e.target.value) })}>
                 {[...new Set([draft.bar, ...BARS[unit]])].map((b) => (
                   <option key={b} value={b}>{b}</option>
@@ -140,7 +141,7 @@ export function GymSettings() {
               </select>
             </div>
             <div className="card">
-              <Switch checked={draft.is_default} onChange={(v) => setDraft({ ...draft, is_default: v })} label="My usual gym" description="New workouts start here." />
+              <Switch checked={draft.is_default} onChange={(v) => setDraft({ ...draft, is_default: v })} label={t("settings.gyms.usual")} description={t("settings.gyms.usualBody")} />
             </div>
           </div>
         )}

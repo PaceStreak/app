@@ -11,6 +11,8 @@ import { useMe } from "../../lib/session";
 import { syncNow } from "../../lib/sync";
 import { waitForImport } from "../../lib/importJob";
 import type { FileImportJob, FileImportResult } from "../../lib/types";
+import { t } from "../../lib/i18n";
+import { rich } from "../../lib/i18n-rich";
 
 const LIFTING_APPS: Record<string, string> = { strong: "Strong", hevy: "Hevy", fitnotes: "FitNotes" };
 
@@ -40,16 +42,16 @@ export function ActivityImport() {
       form.append("unit", unit);
       let res = await api<FileImportResult>("/workouts/import", { method: "POST", form });
       if (res.queued && res.job_id) {
-        toast.success("Importing in the background. This can take a minute.");
+        toast.success(t("settings.activity.queued"));
         leaving.current?.abort();
         leaving.current = new AbortController();
-        const job = await waitForImport(res.job_id, (id) => api<FileImportJob>(`/workouts/import/${encodeURIComponent(id)}`), { signal: leaving.current.signal });
+        const job = await waitForImport(res.job_id, (id): Promise<FileImportJob> => api(`/workouts/import/${encodeURIComponent(id)}`), { signal: leaving.current.signal });
         if (!job) {
-          if (!leaving.current.signal.aborted) toast.success("Still importing. Your inbox will say when it's done.");
+          if (!leaving.current.signal.aborted) toast.success(t("settings.activity.stillImporting"));
           return;
         }
         if (job.status === "failed" || !job.result) {
-          toast.error(job.error ?? "That file could not be imported.");
+          toast.error(job.error ?? t("settings.activity.failed"));
           return;
         }
         res = job.result;
@@ -66,11 +68,11 @@ export function ActivityImport() {
   };
 
   return (
-    <Section title="Import from a watch or another app">
+    <Section title={t("settings.activity.title")}>
       <label className="block">
-        <span className="field-label">Count sessions as</span>
+        <span className="field-label">{t("settings.activity.countAs")}</span>
         <select className="input" value={discipline} onChange={(e) => setDiscipline(e.target.value)}>
-          <option value="">Detect from the file</option>
+          <option value="">{t("settings.activity.detect")}</option>
           {lib?.lib.disciplines.map((d) => (
             <option key={d.id} value={d.id}>
               {d.name}
@@ -79,34 +81,34 @@ export function ActivityImport() {
         </select>
       </label>
       <label className="mt-3 block">
-        <span className="field-label">Weights in a Strong export are in</span>
+        <span className="field-label">{t("settings.activity.strongUnit")}</span>
         <select className="input" value={unit} onChange={(e) => setUnit(e.target.value as "kg" | "lb")}>
-          <option value="kg">Kilograms</option>
-          <option value="lb">Pounds</option>
+          <option value="kg">{t("settings.activity.kilograms")}</option>
+          <option value="lb">{t("settings.activity.pounds")}</option>
         </select>
       </label>
       <button type="button" className="btn btn-secondary mt-3 w-full" disabled={busy} onClick={() => fileRef.current?.click()}>
-        <FileArrowUp size={18} /> {busy ? "Importing…" : "Choose a GPX, FIT or CSV file"}
+        <FileArrowUp size={18} /> {busy ? t("settings.data.importing") : t("settings.activity.choose")}
       </button>
       <input ref={fileRef} type="file" accept=".gpx,.fit,.csv,application/gpx+xml,text/csv" className="hidden" onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])} />
       <p className="field-hint">
-        Up to 15 MB; large files finish in the background and your inbox says when. Uploading the same file twice is safe, and a session already logged here is skipped. <strong>From Strong, Hevy or FitNotes:</strong> export your workouts as CSV in that app and upload the file as it is; every set comes across, and exercises we don't have become your own custom exercises. Any other CSV needs a <code>date</code> column; <code>type</code>, <code>duration</code>, <code>distance</code> (km) and <code>title</code> are read if present. Imported sessions count for your streak but not for challenges or records.
+        {rich("settings.activity.hint", { b: (text) => <strong>{text}</strong>, code: (text) => <code>{text}</code> })}
       </p>
-      <Sheet open={result !== null} onClose={() => setResult(null)} title="Import finished">
+      <Sheet open={result !== null} onClose={() => setResult(null)} title={t("settings.activity.finished")}>
         {result && (
           <div className="space-y-3">
             <p className="text-lg">
-              {result.imported} of {result.found} session{result.found === 1 ? "" : "s"} imported.
+              {t("settings.activity.imported", { count: result.found, imported: String(result.imported), found: String(result.found) })}
             </p>
             {LIFTING_APPS[result.format] && (
               <p className="text-dim">
-                From {LIFTING_APPS[result.format]}: {result.sets ?? 0} set{result.sets === 1 ? "" : "s"}.
+                {t("settings.activity.sets", { count: result.sets ?? 0, app: LIFTING_APPS[result.format], n: String(result.sets ?? 0) })}
               </p>
             )}
-            {result.duplicates > 0 && <p className="text-dim">{result.duplicates} were already here.</p>}
+            {result.duplicates > 0 && <p className="text-dim">{t("settings.activity.duplicates", { n: String(result.duplicates) })}</p>}
             {(result.new_exercises?.length ?? 0) > 0 && (
               <div>
-                <p className="text-sm">Added as your own exercises (edit them under Exercises to set muscles and cues):</p>
+                <p className="text-sm">{t("settings.activity.newExercises")}</p>
                 <p className="mt-1 text-sm text-dim">{result.new_exercises!.join(", ")}</p>
               </div>
             )}
@@ -115,7 +117,7 @@ export function ActivityImport() {
                 {result.problems.map((p) => (
                   <li key={p}>{p}</li>
                 ))}
-                {result.more_problems > 0 && <li>…and {result.more_problems} more.</li>}
+                {result.more_problems > 0 && <li>{t("settings.activity.more", { n: String(result.more_problems) })}</li>}
               </ul>
             )}
           </div>
@@ -126,13 +128,13 @@ export function ActivityImport() {
 }
 
 export function CalendarFeed() {
-  const status = useQuery({ queryKey: ["calendar"], queryFn: () => api<{ enabled: boolean; created_at: string | null }>("/me/calendar") });
+  const status = useQuery({ queryKey: ["calendar"], queryFn: (): Promise<{ enabled: boolean; created_at: string | null }> => api("/me/calendar") });
   const [url, setUrl] = useState<string | null>(null);
   const [confirmSheet, ask] = useConfirm();
   const enabled = status.data?.enabled ?? false;
 
   const create = async () => {
-    if (enabled && !(await ask({ title: "Make a new link?", body: "The current link stops working straight away. Calendars using it need the new one.", confirm: "New link" }))) return;
+    if (enabled && !(await ask({ title: t("settings.calendar.newAsk"), body: t("settings.calendar.newAskBody"), confirm: t("settings.calendar.newConfirm") }))) return;
     try {
       const res = await api<{ url: string }>("/me/calendar", { method: "POST" });
       setUrl(res.url);
@@ -142,7 +144,7 @@ export function CalendarFeed() {
     }
   };
   const revoke = async () => {
-    if (!(await ask({ title: "Turn off the calendar link?", body: "Any calendar subscribed to it stops updating.", confirm: "Turn off", danger: true }))) return;
+    if (!(await ask({ title: t("settings.calendar.offAsk"), body: t("settings.calendar.offAskBody"), confirm: t("settings.calendar.offConfirm"), danger: true }))) return;
     try {
       await api("/me/calendar", { method: "DELETE" });
       setUrl(null);
@@ -155,34 +157,34 @@ export function CalendarFeed() {
     if (!url) return;
     try {
       await navigator.clipboard.writeText(url);
-      toast.success("Link copied");
+      toast.success(t("settings.calendar.copied"));
     } catch {
-      toast.error("Couldn't copy; select the link instead.");
+      toast.error(t("settings.calendar.copyFailed"));
     }
   };
 
   return (
-    <Section title="Calendar subscription">
+    <Section title={t("settings.calendar.title")}>
       <p className="mb-3 text-sm text-dim">
-        A private link your calendar app can subscribe to: your sessions, pauses and planned training days, kept up to date. It shows discipline, time and distance only, never notes. Anyone with the link can read it, so keep it to yourself.
+        {t("settings.calendar.body")}
       </p>
       {url ? (
         <div className="card p-4">
-          <p className="field-label">Your link, shown once</p>
-          <input className="input font-mono text-xs" readOnly value={url} onFocus={(e) => e.target.select()} aria-label="Calendar link" />
+          <p className="field-label">{t("settings.calendar.shownOnce")}</p>
+          <input className="input font-mono text-xs" readOnly value={url} onFocus={(e) => e.target.select()} aria-label={t("settings.calendar.link")} />
           <button type="button" className="btn btn-secondary btn-sm mt-3" onClick={() => void copy()}>
-            <Copy size={16} /> Copy
+            <Copy size={16} /> {t("settings.calendar.copy")}
           </button>
         </div>
       ) : enabled ? (
-        <p className="text-sm">A link is active. For security it isn't shown again; make a new one if you've lost it.</p>
+        <p className="text-sm">{t("settings.calendar.active")}</p>
       ) : null}
       <div className="mt-3 flex gap-2">
         <button type="button" className="btn btn-secondary flex-1" onClick={() => void create()}>
-          <CalendarBlank size={18} /> {enabled ? "Make a new link" : "Create a calendar link"}
+          <CalendarBlank size={18} /> {enabled ? t("settings.calendar.make") : t("settings.calendar.create")}
         </button>
         {enabled && (
-          <button type="button" className="btn btn-danger btn-icon" aria-label="Turn off calendar link" onClick={() => void revoke()}>
+          <button type="button" className="btn btn-danger btn-icon" aria-label={t("settings.calendar.turnOff")} onClick={() => void revoke()}>
             <Trash size={18} />
           </button>
         )}
