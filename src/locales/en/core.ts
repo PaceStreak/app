@@ -107,6 +107,7 @@ export default {
   "auth.unsubscribe.settings": "Notification settings",
 
   "auth.login.lostAccess": "Lost access to your email?",
+  "auth.turnstile.failed": "The security check didn't load. Check your connection, or allow challenges.cloudflare.com if a content blocker is on, then try again.",
   "auth.recover.title": "Use a recovery code.",
   "auth.recover.subtitle": "Each of the recovery codes you saved works once to set a new password, with no email needed.",
   "auth.recover.subtitleCodes": "Each of the recovery codes you saved works once to set a new password.",
