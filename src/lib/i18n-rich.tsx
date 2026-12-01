@@ -2,7 +2,7 @@ import { Fragment, type ReactNode } from "react";
 import { t, type MessageKey } from "./i18n";
 
 /**
- * A message with markup inside it: "agree to the <terms>terms</terms>".
+ * A message with markup inside it: "agree to the <terms>…</terms>".
  * Each tag name maps to a function that wraps its text, so a translation can
  * put the link wherever its grammar needs it. Tags are flat (no nesting) and
  * anything that isn't a known tag is left as text - a translator's typo

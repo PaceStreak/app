@@ -7,6 +7,7 @@ import type { QuestWeek, WagerState } from "../lib/types";
 import { TickBox } from "./Marker";
 import { Handshake, X } from "./phosphor";
 import { toast } from "./toast";
+import { t } from "../lib/i18n";
 
 /**
  * This week's three quests. Habits only - an early session, a balanced week,
@@ -19,18 +20,18 @@ export function QuestsCard({ quests }: { quests: QuestWeek }) {
   return (
     <section className="card mt-6 p-4 sm:p-5" aria-labelledby="quests-title">
       <div className="mb-3 flex items-baseline justify-between">
-        <h2 id="quests-title" className="font-semibold tracking-tight">This week's quests</h2>
+        <h2 id="quests-title" className="font-semibold tracking-tight">{t("ui.quests.title")}</h2>
         <span className="num text-sm text-dim">
-          {done}/{quests.items.length} · {quests.xp_each} XP each
+          {done}/{quests.items.length} · {t("ui.quests.xpEach", { xp: String(quests.xp_each) })}
         </span>
       </div>
       <ul className="space-y-3">
         {quests.items.map((q) => (
           <li key={q.id} className="flex items-start gap-3">
             {q.done ? (
-              <span className="mt-0.5"><TickBox done size={22} label="Done" /></span>
+              <span className="mt-0.5"><TickBox done size={22} label={t("ui.done")} /></span>
             ) : (
-              <span className="mt-0.5"><TickBox done={false} size={22} label="Not yet" /></span>
+              <span className="mt-0.5"><TickBox done={false} size={22} label={t("ui.quests.notYet")} /></span>
             )}
             <div className="min-w-0 flex-1">
               <p className={`font-medium ${q.done ? "text-muted" : ""}`}>{q.title}</p>
@@ -70,7 +71,7 @@ export function WagerCard({ wager }: { wager: WagerState }) {
     try {
       await api("/me/wager", { method: "POST", body: { week } });
       await queryClient.invalidateQueries({ queryKey: ["stats"] });
-      toast.success("Wager made. Good luck, and rest if you need to.");
+      toast.success(t("ui.wager.made"));
     } catch (err) {
       toast.error(errorText(err));
     } finally {
@@ -89,23 +90,23 @@ export function WagerCard({ wager }: { wager: WagerState }) {
   if (live) {
     const thisWeek = live === wager.current;
     return (
-      <section className="card mt-3 flex items-start gap-3 p-4" aria-label="Streak wager">
+      <section className="card mt-3 flex items-start gap-3 p-4" aria-label={t("ui.wager.region")}>
         <Handshake size={22} className="mt-0.5 shrink-0 text-accent-text" aria-hidden />
         <div className="min-w-0 flex-1 text-sm">
           <p className="font-semibold">
-            {live.status === "won" ? "Wager kept" : thisWeek ? `Wager: ${live.days} days this week` : `Wager: ${live.days} days next week`}
+            {live.status === "won" ? t("ui.wager.kept") : thisWeek ? t("ui.wager.thisWeek", { days: live.days }) : t("ui.wager.nextWeek", { days: live.days })}
           </p>
           <p className="text-muted">
             {live.status === "won"
-              ? "A freeze is yours once the week closes."
+              ? t("ui.wager.keptBody")
               : thisWeek
-                ? `${live.done ?? 0} of ${live.days} so far. Kept, it earns a freeze. Missed, nothing happens.`
-                : `Starts ${fmtMonthDay(live.week_start)}. You can take it back until your first session that week.`}
+                ? t("ui.wager.progress", { done: live.done ?? 0, days: live.days })
+                : t("ui.wager.starts", { date: fmtMonthDay(live.week_start) })}
           </p>
         </div>
         {live.status === "open" && (!thisWeek || !live.done) && (
           <button type="button" className="btn btn-ghost btn-sm text-dim" onClick={() => void cancel(live.week_start)}>
-            Take back
+            {t("ui.wager.takeBack")}
           </button>
         )}
       </section>
@@ -114,20 +115,26 @@ export function WagerCard({ wager }: { wager: WagerState }) {
 
   if (!offer || prefs.dismissed(dismissKey)) return null;
   return (
-    <section className="card mt-3 flex items-start gap-3 p-4" aria-label="Streak wager">
+    <section className="card mt-3 flex items-start gap-3 p-4" aria-label={t("ui.wager.region")}>
       <Handshake size={22} className="mt-0.5 shrink-0 text-dim" aria-hidden />
       <div className="min-w-0 flex-1 text-sm">
-        <p className="font-semibold">Fancy a wager?</p>
+        <p className="font-semibold">{t("ui.wager.offerTitle")}</p>
         <p className="text-muted">
-          Promise {offer.days} days {offer.week === "this" ? "this week" : "next week"}, one more than your target. Keep it and earn a streak freeze{wager.freezes_available >= 2 ? " (you're at the limit of two, so this one is for the satisfaction)" : ""}. Miss it and nothing happens. One a month.
+          {wager.freezes_available >= 2
+            ? offer.week === "this"
+              ? t("ui.wager.offerThisFull", { days: offer.days })
+              : t("ui.wager.offerNextFull", { days: offer.days })
+            : offer.week === "this"
+              ? t("ui.wager.offerThis", { days: offer.days })
+              : t("ui.wager.offerNext", { days: offer.days })}
         </p>
         <button type="button" className="btn btn-secondary btn-sm mt-3" disabled={busy} onClick={() => void make(offer.week)}>
-          Make the wager
+          {t("ui.wager.make")}
         </button>
       </div>
       <button
         type="button"
-        aria-label="Not now"
+        aria-label={t("ui.notNow")}
         className="btn btn-ghost btn-icon btn-sm text-dim"
         onClick={() => {
           prefs.dismiss(dismissKey);

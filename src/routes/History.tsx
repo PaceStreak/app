@@ -14,6 +14,7 @@ import { useGyms, useLibrary, useStats, useWorkouts } from "../lib/queries";
 import { useMe } from "../lib/session";
 import { searchWorkouts } from "../lib/training";
 import { useLog } from "../shell/LogContext";
+import { t } from "../lib/i18n";
 
 export default function History() {
   const me = useMe();
@@ -50,14 +51,13 @@ export default function History() {
       return next;
     });
   const offerUndo = (message: string, before: Workout[]) =>
-    toast(message, { duration: 8000, action: { label: "Undo", onClick: () => void restoreWorkouts(before).then(() => toast.success("Undone")) } });
+    toast(message, { duration: 8000, action: { label: t("history.undo"), onClick: () => void restoreWorkouts(before).then(() => toast.success(t("history.undone"))) } });
   const n = picked.size;
-  const sessions = (k: number) => `${k} session${k === 1 ? "" : "s"}`;
   const bulkDelete = async () => {
-    if (!(await ask({ title: `Delete ${sessions(n)}?`, body: "Your streak and records are worked out again without them. You can undo straight after.", confirm: "Delete", danger: true }))) return;
+    if (!(await ask({ title: t("history.bulk.deleteTitle", { count: n, n: String(n) }), body: t("history.bulk.deleteBody"), confirm: t("history.bulk.delete"), danger: true }))) return;
     const before = await deleteWorkouts([...picked]);
     stopSelecting();
-    offerUndo(`${sessions(before.length)} deleted`, before);
+    offerUndo(t("history.bulk.deleted", { count: before.length, n: String(before.length) }), before);
   };
   const bulkTag = async () => {
     const slug = tag.trim().toLowerCase().replace(/^#/, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30);
@@ -66,14 +66,14 @@ export default function History() {
     setTagging(false);
     setTag("");
     stopSelecting();
-    offerUndo(`#${slug} added to ${sessions(before.length)}`, before);
+    offerUndo(t("history.bulk.tagged", { tag: slug, count: before.length, n: String(before.length) }), before);
   };
   const bulkGym = async (gymId: string | null) => {
     const before = await updateWorkouts([...picked], (w) => ({ ...w, gym_id: gymId }));
     setPlacing(false);
     stopSelecting();
-    const name = gymId ? (gyms.data?.find((g) => g.id === gymId)?.name ?? "that gym") : "no gym";
-    offerUndo(`${sessions(before.length)} set to ${name}`, before);
+    const name = gymId ? (gyms.data?.find((g) => g.id === gymId)?.name ?? t("history.bulk.thatGym")) : t("history.bulk.noGymName");
+    offerUndo(t("history.bulk.placed", { count: before.length, n: String(before.length), gym: name }), before);
   };
   const today = stats.data?.today ?? localToday(me.profile.timezone);
   const cells = new Map((stats.data?.chains[0]?.weeks ?? []).map((w) => [w.week_start, w]));
@@ -99,18 +99,18 @@ export default function History() {
 
   const thisWeek = weekStart(today, me.profile.week_starts_on);
   const label = (wk: string) =>
-    wk === thisWeek ? "This week" : wk === addDays(thisWeek, -7) ? "Last week" : `${fmtMonthDay(wk)} to ${fmtMonthDay(addDays(wk, 6))}`;
+    wk === thisWeek ? t("history.thisWeek") : wk === addDays(thisWeek, -7) ? t("history.lastWeek") : t("history.range", { from: fmtMonthDay(wk), to: fmtMonthDay(addDays(wk, 6)) });
 
   return (
     <div>
       <PageHeader
-        title="Sessions"
-        subtitle={workouts ? `${workouts.length} logged` : undefined}
+        title={t("history.title")}
+        subtitle={workouts ? t("history.logged", { n: String(workouts.length) }) : undefined}
         back="/you"
         action={
           workouts && workouts.length > 0 ? (
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => (selecting ? stopSelecting() : setSelecting(true))}>
-              {selecting ? "Done" : "Select"}
+              {selecting ? t("ui.done") : t("history.select")}
             </button>
           ) : undefined
         }
@@ -120,21 +120,21 @@ export default function History() {
         <input
           type="search"
           className="input pl-10"
-          placeholder="Search notes, titles, exercises, #tags"
-          aria-label="Search your sessions"
+          placeholder={t("history.searchPlaceholder")}
+          aria-label={t("history.search")}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
       </div>
       {query.trim() && (
         <p className="mb-3 px-1 text-sm text-dim" role="status">
-          {rows.length} session{rows.length === 1 ? "" : "s"} match
+          {t("history.matches", { count: rows.length, n: String(rows.length) })}
         </p>
       )}
       {disciplines.length > 1 && (
         <div className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:-mx-6 sm:px-6">
           <button type="button" className={`chip h-9 px-3.5 ${!filter ? "chip-accent" : ""}`} onClick={() => setParams(query ? { q: query } : {})}>
-            All
+            {t("history.all")}
           </button>
           {disciplines.map((d) => (
             <button key={d} type="button" className={`chip h-9 px-3.5 ${filter === d ? "chip-accent" : ""}`} onClick={() => setParams({ ...(filter === d ? {} : { filter: d }), ...(query ? { q: query } : {}) })}>
@@ -147,12 +147,12 @@ export default function History() {
       {workouts && rows.length === 0 ? (
         <Empty
           icon={<CalendarBlank size={26} />}
-          title={filter || query ? "Nothing here" : "No sessions yet"}
-          body={query ? "No session matches that search. Searching covers this device's history: titles, notes, exercises and tags." : filter ? "Nothing matches this filter." : "Your first one takes ten seconds."}
+          title={filter || query ? t("history.empty.filteredTitle") : t("history.empty.title")}
+          body={query ? t("history.empty.search") : filter ? t("history.empty.filter") : t("history.empty.body")}
           action={
             !filter && !query && (
               <button type="button" className="btn btn-primary" onClick={() => openLog()}>
-                Log a session
+                {t("nav.log")}
               </button>
             )
           }
@@ -168,7 +168,7 @@ export default function History() {
                   <h2 className="font-semibold">{label(g.week)}</h2>
                   {cell && (
                     <span className={`chip h-6 ${cell.status === "kept" ? "chip-accent" : cell.status === "missed" || cell.status === "open" || cell.status === "paused" ? "" : "chip-flame"}`}>
-                      {cell.status === "open" ? `${Math.max(days, cell.days)} of ${cell.target}` : cell.status === "kept" ? "Kept" : cell.status === "frozen" ? "Frozen" : cell.status === "repaired" ? "Repaired" : cell.status === "paused" ? "Paused" : `${cell.days} of ${cell.target}`}
+                      {cell.status === "open" ? t("history.week.of", { days: Math.max(days, cell.days), target: cell.target }) : cell.status === "kept" ? t("history.week.kept") : cell.status === "frozen" ? t("history.week.frozen") : cell.status === "repaired" ? t("history.week.repaired") : cell.status === "paused" ? t("history.week.paused") : t("history.week.of", { days: cell.days, target: cell.target })}
                     </span>
                   )}
                 </div>
@@ -183,7 +183,7 @@ export default function History() {
                           type="button"
                           className="absolute inset-0 flex items-center justify-end pr-4"
                           aria-pressed={picked.has(w.id)}
-                          aria-label={`Select ${lib?.discipline(w.discipline)?.name ?? w.discipline}, ${fmtMonthDay(w.local_date)}`}
+                          aria-label={t("history.selectOne", { name: lib?.discipline(w.discipline)?.name ?? w.discipline, date: fmtMonthDay(w.local_date) })}
                           onClick={() => toggle(w.id)}
                         >
                           {picked.has(w.id) ? <CheckCircle size={24} weight="fill" className="text-accent-text" /> : <Circle size={24} className="text-dim" />}
@@ -198,24 +198,24 @@ export default function History() {
             );
           })}
           {selecting && n > 0 && (
-            <div className="sticky bottom-24 z-10 card-raised flex items-center gap-2 p-2" role="toolbar" aria-label="Selected sessions">
-              <span className="num flex-1 px-2 text-sm font-semibold">{n} selected</span>
+            <div className="sticky bottom-24 z-10 card-raised flex items-center gap-2 p-2" role="toolbar" aria-label={t("history.selected")}>
+              <span className="num flex-1 px-2 text-sm font-semibold">{t("history.selectedCount", { n: String(n) })}</span>
               <button type="button" className="btn btn-secondary btn-sm" onClick={() => setTagging(true)}>
-                <Tag size={16} /> Tag
+                <Tag size={16} /> {t("history.bulk.tag")}
               </button>
               {(gyms.data?.length ?? 0) > 0 && (
                 <button type="button" className="btn btn-secondary btn-sm" onClick={() => setPlacing(true)}>
-                  <Warehouse size={16} /> Gym
+                  <Warehouse size={16} /> {t("history.bulk.gym")}
                 </button>
               )}
               <button type="button" className="btn btn-danger btn-sm" onClick={() => void bulkDelete()}>
-                <Trash size={16} /> Delete
+                <Trash size={16} /> {t("history.bulk.delete")}
               </button>
             </div>
           )}
           {rows.length > shown && (
             <button type="button" className="btn btn-secondary w-full" onClick={() => setShown(shown + 60)}>
-              Show more
+              {t("history.showMore")}
             </button>
           )}
         </div>
@@ -223,18 +223,18 @@ export default function History() {
       <Sheet
         open={tagging}
         onClose={() => setTagging(false)}
-        title={`Tag ${sessions(n)}`}
+        title={t("history.bulk.tagTitle", { count: n, n: String(n) })}
         footer={
           <button type="button" className="btn btn-primary w-full" disabled={!tag.trim()} onClick={() => void bulkTag()}>
-            Add tag
+            {t("history.bulk.addTag")}
           </button>
         }
       >
-        <label className="field-label" htmlFor="bulk-tag">Tag</label>
-        <input id="bulk-tag" className="input" placeholder="deload, travel, with-sam" value={tag} maxLength={30} onChange={(e) => setTag(e.target.value)} onKeyDown={(e) => e.key === "Enter" && void bulkTag()} />
-        <p className="field-hint">Private, like all tags. Added alongside any tags they already have.</p>
+        <label className="field-label" htmlFor="bulk-tag">{t("history.bulk.tag")}</label>
+        <input id="bulk-tag" className="input" placeholder={t("history.bulk.tagPlaceholder")} value={tag} maxLength={30} onChange={(e) => setTag(e.target.value)} onKeyDown={(e) => e.key === "Enter" && void bulkTag()} />
+        <p className="field-hint">{t("history.bulk.tagHint")}</p>
       </Sheet>
-      <Sheet open={placing} onClose={() => setPlacing(false)} title={`Where were ${sessions(n)}?`}>
+      <Sheet open={placing} onClose={() => setPlacing(false)} title={t("history.bulk.gymTitle", { count: n, n: String(n) })}>
         <div className="flex flex-col gap-2">
           {gyms.data?.map((g) => (
             <button key={g.id} type="button" className="btn btn-secondary w-full" onClick={() => void bulkGym(g.id)}>
@@ -242,7 +242,7 @@ export default function History() {
             </button>
           ))}
           <button type="button" className="btn btn-ghost w-full" onClick={() => void bulkGym(null)}>
-            No gym
+            {t("history.bulk.noGym")}
           </button>
         </div>
       </Sheet>

@@ -1,5 +1,6 @@
 import { toast } from "../components/toast";
 import { api } from "./api";
+import { t } from "./i18n";
 
 /** Service worker, install prompt, push subscription and the app badge. */
 
@@ -12,10 +13,10 @@ export function registerServiceWorker() {
       const reg = await navigator.serviceWorker.register("/sw.js");
       const offer = (worker: ServiceWorker) => {
         waiting = worker;
-        toast("A new version is ready", {
-          body: "Update now, or it loads next time you open the app.",
+        toast(t("app.update.title"), {
+          body: t("app.update.body"),
           duration: 12000,
-          action: { label: "Update", onClick: applyUpdate },
+          action: { label: t("app.update.action"), onClick: applyUpdate },
         });
       };
       if (reg.waiting && navigator.serviceWorker.controller) offer(reg.waiting);

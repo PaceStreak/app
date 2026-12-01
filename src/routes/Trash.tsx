@@ -7,6 +7,7 @@ import { api, errorText } from "../lib/api";
 import { fmtMonthDay } from "../lib/dates";
 import { queryClient } from "../lib/queries";
 import { restore } from "../lib/undo";
+import { t, type MessageKey } from "../lib/i18n";
 
 interface TrashItem {
   id: string;
@@ -17,25 +18,25 @@ interface TrashItem {
   purge_after: string;
 }
 
-const KIND: Record<TrashItem["kind"], { label: string; refresh: string[] }> = {
-  habit: { label: "Habit", refresh: ["habits", "habit", "stats"] },
-  meal: { label: "Meal", refresh: ["nutrition", "nutrition-history", "nutrition-recent"] },
-  food: { label: "Saved food", refresh: ["foods"] },
-  recipe: { label: "Recipe", refresh: ["recipes"] },
-  journal: { label: "Journal entry", refresh: ["journal"] },
-  habit_routine: { label: "Routine", refresh: ["habit-routines"] },
-  workout: { label: "Session", refresh: ["stats", "progress", "workouts"] },
+const KIND: Record<TrashItem["kind"], { label: MessageKey; refresh: string[] }> = {
+  habit: { label: "trash.kind.habit", refresh: ["habits", "habit", "stats"] },
+  meal: { label: "trash.kind.meal", refresh: ["nutrition", "nutrition-history", "nutrition-recent"] },
+  food: { label: "trash.kind.food", refresh: ["foods"] },
+  recipe: { label: "trash.kind.recipe", refresh: ["recipes"] },
+  journal: { label: "trash.kind.journal", refresh: ["journal"] },
+  habit_routine: { label: "trash.kind.routine", refresh: ["habit-routines"] },
+  workout: { label: "trash.kind.workout", refresh: ["stats", "progress", "workouts"] },
 };
 
 const daysLeft = (iso: string) => Math.max(0, Math.ceil((new Date(iso).getTime() - Date.now()) / 86_400_000));
 
 /** Everything deleted in the last 30 days, restorable with its history. */
 export default function Trash() {
-  const q = useQuery({ queryKey: ["trash"], queryFn: () => api<TrashItem[]>("/trash") });
+  const q = useQuery({ queryKey: ["trash"], queryFn: () => { return api<TrashItem[]>("/trash"); } });
   const [confirmSheet, ask] = useConfirm();
 
   const forget = async (item: TrashItem) => {
-    if (!(await ask({ title: `Delete ${item.label} for good?`, body: "This can't be undone.", confirm: "Delete for good", danger: true }))) return;
+    if (!(await ask({ title: t("trash.forget.title", { label: item.label }), body: t("trash.forget.body"), confirm: t("trash.forget.confirm"), danger: true }))) return;
     try {
       await api(`/trash/${item.id}`, { method: "DELETE" });
       await queryClient.invalidateQueries({ queryKey: ["trash"] });
@@ -45,11 +46,11 @@ export default function Trash() {
   };
 
   const empty = async () => {
-    if (!(await ask({ title: "Empty the trash?", body: `${q.data?.length ?? 0} items will be deleted for good. This can't be undone.`, confirm: "Empty trash", danger: true }))) return;
+    if (!(await ask({ title: t("trash.empty.title"), body: t("trash.empty.body", { n: String(q.data?.length ?? 0) }), confirm: t("trash.empty.confirm"), danger: true }))) return;
     try {
       await api("/trash", { method: "DELETE" });
       await queryClient.invalidateQueries({ queryKey: ["trash"] });
-      toast.success("Trash emptied");
+      toast.success(t("trash.empty.done"));
     } catch (err) {
       toast.error(errorText(err));
     }
@@ -59,13 +60,13 @@ export default function Trash() {
   return (
     <div>
       <PageHeader
-        title="Trash"
+        title={t("trash.title")}
         back="/settings/data"
-        subtitle="Deleted things stay here for 30 days, then go for good."
+        subtitle={t("trash.subtitle")}
         action={
           q.data?.length ? (
             <button type="button" className="btn btn-ghost text-danger" onClick={() => void empty()}>
-              Empty
+              {t("trash.empty.button")}
             </button>
           ) : null
         }
@@ -73,7 +74,7 @@ export default function Trash() {
       {!q.data ? (
         <Loading />
       ) : q.data.length === 0 ? (
-        <Empty icon={<TrashIcon size={26} />} title="The trash is empty" body="When you delete a habit, a meal, a session or a journal entry, it waits here for 30 days in case you change your mind." />
+        <Empty icon={<TrashIcon size={26} />} title={t("trash.none.title")} body={t("trash.none.body")} />
       ) : (
         <ul className="card mt-4 divide-y divide-line">
           {q.data.map((item) => (
@@ -81,14 +82,14 @@ export default function Trash() {
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">{item.label}</p>
                 <p className="text-sm text-dim">
-                  {KIND[item.kind]?.label ?? item.kind} · deleted {fmtMonthDay(item.deleted_at.slice(0, 10))} · {daysLeft(item.purge_after)} days left
+                  {t("trash.itemLine", { kind: KIND[item.kind] ? t(KIND[item.kind].label) : item.kind, date: fmtMonthDay(item.deleted_at.slice(0, 10)), days: daysLeft(item.purge_after) })}
                 </p>
               </div>
-              <button type="button" className="btn btn-ghost btn-icon" aria-label={`Delete ${item.label} for good`} onClick={() => void forget(item)}>
+              <button type="button" className="btn btn-ghost btn-icon" aria-label={t("trash.forget.label", { label: item.label })} onClick={() => void forget(item)}>
                 <TrashIcon size={18} />
               </button>
               <button type="button" className="btn btn-sm" onClick={() => void restore(item.id, item.label, KIND[item.kind]?.refresh ?? [])}>
-                <ArrowCounterClockwise size={16} /> Restore
+                <ArrowCounterClockwise size={16} /> {t("trash.restore")}
               </button>
             </li>
           ))}

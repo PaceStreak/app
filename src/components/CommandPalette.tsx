@@ -10,28 +10,38 @@ import { useHabits } from "../lib/queries";
 import { SEARCH_KIND, useSearch } from "../lib/search";
 import { useMe } from "../lib/session";
 import { useLog } from "../shell/LogContext";
+import { t, type MessageKey } from "../lib/i18n";
+
+type Group = "go" | "do" | "tick" | "found";
+
+const GROUP_LABEL: Record<Group, MessageKey> = {
+  go: "palette.group.go",
+  do: "palette.group.do",
+  tick: "palette.group.tick",
+  found: "palette.group.found",
+};
 
 interface Command {
   id: string;
-  group: "Go to" | "Do" | "Tick a habit" | "Found";
+  group: Group;
   label: string;
   hint?: string;
   keywords?: string;
-  run: () => void | Promise<void>;
+  run(): void | Promise<void>;
 }
 
 /** Screens reachable by `g` then a letter, and from the palette. */
-const GO_KEYS: { key: string; to: string; label: string }[] = [
-  { key: "t", to: "/", label: "Today" },
-  { key: "h", to: "/habits", label: "Habits" },
-  { key: "f", to: "/food", label: "Food" },
-  { key: "j", to: "/journal", label: "Journal" },
-  { key: "i", to: "/insights", label: "Insights" },
-  { key: "p", to: "/progress", label: "Progress" },
-  { key: "y", to: "/history", label: "History" },
-  { key: "b", to: "/body", label: "Body" },
-  { key: "n", to: "/notifications", label: "Notifications" },
-  { key: "s", to: "/settings", label: "Settings" },
+const GO_KEYS: { key: string; to: string; label: MessageKey }[] = [
+  { key: "t", to: "/", label: "nav.today" },
+  { key: "h", to: "/habits", label: "palette.go.habits" },
+  { key: "f", to: "/food", label: "palette.go.food" },
+  { key: "j", to: "/journal", label: "palette.go.journal" },
+  { key: "i", to: "/insights", label: "palette.go.insights" },
+  { key: "p", to: "/progress", label: "nav.progress" },
+  { key: "y", to: "/history", label: "palette.go.history" },
+  { key: "b", to: "/body", label: "palette.go.body" },
+  { key: "n", to: "/notifications", label: "nav.notifications" },
+  { key: "s", to: "/settings", label: "nav.settings" },
 ];
 
 const typing = (e: KeyboardEvent) => {
@@ -102,14 +112,14 @@ export function CommandPalette() {
   return (
     <>
       {open && <Palette onClose={() => setOpen(false)} onHelp={() => { setOpen(false); setHelp(true); }} />}
-      <Sheet open={help} onClose={() => setHelp(false)} title="Keyboard shortcuts">
+      <Sheet open={help} onClose={() => setHelp(false)} title={t("palette.shortcuts")}>
         <dl className="grid grid-cols-[auto_1fr] items-center gap-x-6 gap-y-2.5">
           {[
-            ["⌘ K", "Command palette (Ctrl K on Windows and Linux)"],
-            ["/", "Search"],
-            ["N", "Log a session"],
-            ["?", "This list"],
-            ...GO_KEYS.map((g) => [`G ${g.key.toUpperCase()}`, g.label]),
+            ["⌘ K", t("palette.help.palette")],
+            ["/", t("palette.search")],
+            ["N", t("nav.log")],
+            ["?", t("palette.help.list")],
+            ...GO_KEYS.map((g) => [`G ${g.key.toUpperCase()}`, t(g.label)]),
           ].map(([k, v]) => (
             <div key={k} className="contents">
               <dt>
@@ -139,26 +149,26 @@ function Palette({ onClose, onHelp }: { onClose: () => void; onHelp: () => void 
   const commands = useMemo<Command[]>(() => {
     const go = (to: string) => () => navigate(to);
     const base: Command[] = [
-      { id: "log", group: "Do", label: "Log a session", hint: "N", keywords: "workout train add", run: () => openLog() },
-      { id: "meal", group: "Do", label: "Log food", keywords: "meal calories eat", run: go("/food") },
-      { id: "mood", group: "Do", label: "Write in the journal", keywords: "mood note diary", run: go("/journal") },
-      { id: "day", group: "Do", label: "See everything today", keywords: "day summary", run: go(`/day/${today}`) },
-      { id: "trash", group: "Do", label: "Open the trash", keywords: "deleted restore undo", run: go("/trash") },
-      { id: "help", group: "Do", label: "Keyboard shortcuts", hint: "?", keywords: "keys help", run: onHelp },
-      ...GO_KEYS.map((g) => ({ id: `go:${g.to}`, group: "Go to" as const, label: g.label, hint: `G ${g.key.toUpperCase()}`, run: go(g.to) })),
-      { id: "go:search", group: "Go to", label: "Search", hint: "/", run: go("/search") },
-      { id: "go:records", group: "Go to", label: "Personal records", run: go("/records") },
-      { id: "go:routines", group: "Go to", label: "Routines", run: go("/routines") },
-      { id: "go:plans", group: "Go to", label: "Training plans", run: go("/plans") },
-      { id: "go:tools", group: "Go to", label: "Tools", keywords: "timer plates", run: go("/tools") },
+      { id: "log", group: "do", label: t("nav.log"), hint: "N", keywords: "workout train add", run: () => openLog() },
+      { id: "meal", group: "do", label: t("palette.do.food"), keywords: "meal calories eat", run: go("/food") },
+      { id: "mood", group: "do", label: t("palette.do.journal"), keywords: "mood note diary", run: go("/journal") },
+      { id: "day", group: "do", label: t("palette.do.day"), keywords: "day summary", run: go(`/day/${today}`) },
+      { id: "trash", group: "do", label: t("palette.do.trash"), keywords: "deleted restore undo", run: go("/trash") },
+      { id: "help", group: "do", label: t("palette.shortcuts"), hint: "?", keywords: "keys help", run: onHelp },
+      ...GO_KEYS.map((g) => ({ id: `go:${g.to}`, group: "go" as const, label: t(g.label), hint: `G ${g.key.toUpperCase()}`, run: go(g.to) })),
+      { id: "go:search", group: "go", label: t("palette.search"), hint: "/", run: go("/search") },
+      { id: "go:records", group: "go", label: t("palette.go.records"), run: go("/records") },
+      { id: "go:routines", group: "go", label: t("palette.go.routines"), run: go("/routines") },
+      { id: "go:plans", group: "go", label: t("palette.go.plans"), run: go("/plans") },
+      { id: "go:tools", group: "go", label: t("nav.tools"), keywords: "timer plates", run: go("/tools") },
     ];
     const ticks: Command[] = habits
       .filter((h) => h.kind !== "quit" && !h.archived)
       .map((h) => ({
         id: `tick:${h.id}`,
-        group: "Tick a habit" as const,
+        group: "tick" as const,
         label: `${h.emoji} ${h.name}`,
-        hint: h.today.done ? "Done" : undefined,
+        hint: h.today.done ? t("ui.done") : undefined,
         keywords: "tick done habit",
         run: async () => {
           if (h.today.done) {
@@ -168,7 +178,7 @@ function Palette({ onClose, onHelp }: { onClose: () => void; onHelp: () => void 
           const goal = h.kind === "check" ? 1 : (h.daily_goal ?? 1);
           try {
             await setHabitDay(h, today, Math.max(goal, h.today.amount), today);
-            if (isDone(h, goal)) toast.success(`${h.name}: done`);
+            if (isDone(h, goal)) toast.success(t("palette.ticked", { name: h.name }));
           } catch (err) {
             toast.error(errorText(err));
           }
@@ -179,13 +189,13 @@ function Palette({ onClose, onHelp }: { onClose: () => void; onHelp: () => void 
 
   const found: Command[] = (search.data?.results ?? []).map((r) => ({
     id: `found:${r.kind}:${r.id}`,
-    group: "Found",
+    group: "found",
     label: r.title,
     hint: SEARCH_KIND[r.kind],
     run: () => navigate(r.url),
   }));
   // Without a query, the habits still open today; with one, everything that matches.
-  const shown = q.trim() ? [...commands.filter((c) => matches(c, q.trim())), ...found] : commands.filter((c) => c.group !== "Tick a habit" || c.hint !== "Done");
+  const shown = q.trim() ? [...commands.filter((c) => matches(c, q.trim())), ...found] : commands.filter((c) => c.group !== "tick" || c.hint !== t("ui.done"));
   const clamped = Math.min(active, Math.max(0, shown.length - 1));
 
   useEffect(() => setActive(0), [q]);
@@ -214,7 +224,7 @@ function Palette({ onClose, onHelp }: { onClose: () => void; onHelp: () => void 
 
   let lastGroup = "";
   return (
-    <Sheet open onClose={onClose} title="Go anywhere">
+    <Sheet open onClose={onClose} title={t("palette.title")}>
       <div className="relative">
         <MagnifyingGlass size={18} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-dim" aria-hidden />
         <input
@@ -224,20 +234,20 @@ function Palette({ onClose, onHelp }: { onClose: () => void; onHelp: () => void 
           aria-expanded="true"
           aria-controls={listId}
           aria-activedescendant={shown[clamped] ? `${listId}-${clamped}` : undefined}
-          aria-label="Type a command or search"
-          placeholder="Type a command, a habit, or search"
+          aria-label={t("palette.input")}
+          placeholder={t("palette.placeholder")}
           value={q}
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={onKeyDown}
         />
       </div>
-      <ul ref={listRef} id={listId} role="listbox" aria-label="Commands" className="mt-3 max-h-[55vh] overflow-y-auto">
+      <ul ref={listRef} id={listId} role="listbox" aria-label={t("palette.list")} className="mt-3 max-h-[55vh] overflow-y-auto">
         {shown.map((cmd, i) => {
           const heading = cmd.group !== lastGroup ? cmd.group : null;
           lastGroup = cmd.group;
           return (
             <li key={cmd.id} role="presentation">
-              {heading && <p className="nav-label mt-2 px-3">{heading}</p>}
+              {heading && <p className="nav-label mt-2 px-3">{t(GROUP_LABEL[heading])}</p>}
               <div
                 id={`${listId}-${i}`}
                 data-index={i}
@@ -253,7 +263,7 @@ function Palette({ onClose, onHelp }: { onClose: () => void; onHelp: () => void 
             </li>
           );
         })}
-        {shown.length === 0 && <li className="px-3 py-6 text-center text-sm text-dim">{q.trim().length >= 2 && search.isFetching ? "Searching…" : "Nothing matches."}</li>}
+        {shown.length === 0 && <li className="px-3 py-6 text-center text-sm text-dim">{q.trim().length >= 2 && search.isFetching ? t("palette.searching") : t("palette.noMatch")}</li>}
       </ul>
     </Sheet>
   );

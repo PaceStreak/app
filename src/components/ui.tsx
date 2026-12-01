@@ -56,7 +56,7 @@ export function PageHeader({
             }
           }}
           className="btn btn-ghost btn-icon -ml-3 shrink-0"
-          aria-label="Back"
+          aria-label={t("common.back")}
         >
           <ArrowLeft size={22} />
         </Link>
@@ -159,12 +159,12 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
   return (
     <Empty
       icon={<CloudSlash size={26} />}
-      title={offline ? "You're offline" : "Couldn't load this"}
-      body={offline ? "This needs a connection. Your logging still works offline." : (error as Error)?.message}
+      title={offline ? t("ui.error.offlineTitle") : t("ui.error.title")}
+      body={offline ? t("ui.error.offlineBody") : (error as Error)?.message}
       action={
         onRetry && (
           <button type="button" className="btn btn-secondary" onClick={onRetry}>
-            Try again
+            {t("ui.tryAgain")}
           </button>
         )
       }

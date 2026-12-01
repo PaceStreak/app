@@ -8,6 +8,7 @@
  */
 
 import { ApiError, api } from "./api";
+import { t } from "./i18n";
 
 type Json = Record<string, unknown>;
 type Ceremony = { challenge_id: string; options: Json };
@@ -121,7 +122,7 @@ export function wasCancelled(err: unknown): boolean {
 export async function addPasskey(password: string, name?: string): Promise<Passkey> {
   const start = await api<Ceremony>("/auth/passkeys/register/options", { body: { password } });
   const cred = (await navigator.credentials.create({ publicKey: creationOptions(start.options) })) as PublicKeyCredential | null;
-  if (!cred) throw new DOMException("No passkey was created", "NotAllowedError");
+  if (!cred) throw new DOMException(t("app.passkey.notCreated"), "NotAllowedError");
   return api<Passkey>("/auth/passkeys/register", {
     body: { challenge_id: start.challenge_id, credential: registrationJson(cred), name: name || undefined },
   });
@@ -139,7 +140,7 @@ export async function signInWithPasskey(opts: { conditional?: boolean; signal?: 
     mediation: opts.conditional ? "conditional" : "optional",
     signal: opts.signal,
   })) as PublicKeyCredential | null;
-  if (!cred) throw new DOMException("No passkey was chosen", "NotAllowedError");
+  if (!cred) throw new DOMException(t("app.passkey.notChosen"), "NotAllowedError");
   try {
     return await api<Tokens>("/auth/passkeys/sign-in", {
       body: { challenge_id: start.challenge_id, credential: assertionJson(cred) },

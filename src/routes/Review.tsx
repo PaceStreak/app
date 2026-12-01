@@ -6,7 +6,7 @@ import { Empty, ErrorState, Loading, PageHeader, Section, Stat } from "../compon
 import { ApiError, api } from "../lib/api";
 import { fmtMonthDay } from "../lib/dates";
 import { useMe } from "../lib/session";
-import { plural } from "../lib/units";
+import { t } from "../lib/i18n";
 
 interface YearReview {
   year: number;
@@ -41,7 +41,9 @@ export default function Review() {
   const asked = Number(params.get("year")) || null;
   const q = useQuery({
     queryKey: ["review", asked],
-    queryFn: () => api<YearReview>(`/me/review${asked ? `?year=${asked}` : ""}`),
+    queryFn: () => {
+      return api<YearReview>(`/me/review${asked ? `?year=${asked}` : ""}`);
+    },
     retry: (count, err) => !(err instanceof ApiError && err.status === 404) && count < 2,
   });
   const year = q.data?.year ?? asked ?? thisYear;
@@ -50,15 +52,15 @@ export default function Review() {
   return (
     <div>
       <PageHeader
-        title={`${year} in review`}
+        title={t("review.title", { year: String(year) })}
         back="/progress"
-        subtitle={q.data && !q.data.complete ? "So far this year" : undefined}
+        subtitle={q.data && !q.data.complete ? t("review.soFar") : undefined}
         action={
           <div className="flex gap-1">
-            <button type="button" className="btn btn-ghost btn-icon" aria-label="Previous year" onClick={() => go(year - 1)}>
+            <button type="button" className="btn btn-ghost btn-icon" aria-label={t("review.previous")} onClick={() => go(year - 1)}>
               <CaretLeft size={20} />
             </button>
-            <button type="button" className="btn btn-ghost btn-icon" aria-label="Next year" disabled={year >= thisYear} onClick={() => go(year + 1)}>
+            <button type="button" className="btn btn-ghost btn-icon" aria-label={t("review.next")} disabled={year >= thisYear} onClick={() => go(year + 1)}>
               <CaretRight size={20} />
             </button>
           </div>
@@ -66,7 +68,7 @@ export default function Review() {
       />
       {q.isError ? (
         q.error instanceof ApiError && q.error.status === 404 ? (
-          <Empty icon={<CalendarBlank size={26} />} title={`Nothing logged in ${year}`} body="Pick another year, or start this one." />
+          <Empty icon={<CalendarBlank size={26} />} title={t("review.emptyTitle", { year: String(year) })} body={t("review.emptyBody")} />
         ) : (
           <ErrorState error={q.error} onRetry={() => void q.refetch()} />
         )
@@ -84,43 +86,44 @@ function ReviewBody({ r }: { r: YearReview }) {
   return (
     <>
       <div className="card p-5">
-        <p className="text-sm font-semibold text-accent-text">Since {fmtMonthDay(r.first_day)}</p>
+        <p className="text-sm font-semibold text-accent-text">{t("review.since", { date: fmtMonthDay(r.first_day) })}</p>
         <p className="num mt-2 text-5xl font-semibold tracking-tight">
           {r.days_trained}
-          <span className="text-lg font-normal text-dim"> days you showed up</span>
+          <span className="text-lg font-normal text-dim">{t("review.showedUp")}</span>
         </p>
         <p className="mt-3 text-muted">
-          {r.weeks_kept} of {r.weeks_closed - r.weeks_paused} weeks kept ({keptShare}%)
-          {r.weeks_paused > 0 && `, and ${r.weeks_paused} paused to rest or recover`}.
+          {r.weeks_paused > 0
+            ? t("review.keptPaused", { kept: r.weeks_kept, weeks: r.weeks_closed - r.weeks_paused, share: keptShare, paused: r.weeks_paused })
+            : t("review.kept", { kept: r.weeks_kept, weeks: r.weeks_closed - r.weeks_paused, share: keptShare })}
         </p>
       </div>
 
       <div className="mt-4 grid grid-cols-3 gap-3">
-        <Stat label="Longest streak" value={`${r.longest_streak} wk`} />
-        <Stat label="Consistency" value={`${r.consistency}%`} />
-        <Stat label="Sessions" value={r.sessions} />
+        <Stat label={t("review.longest")} value={t("review.weeks", { weeks: String(r.longest_streak) })} />
+        <Stat label={t("review.consistency")} value={`${r.consistency}%`} />
+        <Stat label={t("review.sessions")} value={r.sessions} />
       </div>
 
-      <Section title="Month by month">
+      <Section title={t("review.months")}>
         <div className="card p-4">
           <BarChart
-            title={`Days trained per month in ${r.year}`}
-            bars={r.months.map((m) => ({ key: m.month, label: m.month, value: m.days, display: `${m.days} day${m.days === 1 ? "" : "s"}` }))}
+            title={t("review.monthsChart", { year: String(r.year) })}
+            bars={r.months.map((m) => ({ key: m.month, label: m.month, value: m.days, display: t("review.days", { count: m.days }) }))}
           />
           <p className="mt-2 text-sm text-dim">
-            Best month: {r.best_month.month}, {plural(r.best_month.days, "day")}. Your most common training day was {r.favourite_weekday}.
+            {t("review.bestMonth", { month: r.best_month.month, count: r.best_month.days, weekday: r.favourite_weekday })}
           </p>
         </div>
       </Section>
 
       {r.disciplines.length > 0 && (
-        <Section title="What you did">
+        <Section title={t("review.whatYouDid")}>
           <ul className="card divide-y divide-line">
             {r.disciplines.map((d) => (
               <li key={d.id} className="flex items-center justify-between px-4 py-3">
                 <span>{d.name}</span>
                 <span className="num text-dim">
-                  {d.sessions} session{d.sessions === 1 ? "" : "s"}
+                  {t("review.disciplineSessions", { count: d.sessions, n: String(d.sessions) })}
                 </span>
               </li>
             ))}
@@ -129,12 +132,12 @@ function ReviewBody({ r }: { r: YearReview }) {
       )}
 
       {(r.milestones.length > 0 || r.records_count > 0 || r.badges.length > 0) && (
-        <Section title="Highlights">
+        <Section title={t("review.highlights")}>
           <ul className="card divide-y divide-line">
             {r.milestones.map((m) => (
               <li key={m.week_start} className="flex items-center gap-3 px-4 py-3">
                 <Fire size={18} weight="fill" className="text-flame" aria-hidden />
-                <span className="flex-1">{m.weeks}-week streak</span>
+                <span className="flex-1">{t("review.milestone", { weeks: String(m.weeks) })}</span>
                 <span className="text-sm text-dim">{fmtMonthDay(m.week_start)}</span>
               </li>
             ))}
@@ -153,11 +156,11 @@ function ReviewBody({ r }: { r: YearReview }) {
               </li>
             ))}
           </ul>
-          {r.records_count > r.top_records.length && <p className="field-hint">{r.records_count} personal records in all. The biggest jumps are shown.</p>}
+          {r.records_count > r.top_records.length && <p className="field-hint">{t("review.recordsCount", { n: String(r.records_count) })}</p>}
         </Section>
       )}
 
-      <p className="mt-8 text-center text-sm text-dim">Attendance, not volume. The weeks you kept are the whole story.</p>
+      <p className="mt-8 text-center text-sm text-dim">{t("review.footer")}</p>
     </>
   );
 }

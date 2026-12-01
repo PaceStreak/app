@@ -2,6 +2,7 @@ import { toast } from "../components/toast";
 import { ApiError, api, errorText } from "./api";
 import { queryClient } from "./queries";
 import { sendOrQueueWithResult } from "./requests";
+import { t } from "./i18n";
 
 /**
  * Delete something on the server and offer Undo. The server keeps a copy in
@@ -26,7 +27,7 @@ export async function deleteWithUndo(opts: {
       const sent = await sendOrQueueWithResult<{ trash_id: string | null }>(opts.path, "DELETE");
       if (sent.status === "queued") {
         await refresh();
-        toast(`${opts.label} deleted`, { body: "Saved on this phone; it syncs when you're back online." });
+        toast(t("trash.undo.deleted", { label: opts.label }), { body: t("trash.undo.queued") });
         return true;
       }
       trashId = sent.data?.trash_id ?? null;
@@ -39,11 +40,11 @@ export async function deleteWithUndo(opts: {
   }
   await refresh();
   void queryClient.invalidateQueries({ queryKey: ["trash"] });
-  toast(`${opts.label} deleted`, {
+  toast(t("trash.undo.deleted", { label: opts.label }), {
     duration: 7000,
     action: trashId
       ? {
-          label: "Undo",
+          label: t("trash.undo.undo"),
           onClick: () => void restore(trashId!, opts.label, opts.refresh).then((ok) => ok && opts.onUndone?.()),
         }
       : undefined,
@@ -58,13 +59,13 @@ export async function restore(trashId: string, label: string, keys: string[]): P
     if (err instanceof ApiError && err.status === 404) {
       // Past its 30 days, already restored, or deleted for good meanwhile (possibly from another device).
       void queryClient.invalidateQueries({ queryKey: ["trash"] });
-      toast.error(`Can't restore ${label}: it's no longer in the trash`);
+      toast.error(t("trash.undo.gone", { label }));
     } else {
-      toast.error(err instanceof ApiError && err.status === 409 ? `Can't restore ${label}: something already exists in its place` : errorText(err));
+      toast.error(err instanceof ApiError && err.status === 409 ? t("trash.undo.conflict", { label }) : errorText(err));
     }
     return false;
   }
   await Promise.all([...keys, "trash"].map((key) => queryClient.invalidateQueries({ queryKey: [key] })));
-  toast.success(`${label} restored`);
+  toast.success(t("trash.undo.restored", { label }));
   return true;
 }
