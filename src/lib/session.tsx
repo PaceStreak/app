@@ -1,8 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { NetworkError, api, clearSession, hasSession, refresh, setTokens } from "./api";
-import { kvGet, kvSet, unpark, wipe } from "./db";
+import { NetworkError, api, hasSession, refresh, setTokens } from "./api";
+import { claimDevice, kvGet, kvSet, unpark } from "./db";
+import { forgetDevice } from "./pwa";
 import { queryClient, warmOfflineCache } from "./queries";
-import { finalPush, schedulePush, startSync } from "./sync";
+import { endSession } from "./signout";
+import { schedulePush, startSync } from "./sync";
 import type { Me } from "./types";
 
 type Status = "loading" | "anon" | "ready";
@@ -32,12 +34,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const loadMe = useCallback(async (): Promise<Me | null> => {
     const fresh = await api<Me>("/me");
-    const cached = await kvGet<Me>("me");
     // Another person signed in on this device: their data must not mingle.
-    // The previous person's unsent writes are parked, not deleted.
-    if (cached && cached.user.id !== fresh.user.id) {
-      await wipe(cached.user.id);
+    // The previous person's unsent writes are parked, not deleted, and
+    // their notifications stop arriving here.
+    if (await claimDevice(fresh.user.id)) {
       queryClient.clear();
+      void forgetDevice({ withSession: false });
     }
     // Anything this person left unsent when they last signed out comes back.
     try {
@@ -94,6 +96,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     })();
     const onSignedOut = () => {
       setMeState(null);
+      setOffline(false);
       setStatus("anon");
     };
     window.addEventListener("ps:signed-out", onSignedOut);
@@ -115,21 +118,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   );
 
   const signOut = useCallback(async (everywhere = false) => {
-    // Last chance to send anything still queued while the session is valid,
-    // and no sync may run past this point: one finishing after the wipe
-    // below would write this person's data into the next person's store.
-    await finalPush();
-    try {
-      if (everywhere) await api("/auth/logout-all", { method: "POST" });
-      else await api("/auth/logout", { method: "POST", csrf: true, auth: false });
-    } catch {
-      /* sign out locally regardless */
-    }
-    clearSession();
-    // Unsent writes are parked under this person, never thrown away.
-    await wipe((await kvGet<Me>("me"))?.user.id);
-    queryClient.clear();
+    await endSession(everywhere);
     setMeState(null);
+    setOffline(false);
     setStatus("anon");
   }, []);
 

@@ -368,9 +368,6 @@ export default {
   "trash.undo.restored": "{label} restored",
 
   // App-wide messages from src/lib
-  "app.update.title": "A new version is ready",
-  "app.update.body": "Update now, or it loads next time you open the app.",
-  "app.update.action": "Update",
   "app.barcode.unsupported": "This browser can't read barcodes",
 
   // Coach cards on Today (src/lib/coach.ts)

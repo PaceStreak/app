@@ -21,7 +21,7 @@
  */
 
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
-import type { Workout } from "./types";
+import type { Me, Workout } from "./types";
 
 export interface OutboxOp {
   id: string;
@@ -176,13 +176,43 @@ export async function unpark(userId: string): Promise<number> {
 }
 
 /**
+ * Whose data this device's store holds. Kept apart from the cached `me`,
+ * which wipe() clears: a write the signed-out person's session lands after
+ * the wipe (a request already in flight, a sync in another tab) is still
+ * theirs, and the next person to sign in must clear it, not inherit it.
+ */
+const OWNER_KEY = "device.owner";
+
+/**
  * Clear this device for the next person. The current owner's unsent writes
  * and photos are parked first, so they come back when that person returns.
  */
 export async function wipe(ownerId?: string) {
-  await park(ownerId);
   const d = await db();
+  const owner = ownerId ?? ((await d.get("kv", OWNER_KEY)) as string | undefined);
+  await park(owner);
   await Promise.all([d.clear("workouts"), d.clear("outbox"), d.clear("kv"), d.clear("requests"), d.clear("photos")]);
+  if (owner) await d.put("kv", owner, OWNER_KEY);
+}
+
+/**
+ * Make this device's store the signed-in person's. If it held someone
+ * else's data, that is set aside (their unsent writes parked under them)
+ * and this returns true, so in-memory caches can be dropped too. With no
+ * storage at all there is nothing to mingle, and it returns false.
+ */
+export async function claimDevice(userId: string): Promise<boolean> {
+  let d: IDBPDatabase<Schema>;
+  try {
+    d = await db();
+  } catch {
+    return false;
+  }
+  const owner = ((await d.get("kv", "me")) as Me | undefined)?.user.id ?? ((await d.get("kv", OWNER_KEY)) as string | undefined);
+  const other = owner !== undefined && owner !== userId;
+  if (other) await wipe(owner);
+  await d.put("kv", userId, OWNER_KEY);
+  return other;
 }
 
 // Tiny change feed so hooks re-read after local or synced writes.

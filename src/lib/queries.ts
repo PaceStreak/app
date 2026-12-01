@@ -24,6 +24,11 @@ if (typeof window !== "undefined") {
       void queryClient.invalidateQueries({ queryKey: [key] });
     }
   });
+  // The session ended without a sign-out (expired, revoked elsewhere, or
+  // signed out in another tab). Whoever signs in next on this page must not
+  // be shown the previous person's cached screens; the on-device store is
+  // checked separately (db.ts claimDevice).
+  window.addEventListener("ps:signed-out", () => queryClient.clear());
   window.addEventListener("ps:body-synced", () => {
     for (const key of ["weigh-ins", "body", "stats", "habits", "habit"]) void queryClient.invalidateQueries({ queryKey: [key] });
   });
