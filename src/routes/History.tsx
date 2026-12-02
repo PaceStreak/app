@@ -10,6 +10,7 @@ import type { Workout } from "../lib/types";
 import { Empty, ErrorState, PageHeader } from "../components/ui";
 import { WorkoutRow } from "../components/WorkoutRow";
 import { addDays, currentDay, fmtMonthDay, weekStart } from "../lib/dates";
+import { useDayRollover } from "../lib/useDay";
 import { useGyms, useLibrary, useStats, useWorkoutList } from "../lib/queries";
 import { useMe } from "../lib/session";
 import { cleanTag, searchWorkouts } from "../lib/training";
@@ -106,6 +107,8 @@ export default function History() {
     const name = gymId ? (gyms.data?.find((g) => g.id === gymId)?.name ?? t("history.bulk.thatGym")) : t("history.bulk.noGymName");
     offerUndo(t("history.bulk.placed", { count: before.length, n: String(before.length), gym: name }), before);
   };
+  // Re-renders at midnight, so "today" below moves on with the clock.
+  useDayRollover(me.profile.timezone);
   const today = currentDay(stats.data?.today, me.profile.timezone);
   const cells = new Map((stats.data?.chains[0]?.weeks ?? []).map((w) => [w.week_start, w]));
 

@@ -9,6 +9,7 @@ import { Banner, ErrorState, PageHeader } from "../../components/ui";
 import { workoutTitle } from "../../components/WorkoutRow";
 import { api } from "../../lib/api";
 import { currentDay, fmtFullDay, timeOfDay } from "../../lib/dates";
+import { useDayRollover } from "../../lib/useDay";
 import { onWorkoutsChanged } from "../../lib/db";
 import { readWorkout, useGear, useLibrary, useStats, useWorkouts } from "../../lib/queries";
 import { useMe } from "../../lib/session";
@@ -26,6 +27,8 @@ export default function WorkoutDetail() {
   const { id = "" } = useParams();
   const [params] = useSearchParams();
   const me = useMe();
+  // Re-renders at midnight, so "today" below moves on with the clock. A hook, so above every early return.
+  useDayRollover(me.profile.timezone);
   const lib = useLibrary();
   const stats = useStats();
   const all = useWorkouts();

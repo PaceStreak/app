@@ -35,6 +35,7 @@ import { Skeleton } from "../components/ui";
 import { api, errorText } from "../lib/api";
 import { buildCards, placeName, type CardAction, type CoachCard } from "../lib/coach";
 import { addDays, currentDay, parseDay } from "../lib/dates";
+import { useDayRollover } from "../lib/useDay";
 import { kvGet } from "../lib/db";
 import { haptic, prefs } from "../lib/prefs";
 import { canInstall, currentPushSubscription, enablePush, install, onInstallChange, pushSupported } from "../lib/pwa";
@@ -87,6 +88,8 @@ export default function Today() {
   const sync = useSyncState();
   const { openLog } = useLog();
   const navigate = useNavigate();
+  // Re-renders at midnight, so "today" below moves on with the clock.
+  useDayRollover(me.profile.timezone);
   const today = currentDay(stats.data?.today, me.profile.timezone);
   const main = stats.data?.chains[0] ?? null;
   const week = useMemo(
