@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { API, logRun, newAccount, signIn } from "./helpers";
+import { API, auth, logRun, newAccount, signIn } from "./helpers";
 
 /** Screens under conditions a phone meets: odd URLs, a delete still unsynced, a failing API. */
 
@@ -64,3 +64,22 @@ for (const [kind, cut] of [
     await expect(page.getByRole("link", { name: "Today", exact: true }).last()).toBeVisible();
   });
 }
+
+test("a streak milestone in the feed never reads 'undefined'", async ({ page }) => {
+  const { email, token } = await newAccount("feedstreak");
+  // A run every day for five weeks: past the 4-week streak milestone, which the API posts to the feed with
+  // only the number of weeks (the streak's own name stays private).
+  const now = Date.now();
+  const ops = Array.from({ length: 35 }, (_, i) => ({
+    op: "put",
+    id: crypto.randomUUID(),
+    client_updated_at: new Date(now).toISOString(),
+    workout: { discipline: "run", started_at: new Date(now - (i + 1) * 86_400_000).toISOString(), client_updated_at: new Date(now).toISOString(), duration_sec: 1800, distance_m: 5000 },
+  }));
+  const res = await fetch(`${API}/workouts/batch`, { method: "POST", headers: auth(token), body: JSON.stringify({ ops }) });
+  expect(res.ok).toBe(true);
+  await signIn(page, email);
+  await page.goto("/feed");
+  await expect(page.getByText(/-week streak/).first()).toBeVisible();
+  await expect(page.locator("main")).not.toContainText("undefined");
+});

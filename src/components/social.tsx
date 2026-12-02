@@ -110,7 +110,9 @@ function eventHeadline(e: FeedEvent, units: { weight: "kg" | "lb"; distance: "km
       return { title: t("social.event.pr", { label: d.label as string }), detail: [value, d.gain_pct ? `+${(d.gain_pct as number).toFixed(1)}%` : ""].filter(Boolean).join(" · ") };
     }
     case "streak":
-      return { title: t("social.event.streak", { weeks: String(d.weeks) }), detail: t("social.event.streakDetail", { chain: d.chain as string }) };
+      // The API sends only the weeks: the streak's name is the owner's own
+      // words and stays private. Older events may still carry it.
+      return { title: t("social.event.streak", { weeks: String(d.weeks) }), detail: typeof d.chain === "string" && d.chain ? t("social.event.streakDetail", { chain: d.chain }) : "" };
     case "achievement":
       return { title: (d.tier_name as string) || (d.title as string), detail: d.tier ? `${d.title as string} · ${d.tier as string}` : t("social.event.achievement") };
     case "level":
