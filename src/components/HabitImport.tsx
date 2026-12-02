@@ -45,7 +45,10 @@ export function HabitImport() {
     try {
       const done = await send(file, false);
       for (const key of ["habits", "habit", "stats"]) void queryClient.invalidateQueries({ queryKey: [key] });
-      toast.success(t("habits.import.done", { count: done.imported_days, n: String(done.imported_days) }));
+      const left = done.remaining_days ?? 0;
+      toast.success(t("habits.import.done", { count: done.imported_days, n: String(done.imported_days) }), {
+        body: left > 0 ? t("habits.import.moreLeft", { count: left, n: String(left) }) : undefined,
+      });
       setPreview(null);
       setFile(null);
     } catch (err) {
@@ -75,6 +78,16 @@ export function HabitImport() {
                 </li>
               ))}
             </ul>
+            {(preview.remaining_days ?? 0) > 0 && (
+              <p className="text-sm text-muted">
+                {t("habits.import.capped", { count: preview.remaining_days ?? 0, n: String(preview.remaining_days ?? 0) })}
+              </p>
+            )}
+            {(preview.too_old_days ?? 0) > 0 && (
+              <p className="text-sm text-muted">
+                {t("habits.import.tooOld", { count: preview.too_old_days ?? 0, n: String(preview.too_old_days ?? 0) })}
+              </p>
+            )}
             <p className="text-sm text-muted">{t("habits.import.note")}</p>
             <button type="button" className="btn btn-primary w-full" disabled={busy} onClick={() => void confirm()}>
               {t("habits.import.confirm")}
