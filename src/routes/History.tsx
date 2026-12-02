@@ -12,7 +12,8 @@ import { WorkoutRow } from "../components/WorkoutRow";
 import { addDays, currentDay, fmtMonthDay, weekStart } from "../lib/dates";
 import { useGyms, useLibrary, useStats, useWorkoutList } from "../lib/queries";
 import { useMe } from "../lib/session";
-import { searchWorkouts } from "../lib/training";
+import { cleanTag, searchWorkouts } from "../lib/training";
+import { LIMITS } from "../lib/limits";
 import { useLog } from "../shell/LogContext";
 import { t } from "../lib/i18n";
 
@@ -66,18 +67,32 @@ export default function History() {
     offerUndo(t("history.bulk.deleted", { count: before.length, n: String(before.length) }), before);
   };
   const bulkTag = async () => {
-    const slug = tag.trim().toLowerCase().replace(/^#/, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30);
+    // The API's own rule (cleanTags: a 24-character slug, 8 tags at most), so
+    // the tag and the count shown are what the server keeps.
+    const slug = cleanTag(tag);
     if (!slug) return;
     let before: Workout[];
+    let full = 0;
     try {
-      before = await updateWorkouts([...picked], (w) => ({ ...w, tags: [...new Set([...(w.tags ?? []), slug])].slice(0, 8) }));
+      before = await updateWorkouts([...picked], (w) => {
+        const tags = w.tags ?? [];
+        if (tags.includes(slug)) return null;
+        if (tags.length >= LIMITS.tags) {
+          full++;
+          return null;
+        }
+        return { ...w, tags: [...tags, slug] };
+      });
     } catch {
       return void toast.error(t("log.save.failed"));
     }
     setTagging(false);
     setTag("");
     stopSelecting();
-    offerUndo(t("history.bulk.tagged", { tag: slug, count: before.length, n: String(before.length) }), before);
+    const message = t("history.bulk.tagged", { tag: slug, count: before.length, n: String(before.length) });
+    const body = full ? t("history.bulk.tagsFull", { count: full, n: String(full) }) : undefined;
+    if (before.length) toast(message, { body, duration: 8000, action: { label: t("history.undo"), onClick: () => void restoreWorkouts(before).then(() => toast.success(t("history.undone"))) } });
+    else toast(message, { body });
   };
   const bulkGym = async (gymId: string | null) => {
     let before: Workout[];

@@ -87,7 +87,7 @@ function Badge({ a }: { a: Achievement }) {
         </div>
       </div>
       {a.tiered && !a.secret && (
-        <div className="mt-3 flex gap-1.5" aria-label={t("progress.achievements.tiersEarned", { tiers: earnedTiers.map((tier) => t(TIER_LABEL[tier])).join(", ") || t("progress.achievements.tiersNone") })}>
+        <div className="mt-3 flex flex-wrap gap-1.5" aria-label={t("progress.achievements.tiersEarned", { tiers: earnedTiers.map((tier) => t(TIER_LABEL[tier])).join(", ") || t("progress.achievements.tiersNone") })}>
           {TIERS.map((tier, i) => (
             <span key={tier} className={`chip h-6 px-2 text-xs ${a.unlocked[tier] ? "chip-accent" : ""}`}>
               {t(TIER_LABEL[tier])} · {compact(a.thresholds[i])}

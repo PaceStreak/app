@@ -1,0 +1,85 @@
+import { expect, test } from "@playwright/test";
+import { API, auth, logRun, newAccount, signIn } from "./helpers";
+
+/** Screens under conditions a phone meets: odd URLs, a delete still unsynced, a failing API. */
+
+test("record history with no record named says so instead of loading forever", async ({ page }) => {
+  const { email } = await newAccount("rechist");
+  await signIn(page, email);
+  await page.goto("/records/history");
+  await expect(page.getByText("No record here")).toBeVisible();
+  await expect(page.locator(".skeleton")).toHaveCount(0);
+});
+
+test("a session deleted offline can't be reopened for editing and brought back by Save", async ({ page, context }) => {
+  const { email } = await newAccount("deledit");
+  await signIn(page, email);
+  // No signal for the API, so the delete stays queued on the device.
+  await context.route(`${new URL(API).origin}/**`, (route) => route.abort("internetdisconnected"));
+  await logRun(page, "5");
+  await page.getByRole("link", { name: /^Run .*5\.00 km/ }).first().click();
+  await expect(page).toHaveURL(/\/workouts\/[0-9a-f-]+$/);
+  const detail = page.url();
+  await page.getByRole("button", { name: "Delete session" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(page).toHaveURL(/\/history/);
+  // The edit screen, as the back or forward button would bring it back.
+  await page.goto(`${detail}/edit`);
+  await expect(page.getByText("That session isn't on this device.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save", exact: true })).toHaveCount(0);
+});
+
+for (const [screen, path, api] of [
+  ["gear settings", "/settings/gear", "/v1/gear"],
+  ["gym settings", "/settings/gyms", "/v1/gyms"],
+  ["a live workout", "/workouts/live", "/v1/library"],
+] as const) {
+  test(`${screen}, never loaded on this device, says the API is failing instead of loading forever`, async ({ page, context }) => {
+    const { email } = await newAccount("fail");
+    // Failing from the start, so nothing is kept on the device for it.
+    await context.route(`${new URL(API).origin}${api}`, (route) => route.fulfill({ status: 503, contentType: "text/html", body: "<html>unavailable</html>" }));
+    await signIn(page, email);
+    await page.goto(path);
+    await expect(page.getByRole("button", { name: "Try again" })).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator(".skeleton")).toHaveCount(0);
+  });
+}
+
+for (const [kind, cut] of [
+  ["an empty answer", () => ""],
+  ["an answer cut short", (body: string) => body.slice(0, Math.floor(body.length / 2))],
+] as const) {
+  test(`${kind} from the API on a reload keeps the person signed in`, async ({ page, context }) => {
+    const { email } = await newAccount("body");
+    await signIn(page, email);
+    await expect(page.getByRole("link", { name: "Today", exact: true }).last()).toBeVisible();
+    // A 200 whose body didn't arrive whole: a proxy cut it off, or the connection dropped mid-answer.
+    await context.route(`${new URL(API).origin}/v1/me`, async (route) => {
+      const res = await route.fetch();
+      await route.fulfill({ response: res, body: cut(await res.text()) });
+    });
+    await page.reload();
+    await page.waitForTimeout(3000);
+    await expect(page).not.toHaveURL(/\/login/);
+    await expect(page.getByRole("link", { name: "Today", exact: true }).last()).toBeVisible();
+  });
+}
+
+test("a streak milestone in the feed never reads 'undefined'", async ({ page }) => {
+  const { email, token } = await newAccount("feedstreak");
+  // A run every day for five weeks: past the 4-week streak milestone, which the API posts to the feed with
+  // only the number of weeks (the streak's own name stays private).
+  const now = Date.now();
+  const ops = Array.from({ length: 35 }, (_, i) => ({
+    op: "put",
+    id: crypto.randomUUID(),
+    client_updated_at: new Date(now).toISOString(),
+    workout: { discipline: "run", started_at: new Date(now - (i + 1) * 86_400_000).toISOString(), client_updated_at: new Date(now).toISOString(), duration_sec: 1800, distance_m: 5000 },
+  }));
+  const res = await fetch(`${API}/workouts/batch`, { method: "POST", headers: auth(token), body: JSON.stringify({ ops }) });
+  expect(res.ok).toBe(true);
+  await signIn(page, email);
+  await page.goto("/feed");
+  await expect(page.getByText(/-week streak/).first()).toBeVisible();
+  await expect(page.locator("main")).not.toContainText("undefined");
+});

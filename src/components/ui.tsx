@@ -63,7 +63,7 @@ export function PageHeader({
       )}
       <div className="min-w-0 flex-1 pt-1.5">
         <h1 className="text-[1.65rem] leading-tight font-semibold tracking-[-0.02em] text-balance lg:text-[2rem]">{title}</h1>
-        {subtitle && <p className="mt-1 text-[0.95rem] text-muted">{subtitle}</p>}
+        {subtitle && <p className="mt-1 text-[0.95rem] text-muted wrap-anywhere">{subtitle}</p>}
       </div>
       {action && <div className="shrink-0 pt-1">{action}</div>}
     </header>
@@ -331,5 +331,15 @@ export function Stat({ label, value, sub }: { label: string; value: ReactNode; s
       <p className="num mt-0.5 text-2xl font-semibold tracking-tight">{value}</p>
       {sub && <p className="text-sm text-muted">{sub}</p>}
     </div>
+  );
+}
+
+/** A field's problem, under it; nothing when there is none. */
+export function FieldError({ text }: { text?: string }) {
+  if (!text) return null;
+  return (
+    <p className="field-error" role="alert">
+      {text}
+    </p>
   );
 }

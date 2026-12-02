@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useNavigate } from "react-router";
 import { Barbell, Play, Plus } from "../../components/phosphor";
 import { toast } from "../../components/toast";
@@ -12,13 +13,19 @@ export default function Routines() {
   const routines = useRoutines();
   const navigate = useNavigate();
 
+  // One copy at a time: a second tap while the first was on its way made two routines.
+  const [copying, setCopying] = useState(false);
   const fromTemplate = async (id: string) => {
+    if (copying) return;
+    setCopying(true);
     try {
       const r = await api<Routine>(`/routines/from-template/${id}`, { method: "POST" });
       await queryClient.invalidateQueries({ queryKey: ["routines"] });
       navigate(`/routines/${r.id}`);
     } catch (err) {
       toast.error(errorText(err));
+    } finally {
+      setCopying(false);
     }
   };
 
@@ -55,7 +62,7 @@ export default function Routines() {
         <p className="mb-3 text-sm text-dim">{t("library.routines.templatesIntro")}</p>
         <div className="grid gap-3 sm:grid-cols-2">
           {lib?.lib.templates.map((tpl) => (
-            <button key={tpl.id} type="button" onClick={() => void fromTemplate(tpl.id)} className="press card p-4 text-left hover:border-line-lit">
+            <button key={tpl.id} type="button" disabled={copying} onClick={() => void fromTemplate(tpl.id)} className="press card p-4 text-left hover:border-line-lit">
               <span className="block font-semibold">{tpl.name}</span>
               <span className="mt-1 block text-sm text-muted">{tpl.summary}</span>
               <span className="mt-2 block text-xs text-dim">{t("library.routines.exerciseCount", { count: String(tpl.items.length) })}</span>

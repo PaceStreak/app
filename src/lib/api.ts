@@ -223,9 +223,20 @@ export async function api<T = unknown>(path: string, opts: RequestOptions = {}):
     if (!res.ok) throw new ApiError(res.status, message(res.status, await res.json().catch(() => null)));
     return res as T;
   }
-  const data = res.status === 204 ? null : await res.json().catch(() => null);
-  if (!res.ok) throw new ApiError(res.status, message(res.status, data), data);
-  return data as T;
+  if (!res.ok) {
+    const data = await res.json().catch(() => null);
+    throw new ApiError(res.status, message(res.status, data), data);
+  }
+  if (res.status === 204) return null as T;
+  // A success whose body didn't arrive whole (cut off by a proxy or a dropped
+  // connection, or empty) is a failed answer, not "nothing": read as null it
+  // signed the person out on a reload, and was kept as the screen's data.
+  // As a 502 it is retried, and the app runs on what the device has meanwhile.
+  try {
+    return JSON.parse(await res.text()) as T;
+  } catch {
+    throw new ApiError(502, t("errors.server"));
+  }
 }
 
 export const post = <T,>(path: string, body?: unknown) => api<T>(path, { method: "POST", body: body ?? {} });

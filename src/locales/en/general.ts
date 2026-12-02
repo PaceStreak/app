@@ -167,6 +167,7 @@ export default {
   "history.bulk.deleteBody": "Your streak and records are worked out again without them. You can undo straight after.",
   "history.bulk.deleted": { one: "{n} session deleted", other: "{n} sessions deleted" },
   "history.bulk.tagged": { one: "#{tag} added to {n} session", other: "#{tag} added to {n} sessions" },
+  "history.bulk.tagsFull": { one: "{n} already has 8 tags, so it was left as it was.", other: "{n} already have 8 tags, so they were left as they were." },
   "history.bulk.thatGym": "that gym",
   "history.bulk.noGymName": "no gym",
   "history.bulk.placed": { one: "{n} session set to {gym}", other: "{n} sessions set to {gym}" },

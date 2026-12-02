@@ -15,8 +15,11 @@ export default function EditWorkout() {
   useEffect(() => {
     let alive = true;
     setError(null);
+    // A session deleted here but not yet synced is still on the device,
+    // marked deleted: opened again (back, forward, another tab), its Save
+    // brought it back without a word.
     readWorkout(id).then(
-      (w) => alive && setWorkout(w ?? null),
+      (w) => alive && setWorkout(w && !w.deleted_at ? w : null),
       (err: unknown) => alive && setError(err),
     );
     return () => {
