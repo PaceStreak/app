@@ -44,3 +44,23 @@ for (const [screen, path, api] of [
     await expect(page.locator(".skeleton")).toHaveCount(0);
   });
 }
+
+for (const [kind, cut] of [
+  ["an empty answer", () => ""],
+  ["an answer cut short", (body: string) => body.slice(0, Math.floor(body.length / 2))],
+] as const) {
+  test(`${kind} from the API on a reload keeps the person signed in`, async ({ page, context }) => {
+    const { email } = await newAccount("body");
+    await signIn(page, email);
+    await expect(page.getByRole("link", { name: "Today", exact: true }).last()).toBeVisible();
+    // A 200 whose body didn't arrive whole: a proxy cut it off, or the connection dropped mid-answer.
+    await context.route(`${new URL(API).origin}/v1/me`, async (route) => {
+      const res = await route.fetch();
+      await route.fulfill({ response: res, body: cut(await res.text()) });
+    });
+    await page.reload();
+    await page.waitForTimeout(3000);
+    await expect(page).not.toHaveURL(/\/login/);
+    await expect(page.getByRole("link", { name: "Today", exact: true }).last()).toBeVisible();
+  });
+}

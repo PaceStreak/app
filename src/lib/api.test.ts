@@ -215,3 +215,28 @@ describe("offline", () => {
     expect(new a.NetworkError().name).toBe("NetworkError");
   });
 });
+
+describe("a body that didn't arrive whole", () => {
+  for (const [what, body] of [
+    ["left empty", ""],
+    ["cut short", '{"user":{"id":"u1","ema'],
+  ] as const) {
+    it(`a 200 with a body ${what} is a server failure, not null data`, async () => {
+      const a = await tab();
+      a.setTokens({ access_token: "A", expires_in: 900, csrf_token: "X1" });
+      vi.stubGlobal("fetch", vi.fn(async () => new Response(body, { status: 200, headers: { "content-type": "application/json" } })));
+      const err = await a.api("/me").catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(a.ApiError);
+      expect((err as InstanceType<Api["ApiError"]>).status).toBe(502);
+    });
+  }
+
+  it("a 204, and a JSON null, are still fine", async () => {
+    const a = await tab();
+    a.setTokens({ access_token: "A", expires_in: 900, csrf_token: "X1" });
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 204 })));
+    expect(await a.api("/x", { method: "DELETE" })).toBeNull();
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("null", { status: 200 })));
+    expect(await a.api("/blocks/active")).toBeNull();
+  });
+});
