@@ -59,3 +59,16 @@ test("a double tap on Save adds one streak", async ({ page }) => {
   await page.waitForTimeout(1500);
   expect(await count(token, "/chains")).toBe(before + 1);
 });
+
+test("a double tap on a routine starting point copies it once", async ({ page }) => {
+  const { email, token } = await newAccount("dtroutine");
+  await signIn(page, email);
+  await page.goto("/routines");
+  const first = page.getByRole("button", { name: /exercises$/ }).first();
+  await expect(first).toBeVisible();
+  await slowWrites(page);
+  await first.dblclick();
+  await expect(page).toHaveURL(/\/routines\/[0-9a-f-]{36}$/);
+  await page.waitForTimeout(1500);
+  expect(await count(token, "/routines")).toBe(1);
+});
