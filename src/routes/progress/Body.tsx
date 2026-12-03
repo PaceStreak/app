@@ -9,7 +9,7 @@ import { Banner, Empty, ErrorState, Loading, PageHeader, Section, Segmented } fr
 import { api, errorText } from "../../lib/api";
 import { addDays, fmtMonthDay, fmtProjected, instantFromInput, localDateOf, localToday, timeOfDay, toLocalInput, uuid } from "../../lib/dates";
 import type { QueuedRequest } from "../../lib/db";
-import { queryClient } from "../../lib/queries";
+import { queryClient, useBodyMetrics } from "../../lib/queries";
 import { useMe } from "../../lib/session";
 import { onQueueChange, sendOrQueue } from "../../lib/requests";
 import type { BodyMetric, WeighIn, WeighInMoment, WeightGoal } from "../../lib/types";
@@ -45,7 +45,8 @@ export default function Body() {
   const wu = me.profile.weight_unit;
   const today = localToday(me.profile.timezone);
   const weighs = useQuery({ queryKey: ["weigh-ins"], queryFn: () => api<WeighIn[]>("/weigh-ins?days=730") });
-  const q = useQuery({ queryKey: ["body"], queryFn: () => api<BodyMetric[]>("/body-metrics?days=365") });
+  // Kept on the device: a day's measures are saved whole, so saving needs this copy even with no signal.
+  const q = useBodyMetrics();
   const [measureDay, setMeasureDay] = useState(today);
   const lu: LengthUnit = me.profile.distance_unit === "mi" ? "in" : "cm";
   const goalQ = useQuery({ queryKey: ["weight-goal"], queryFn: () => api<WeightGoal | null>("/weight-goal") });
@@ -329,6 +330,7 @@ export default function Body() {
           <button type="button" className="btn btn-primary w-full" disabled={busy || !q.data || Object.values(form).every((v) => !v)} onClick={() => void save()}>
             {measureDay === today ? t("body.measure.saveToday") : t("body.measure.saveFor", { date: fmtMonthDay(measureDay) })}
           </button>
+          {!q.data && q.isError && <p className="text-xs text-dim">{t("body.measure.waiting")}</p>}
           <p className="text-xs text-dim">{t("body.measure.note")}</p>
         </div>
       </Section>
@@ -356,7 +358,7 @@ export default function Body() {
         </Section>
       )}
 
-      {q.isError ? (
+      {q.isError && !q.data ? (
         <ErrorState error={q.error} onRetry={() => void q.refetch()} />
       ) : !q.data ? (
         <Loading />
@@ -387,7 +389,7 @@ export default function Body() {
             <ul className="card divide-y divide-line">
               {historyDays(all, q.data).slice(0, 60).map((day) => {
                 const dayWeighs = all.filter((w) => w.date === day);
-                const m = q.data.find((x) => x.date === day);
+                const m = q.data?.find((x) => x.date === day);
                 const parts = [
                   ...dayWeighs.map((w) => `${kgText(w.weight_kg)} ${t(MOMENTS.find((x) => x.value === w.moment)!.short).toLowerCase()}`),
                   ...(m ? FIELDS.map((f) => fmt(m, f, true)) : []),
