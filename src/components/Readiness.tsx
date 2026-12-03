@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { api } from "../lib/api";
+import { api, errorText } from "../lib/api";
 import { prefs } from "../lib/prefs";
 import { queryClient } from "../lib/queries";
 import { sendOrQueue } from "../lib/requests";
 import type { ReadinessEntry } from "../lib/types";
 import { X } from "./phosphor";
+import { toast } from "./toast";
 import { t } from "../lib/i18n";
 
 const QUESTIONS = [
@@ -29,6 +30,7 @@ export function ReadinessCard({ today, onAdjust }: { today: string; onAdjust: ()
   const [answers, setAnswers] = useState<Partial<Record<(typeof QUESTIONS)[number]["key"], number>>>({});
   const [, bump] = useState(0);
   const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
   const dismissKey = `readiness:${today}`;
   const todays = q.data?.find((r) => r.date === today);
   if (!q.data || prefs.dismissed(dismissKey)) return null;
@@ -75,8 +77,17 @@ export function ReadinessCard({ today, onAdjust }: { today: string; onAdjust: ()
 
   const done = QUESTIONS.every((qq) => answers[qq.key] != null);
   const save = async () => {
-    await sendOrQueue(`/readiness/${today}`, "PUT", answers);
-    queryClient.setQueryData<ReadinessEntry[]>(["readiness"], (old) => [...(old ?? []), { date: today, ...(answers as Omit<ReadinessEntry, "date">) }]);
+    setBusy(true);
+    try {
+      const result = await sendOrQueue(`/readiness/${today}`, "PUT", answers);
+      if (result === "queued") toast(t("today.readiness.queued"));
+      queryClient.setQueryData<ReadinessEntry[]>(["readiness"], (old) => [...(old ?? []), { date: today, ...(answers as Omit<ReadinessEntry, "date">) }]);
+    } catch (err) {
+      // Refused (a 4xx, a 5xx, a lapsed session): not saved, and the card says so.
+      toast.error(errorText(err));
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -116,7 +127,7 @@ export function ReadinessCard({ today, onAdjust }: { today: string; onAdjust: ()
           </fieldset>
         ))}
       </div>
-      <button type="button" className="btn btn-secondary mt-4 w-full" disabled={!done} onClick={() => void save()}>
+      <button type="button" className="btn btn-secondary mt-4 w-full" disabled={!done || busy} onClick={() => void save()}>
         {t("today.readiness.save")}
       </button>
     </section>

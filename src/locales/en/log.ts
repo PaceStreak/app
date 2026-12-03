@@ -356,6 +356,7 @@ export default {
   "today.readiness.range": "{low} to {high}",
   "today.readiness.value": "{label} {value} of 5",
   "today.readiness.save": "Save",
+  "today.readiness.queued": "Saved on this phone. It syncs when you're back online.",
 
 
   // src/components/Recovery.tsx

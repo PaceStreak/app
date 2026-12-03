@@ -145,3 +145,28 @@ test("a rest timer given 15 more seconds after it went off goes off again and cl
   await page.clock.runFor(3_000);
   await expect(bar).toBeHidden();
 });
+
+/** A strength session with one set, put straight into the API. */
+async function putWorkout(token: string, id: string, title = "Push day") {
+  const at = new Date().toISOString();
+  const workout = {
+    discipline: "strength", title, started_at: new Date(Date.now() - 3_600_000).toISOString(), duration_sec: 2400, tags: [], client_updated_at: at,
+    sets: [{ exercise_id: "back-squat", position: 0, set_index: 0, weight_kg: 100, reps: 5 }],
+  };
+  const res = await fetch(`${API}/workouts/batch`, { method: "POST", headers: auth(token), body: JSON.stringify({ ops: [{ op: "put", id, client_updated_at: at, workout }] }) });
+  expect(res.ok).toBe(true);
+}
+
+test("a readiness check-in the server refuses says so", async ({ page }) => {
+  const { email, token } = await newAccount("ready");
+  await putWorkout(token, crypto.randomUUID());
+  await signIn(page, email);
+  await page.route(/\/v1\/readiness\/\d{4}-\d{2}-\d{2}$/, (route) =>
+    route.request().method() === "PUT" ? route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ detail: "Readiness is down" }) }) : route.continue(),
+  );
+  await page.goto("/");
+  await page.getByRole("button", { name: "Check in" }).click();
+  for (const label of ["Sleep", "Energy", "Soreness"]) await page.getByRole("button", { name: `${label} 3 of 5` }).click();
+  await page.getByRole("region", { name: "Morning check-in" }).getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Readiness is down")).toBeVisible();
+});
