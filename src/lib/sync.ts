@@ -428,7 +428,15 @@ export function startSync() {
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") void syncNow();
   });
-  setInterval(() => void syncNow(), 90_000);
+  setInterval(() => {
+    if (document.visibilityState === "visible") return void syncNow();
+    // A tab nobody is looking at still sends what's waiting (each costs a
+    // request only when there is something), but doesn't pull: that is a
+    // request every 90 s against the account's daily cap, all day. Being
+    // shown again catches up.
+    void push();
+    if (!halt.signal.aborted) void flushQueue(halt.signal);
+  }, 90_000);
 }
 
 /**
