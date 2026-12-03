@@ -374,6 +374,8 @@ function AddSheet({ meal, day, recipes, recent, onClose, onSaved, initialCode = 
           ...per,
         });
         foodId = saved.id;
+        // Saved: a retry after the entry fails logs this food rather than saving it a second time.
+        setDraft((d) => ({ ...d, food_id: saved.id }));
       }
       const body = foodId
         ? { date: day, meal: mealNow, food_id: foodId, servings }

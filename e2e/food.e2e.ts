@@ -63,3 +63,23 @@ test("a recipe that used a deleted food can still be edited, and says the food i
   expect(saved.serves).toBe(2);
   expect(saved.items.map((i: { name: string }) => i.name)).toEqual(["Milk"]);
 });
+
+test("'Log and save' that fails on the log keeps the saved food, and a retry doesn't save it twice", async ({ page }) => {
+  const { email, token } = await newAccount("logsave");
+  await signIn(page, email);
+  await page.goto("/food");
+  await page.locator("section", { has: page.getByRole("heading", { name: /^Breakfast/ }) }).getByRole("button", { name: "Add", exact: true }).click();
+  const sheet = page.getByRole("dialog").filter({ hasText: "Add food" });
+  await sheet.getByLabel("Name").fill("Granola");
+  // More servings than the API takes: the food saves, the entry is refused.
+  await sheet.getByLabel("Servings").fill("60");
+  await sheet.getByLabel("Calories per serving").fill("200");
+  await sheet.getByRole("button", { name: "Log and save food" }).click();
+  await expect(page.getByRole("alert").last()).toBeVisible();
+  await sheet.getByLabel("Servings").fill("1");
+  // The second button: "Log and save food" again if it is still offered.
+  await sheet.getByRole("button", { name: /^Log/ }).last().click();
+  await expect(page.getByRole("status").filter({ hasText: "Logged" }).last()).toBeVisible();
+  const foods = await (await fetch(`${API}/nutrition/foods`, { headers: auth(token) })).json();
+  expect(foods.map((f: { name: string }) => f.name)).toEqual(["Granola"]);
+});
