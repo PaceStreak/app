@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
-import { saveJournal } from "../components/Mood";
+import { addToJournal } from "../components/Mood";
 import { Barcode, Image as ImageIcon, NotePencil } from "../components/phosphor";
 import { toast } from "../components/toast";
 import { Empty, PageHeader, Segmented } from "../components/ui";
@@ -91,7 +91,7 @@ export default function Share() {
     if (!text) return;
     setBusy(true);
     try {
-      await saveJournal(today, null, text);
+      await addToJournal(today, text);
       toast.success(t("share.inbox.journalSaved"));
       await finish("/journal");
     } catch (err) {

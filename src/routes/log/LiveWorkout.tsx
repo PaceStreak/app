@@ -99,6 +99,8 @@ interface Draft {
   pump?: number | null;
   duration_sec: number | null;
   exercises: DraftExercise[];
+  /** An edit's starting point: the session's client_updated_at when it was opened. */
+  base?: string;
 }
 
 const blankSet = (from?: DraftSet): DraftSet => ({
@@ -145,6 +147,7 @@ function fromWorkout(w: Workout, unit: WeightUnit): Draft {
     pump: w.pump ?? null,
     duration_sec: w.duration_sec,
     exercises,
+    base: w.client_updated_at,
   };
 }
 
@@ -275,7 +278,11 @@ export default function LiveWorkout({ editId }: { editId?: string }) {
     let alive = true;
     (async () => {
       const saved = await kvGet<Draft>(storeKey);
-      if (saved) {
+      // An edit left without Save or Discard stays on the device. Once the
+      // session has changed since (a bulk tag, another device), resuming it
+      // and saving would put the old version back over the new one.
+      const current = editId ? await readWorkout(editId).catch(() => undefined) : undefined;
+      if (saved && (!current || saved.base === current.client_updated_at)) {
         if (alive) {
           loaded.current = true;
           setDraft(saved);
@@ -283,7 +290,7 @@ export default function LiveWorkout({ editId }: { editId?: string }) {
         return;
       }
       if (editId) {
-        const w = await readWorkout(editId);
+        const w = current;
         if (w && alive) {
           loaded.current = true;
           setDraft(fromWorkout(w, unit));

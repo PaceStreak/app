@@ -27,12 +27,17 @@ export function AdjustToday({ open, onClose, planned }: { open: boolean; onClose
   const minutes = planned?.minutes ?? null;
   const strength = planned?.routine_id != null || planned?.discipline === "strength";
 
-  const go = (to: string) => {
+  // Every way out goes back to the main choices, so the next open starts there.
+  const close = () => {
+    setUnwell(false);
     onClose();
+  };
+  const go = (to: string) => {
+    close();
     navigate(to);
   };
   const log = (tags: string[], share: number, notes: string) => {
-    onClose();
+    close();
     openLog({ discipline: planned?.discipline ?? "run", minutes: minutes ? Math.max(10, Math.round(minutes * share)) : undefined, tags, title: planned?.title ? t("today.adjust.adjustedTitle", { title: planned.title }).slice(0, 80) : undefined, notes });
   };
   const lighter = (tag: string, notes: string, share = 0.6) =>
@@ -42,7 +47,7 @@ export function AdjustToday({ open, onClose, planned }: { open: boolean; onClose
       await api(`/me/rest-days/${localToday(me.profile.timezone)}`, { method: "PUT", body: { kind: unwell ? "sick" : "rest" } });
       await queryClient.invalidateQueries({ queryKey: ["rest-days"] });
       toast.success(t("today.adjust.restLogged"), { body: t("today.adjust.restLoggedBody") });
-      onClose();
+      close();
     } catch (err) {
       toast.error(errorText(err));
     }
@@ -98,10 +103,7 @@ export function AdjustToday({ open, onClose, planned }: { open: boolean; onClose
   return (
     <Sheet
       open={open}
-      onClose={() => {
-        setUnwell(false);
-        onClose();
-      }}
+      onClose={close}
       title={unwell ? t("today.adjust.unwell") : t("today.adjust.title")}
     >
       <ul className="-mx-2 flex flex-col">

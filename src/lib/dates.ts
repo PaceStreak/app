@@ -31,6 +31,13 @@ function isoDay(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
 
+/** A real "YYYY-MM-DD" day: a value from a link or a param, checked before date maths throws on it. */
+export function isDay(value: string | null | undefined): value is string {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const d = parseDay(value);
+  return !Number.isNaN(d.getTime()) && isoDay(d) === value;
+}
+
 export function addDays(iso: string, n: number): string {
   return isoDay(new Date(parseDay(iso).getTime() + n * DAY));
 }

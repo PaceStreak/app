@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "./toast";
 import { t } from "../lib/i18n";
-import { api, errorText } from "../lib/api";
+import { api, errorText, NetworkError } from "../lib/api";
 import { queryClient } from "../lib/queries";
 import { sendOrQueue } from "../lib/requests";
 import type { JournalDay } from "../lib/types";
@@ -21,6 +21,30 @@ export async function saveJournal(day: string, mood: number | null, note: string
   await queryClient.invalidateQueries({ queryKey: ["journal"] });
   return result;
 }
+
+/**
+ * Add text to a day's note, keeping the mood and what's already written:
+ * PUT replaces the whole day, and nothing it replaces goes to the trash.
+ * With no signal it builds on the copy this device holds; with no copy
+ * either it doesn't guess, and the failure says so.
+ */
+export async function addToJournal(day: string, text: string) {
+  let entry: JournalDay | null | undefined;
+  try {
+    entry = (await api<JournalDay[]>("/journal?days=1")).find((j) => j.date === day) ?? null;
+  } catch (err) {
+    if (!(err instanceof NetworkError)) throw err;
+    const held = queryClient.getQueriesData<JournalDay[]>({ queryKey: ["journal"] }).filter(([, data]) => data);
+    if (!held.length) throw err;
+    entry = held.flatMap(([, data]) => data ?? []).find((j) => j.date === day) ?? null;
+  }
+  const before = entry?.note?.trim() ?? "";
+  const note = (before ? `${before}\n\n${text.trim()}` : text.trim()).slice(0, JOURNAL_NOTE_MAX);
+  return saveJournal(day, entry?.mood ?? null, note);
+}
+
+/** The API's longest note (insights/schemas.ts JournalIn). */
+const JOURNAL_NOTE_MAX = 1000;
 
 /** One tap for today's mood, for the Today screen. */
 export function MoodPicker({ day, value, onPick }: { day: string; value: number | null; onPick?: (mood: number) => void }) {

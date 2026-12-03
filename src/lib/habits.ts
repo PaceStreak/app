@@ -1,4 +1,5 @@
 import { addDays } from "./dates";
+import { kvGet, kvSet } from "./db";
 import { queryClient } from "./queries";
 import { sendOrQueue } from "./requests";
 import { toast } from "../components/toast";
@@ -41,15 +42,15 @@ export function partOfDay(hour: number): TimeOfDay {
 
 /** Today's habits in a sensible order: the current part of the day, then
  * any time, then the rest; unfinished before finished within each. */
-export function orderForToday(habits: Habit[], now: TimeOfDay): Habit[] {
+export function orderForToday(habits: Habit[], now: TimeOfDay, today: string): Habit[] {
   const rank = (h: Habit) => (h.time_of_day === now ? 0 : h.time_of_day === "anytime" ? 1 : 2);
-  return [...habits].sort((a, b) => rank(a) - rank(b) || Number(a.today.done) - Number(b.today.done) || a.position - b.position);
+  return [...habits].sort((a, b) => rank(a) - rank(b) || Number(doneToday(a, today)) - Number(doneToday(b, today)) || a.position - b.position);
 }
 
 /** Every habit being built is done today; habits being broken don't count. */
-function allDoneToday(habits: Habit[]): boolean {
+function allDoneToday(habits: Habit[], today: string): boolean {
   const doing = habits.filter((h) => h.kind !== "quit" && !h.archived);
-  return doing.length > 1 && doing.every((h) => h.today.done);
+  return doing.length > 1 && doing.every((h) => doneToday(h, today));
 }
 
 export function isDone(h: Pick<Habit, "kind" | "daily_goal">, amount: number): boolean {
@@ -69,6 +70,12 @@ export function amountToday(h: Pick<Habit, "today" | "recent">, today: string): 
   const last = recent[recent.length - 1];
   if (!last || last.date === today) return h.today.amount;
   return recent.find((d) => d.date === today)?.amount ?? 0;
+}
+
+/** Whether today is done, read the way amountToday reads it: `h.today.done`
+ * on a copy kept from before midnight is yesterday's. */
+export function doneToday(h: Pick<Habit, "kind" | "daily_goal" | "today" | "recent">, today: string): boolean {
+  return isDone(h, amountToday(h, today));
 }
 
 /**
@@ -103,19 +110,16 @@ export function stepFor(h: Pick<Habit, "kind" | "daily_goal">): number {
  */
 /** `note` left undefined keeps whatever note the day already has. */
 export async function setHabitDay(habit: Habit, day: string, amount: number, today: string, note?: string | null): Promise<"sent" | "queued"> {
-  const before = queryClient.getQueryData<Habit[]>(["habits"]);
-  queryClient.setQueryData<Habit[]>(["habits"], (old) =>
-    old?.map((h) =>
-      h.id !== habit.id
-        ? h
-        : {
-            ...h,
-            today: day === today ? { amount, done: isDone(h, amount) } : h.today,
-            recent: h.recent?.map((d) => (d.date === day ? { ...d, amount, note: note === undefined ? d.note : note } : d)),
-          },
-    ),
-  );
-  if (day === today && before && allDoneToday(queryClient.getQueryData<Habit[]>(["habits"]) ?? []) && !allDoneToday(before)) {
+  // Opened with no signal, the list on screen is the copy kept on the device
+  // and the query itself is empty, so an update to the query alone would
+  // change nothing and every + would start again from that copy.
+  const before = queryClient.getQueryData<Habit[]>(["habits"]) ?? (await kvGet<Habit[]>(HABITS_KV));
+  const after = before?.map((h) => (h.id !== habit.id ? h : withDay(h, day, amount, today, note)));
+  if (after) {
+    queryClient.setQueryData<Habit[]>(["habits"], after);
+    void kvSet(HABITS_KV, after);
+  }
+  if (day === today && before && after && allDoneToday(after, today) && !allDoneToday(before, today)) {
     toast.celebrate(t("habits.allDone.title"), { body: t("habits.allDone.body") });
   }
   const beforeDetail = queryClient.getQueryData<Habit>(["habit", habit.id]);
@@ -134,6 +138,7 @@ export async function setHabitDay(habit: Habit, day: string, amount: number, tod
   } catch (err) {
     // Refused (a 4xx, a 5xx): it isn't saved, so stop showing it as if it were.
     queryClient.setQueryData(["habits"], before);
+    if (before) void kvSet(HABITS_KV, before);
     queryClient.setQueryData(["habit", habit.id], beforeDetail);
     for (const key of ["habits", "habit"]) void queryClient.invalidateQueries({ queryKey: [key] });
     throw err;
@@ -142,6 +147,25 @@ export async function setHabitDay(habit: Habit, day: string, amount: number, tod
     for (const key of ["habits", "habit", "stats"]) void queryClient.invalidateQueries({ queryKey: [key] });
   }
   return result;
+}
+
+/** The device copy of the habits list useHabits starts from (useCachedQuery's key). */
+const HABITS_KV = `q:${JSON.stringify(["habits"])}`;
+
+/**
+ * One day set on a list entry. A day missing from `recent` - today, on a copy
+ * kept from before midnight - is added, so amountToday reads it back.
+ */
+function withDay(h: Habit, day: string, amount: number, today: string, note: string | null | undefined): Habit {
+  const recent = h.recent ?? [];
+  const has = recent.some((d) => d.date === day);
+  const last = recent[recent.length - 1];
+  const next = has
+    ? recent.map((d) => (d.date === day ? { ...d, amount, note: note === undefined ? d.note : note } : d))
+    : last && day > last.date
+      ? [...recent, { date: day, amount, note: note ?? null }].slice(-recent.length)
+      : recent;
+  return { ...h, today: day === today ? { amount, done: isDone(h, amount) } : h.today, recent: h.recent ? next : h.recent };
 }
 
 /**

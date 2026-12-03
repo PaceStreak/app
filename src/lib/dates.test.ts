@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { currentDay, fmtMonthDay, instantFromInput, localDateOf, timeAgo, zonedTime } from "./dates";
+import { currentDay, fmtMonthDay, instantFromInput, isDay, localDateOf, timeAgo, zonedTime } from "./dates";
 
 describe("instantFromInput", () => {
   const now = Date.parse("2026-11-30T12:00:00Z");
@@ -83,5 +83,13 @@ describe("relative times", () => {
     expect(relativeDay("2026-12-01", "2026-12-01")).toBe("Today");
     expect(relativeDay("2026-11-30", "2026-12-01")).toBe("Yesterday");
     vi.useRealTimers();
+  });
+});
+
+describe("isDay", () => {
+  it("takes a real day and nothing else", () => {
+    expect(isDay("2026-11-30")).toBe(true);
+    expect(isDay("2024-02-29")).toBe(true);
+    for (const bad of [null, undefined, "", "foo", "2026-1", "2026-02-30", "2026-13-01", "2026-11-30x"]) expect(isDay(bad)).toBe(false);
   });
 });

@@ -29,7 +29,7 @@ describe("habit helpers", () => {
       h({ id: "any", time_of_day: "anytime" }),
       h({ id: "morn", time_of_day: "morning" }),
     ];
-    expect(orderForToday(list, partOfDay(8)).map((x) => x.id)).toEqual(["morn", "done", "any", "eve"]);
+    expect(orderForToday(list, partOfDay(8), "2026-11-30").map((x) => x.id)).toEqual(["morn", "done", "any", "eve"]);
   });
 
   it("projects a skill goal from the last four weeks", () => {

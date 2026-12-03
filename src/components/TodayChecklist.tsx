@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { orderForToday, partOfDay } from "../lib/habits";
+import { doneToday, orderForToday, partOfDay } from "../lib/habits";
 import { useHabits } from "../lib/queries";
 import { AddHabit } from "./HabitForm";
 import { HabitRow } from "./HabitRow";
@@ -14,11 +14,11 @@ import { t } from "../lib/i18n";
 export function TodayChecklist({ today, onLog }: { today: string; onLog: () => void }) {
   const habits = useHabits();
   const [adding, setAdding] = useState(false);
-  const ordered = useMemo(() => orderForToday(habits.data ?? [], partOfDay(new Date().getHours())), [habits.data]);
+  const ordered = useMemo(() => orderForToday(habits.data ?? [], partOfDay(new Date().getHours()), today), [habits.data, today]);
   if (!habits.data) return null;
 
   const doing = ordered.filter((h) => h.kind !== "quit");
-  const done = doing.filter((h) => h.today.done).length;
+  const done = doing.filter((h) => doneToday(h, today)).length;
   const pct = doing.length ? Math.round((done / doing.length) * 100) : 0;
 
   if (ordered.length === 0) {

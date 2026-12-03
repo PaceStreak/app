@@ -200,6 +200,8 @@ export default {
   "journal.everything": "Everything that day",
   "journal.noteLabel": "A line or two about the day",
   "journal.saveNote": "Save note",
+  "journal.prevDay": "Previous day",
+  "journal.nextDay": "Next day",
   "journal.saved": "Saved",
   "journal.queued": "Saved on this phone. It syncs when you're back online.",
   "journal.pixels": "{year} in pixels",
