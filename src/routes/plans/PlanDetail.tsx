@@ -449,6 +449,7 @@ export default function PlanDetail() {
                     name: renaming.name.trim(),
                     description: renaming.description.trim() || null,
                     weeks: clean(plan.weeks),
+                    repeat: plan.repeat,
                   },
                 });
               }).then(() => setRenaming(null));
