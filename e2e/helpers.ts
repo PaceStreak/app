@@ -69,7 +69,7 @@ export async function newAccount(prefix = "e2e") {
  * POST /auth/login over plain fetch; with email on the API answers with an email-code challenge, finished here
  * with the code from the API log (no cookie jar, so nothing is trusted).
  */
-async function apiSignIn(email: string, password = PASSWORD): Promise<{ access_token: string }> {
+export async function apiSignIn(email: string, password = PASSWORD): Promise<{ access_token: string }> {
   const mark = logMark();
   const res = await call("/auth/login", { email, password, turnstile_token: TOKEN });
   if (!res.mfa_required) return res;

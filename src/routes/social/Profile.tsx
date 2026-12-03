@@ -10,7 +10,7 @@ import { Sheet } from "../../components/Sheet";
 import { toast } from "../../components/toast";
 import { Avatar, ErrorState, Loading, PageHeader, Section } from "../../components/ui";
 import { api, errorText } from "../../lib/api";
-import { localToday } from "../../lib/dates";
+import { localToday, weekday } from "../../lib/dates";
 import { t } from "../../lib/i18n";
 import { useMe } from "../../lib/session";
 import type { FeedEvent, WeekCell } from "../../lib/types";
@@ -164,7 +164,14 @@ export default function Profile() {
                       <p className="text-xs text-dim">{t("social.profile.longest")}</p>
                     </div>
                   </div>
-                  <Heatmap days={p.heatmap ?? []} weeks={p.streak.weeks} today={localToday(me.profile.timezone)} weekStartsOn={0} span={26} />
+                  {/* Columns in the person's own weeks (read off their streak's weeks), or a kept week's rest days show as gaps. */}
+                  <Heatmap
+                    days={p.heatmap ?? []}
+                    weeks={p.streak.weeks}
+                    today={localToday(me.profile.timezone)}
+                    weekStartsOn={p.me ? me.profile.week_starts_on : p.streak.weeks?.[0] ? weekday(p.streak.weeks[0].week_start) : 0}
+                    span={26}
+                  />
                 </div>
               )}
               {p.achievements && p.achievements.length > 0 && (

@@ -134,13 +134,16 @@ export default function PlanDetail() {
     if (plan) queryClient.setQueryData(["plan", id], plan);
     await Promise.all(["plans", "plan-active"].map((k) => queryClient.invalidateQueries({ queryKey: [k] })));
   };
+  /** Runs a change and says how it went; false when it failed, so a sheet stays open with what was typed. */
   const act = async (fn: () => Promise<Plan | null>, success?: string) => {
     try {
       const plan = await fn();
       await refresh(plan ?? undefined);
       if (success) toast.success(success);
+      return true;
     } catch (err) {
       toast.error(errorText(err));
+      return false;
     }
   };
 
@@ -186,12 +189,12 @@ export default function PlanDetail() {
     if (editing.index === null) weeks[editing.week].push(editing.session);
     else weeks[editing.week][editing.index] = editing.session;
     weeks[editing.week].sort((a, b) => a.day - b.day);
-    void save(weeks).then(() => setEditing(null));
+    void save(weeks).then((ok) => ok && setEditing(null));
   };
   const removeSession = (i: number) => void save(plan.weeks.map((w, wi) => (wi === week ? w.filter((_, si) => si !== i) : w)));
   const addWeek = (copy: boolean) => {
     const weeks = [...plan.weeks, copy ? plan.weeks[week].map((s) => ({ ...s })) : []];
-    void save(weeks).then(() => setShownWeek(weeks.length - 1));
+    void save(weeks).then((ok) => ok && setShownWeek(weeks.length - 1));
   };
   const removeWeek = async () => {
     if (plan.weeks.length <= 1) return;
@@ -204,8 +207,7 @@ export default function PlanDetail() {
       }))
     )
       return;
-    await save(plan.weeks.filter((_, i) => i !== week));
-    setShownWeek(Math.max(0, week - 1));
+    if (await save(plan.weeks.filter((_, i) => i !== week))) setShownWeek(Math.max(0, week - 1));
   };
   /** Download the plan as a file anyone can import. Uses the share sheet
    * where the browser can share files, a plain download otherwise. */
@@ -449,9 +451,10 @@ export default function PlanDetail() {
                     name: renaming.name.trim(),
                     description: renaming.description.trim() || null,
                     weeks: clean(plan.weeks),
+                    repeat: plan.repeat,
                   },
                 });
-              }).then(() => setRenaming(null));
+              }).then((ok) => ok && setRenaming(null));
             }}
           >
             <Field label={t("plans.detail.name")} required maxLength={60} value={renaming.name} onChange={(e) => setRenaming({ ...renaming, name: e.target.value })} />

@@ -9,7 +9,7 @@ import { Banner, Empty, ErrorState, Loading, PageHeader, Section, Segmented } fr
 import { api, errorText } from "../../lib/api";
 import { addDays, fmtMonthDay, fmtProjected, instantFromInput, localDateOf, localToday, timeOfDay, toLocalInput, uuid } from "../../lib/dates";
 import type { QueuedRequest } from "../../lib/db";
-import { queryClient } from "../../lib/queries";
+import { queryClient, useBodyMetrics } from "../../lib/queries";
 import { useMe } from "../../lib/session";
 import { onQueueChange, sendOrQueue } from "../../lib/requests";
 import type { BodyMetric, WeighIn, WeighInMoment, WeightGoal } from "../../lib/types";
@@ -45,14 +45,21 @@ export default function Body() {
   const wu = me.profile.weight_unit;
   const today = localToday(me.profile.timezone);
   const weighs = useQuery({ queryKey: ["weigh-ins"], queryFn: () => api<WeighIn[]>("/weigh-ins?days=730") });
-  const q = useQuery({ queryKey: ["body"], queryFn: () => api<BodyMetric[]>("/body-metrics?days=365") });
+  // Kept on the device: a day's measures are saved whole, so saving needs this copy even with no signal.
+  const q = useBodyMetrics();
   const [measureDay, setMeasureDay] = useState(today);
-  const onDay = q.data?.find((m) => m.date === measureDay);
   const lu: LengthUnit = me.profile.distance_unit === "mi" ? "in" : "cm";
   const goalQ = useQuery({ queryKey: ["weight-goal"], queryFn: () => api<WeightGoal | null>("/weight-goal") });
   // Writes made with no signal, shown straight away and sent later.
   const [queue, setQueue] = useState<QueuedRequest[]>([]);
   useEffect(() => { return onQueueChange(setQueue); }, []);
+  // The day as it will be once the queue is sent: the newest queued write for it wins over the server's copy.
+  const queuedDay = queue.findLast((r) => r.path === `/body-metrics/${measureDay}`);
+  const onDay: Partial<BodyMetric> | undefined = queuedDay
+    ? queuedDay.method === "PUT"
+      ? (queuedDay.body as Partial<BodyMetric>)
+      : undefined
+    : q.data?.find((m) => m.date === measureDay);
 
   const [kg, setKg] = useState("");
   const [moment, setMoment] = useState<WeighInMoment>(() => { return guessMoment(new Date().getHours()); });
@@ -104,7 +111,8 @@ export default function Body() {
   const save = async () => {
     setBusy(true);
     try {
-      // The server replaces the whole day, so carry over what isn't being changed.
+      // The server replaces the whole day, so carry over what isn't being changed (and saving waits for the
+      // day's measures to load, or it would wipe them).
       const body = Object.fromEntries(
         FIELDS.map((f) => {
           const typed = parseNumber(form[f] ?? "");
@@ -319,9 +327,10 @@ export default function Body() {
             <p className="field-hint mt-0.5">{t("body.measure.tapeHint")}</p>
             <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">{TAPE.map((tape) => <div key={tape.key}>{input(tape.key, t(tape.label), lu, tape.hint && t(tape.hint))}</div>)}</div>
           </div>
-          <button type="button" className="btn btn-primary w-full" disabled={busy || Object.values(form).every((v) => !v)} onClick={() => void save()}>
+          <button type="button" className="btn btn-primary w-full" disabled={busy || !q.data || Object.values(form).every((v) => !v)} onClick={() => void save()}>
             {measureDay === today ? t("body.measure.saveToday") : t("body.measure.saveFor", { date: fmtMonthDay(measureDay) })}
           </button>
+          {!q.data && q.isError && <p className="text-xs text-dim">{t("body.measure.waiting")}</p>}
           <p className="text-xs text-dim">{t("body.measure.note")}</p>
         </div>
       </Section>
@@ -349,7 +358,7 @@ export default function Body() {
         </Section>
       )}
 
-      {q.isError ? (
+      {q.isError && !q.data ? (
         <ErrorState error={q.error} onRetry={() => void q.refetch()} />
       ) : !q.data ? (
         <Loading />
@@ -380,7 +389,7 @@ export default function Body() {
             <ul className="card divide-y divide-line">
               {historyDays(all, q.data).slice(0, 60).map((day) => {
                 const dayWeighs = all.filter((w) => w.date === day);
-                const m = q.data.find((x) => x.date === day);
+                const m = q.data?.find((x) => x.date === day);
                 const parts = [
                   ...dayWeighs.map((w) => `${kgText(w.weight_kg)} ${t(MOMENTS.find((x) => x.value === w.moment)!.short).toLowerCase()}`),
                   ...(m ? FIELDS.map((f) => fmt(m, f, true)) : []),

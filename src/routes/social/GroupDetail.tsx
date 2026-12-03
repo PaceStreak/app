@@ -102,7 +102,13 @@ export default function GroupDetail() {
   const leave = async () => {
     setMenu(false);
     if (!(await ask({ title: t("social.group.leaveTitle", { name: group?.name ?? "" }), confirm: t("social.group.leaveConfirm"), danger: true }))) return;
-    await action(() => api(`/groups/${id}/leave`, { method: "POST" }));
+    try {
+      await api(`/groups/${id}/leave`, { method: "POST" });
+    } catch (err) {
+      // Still a member: stay on the group.
+      toast.error(errorText(err));
+      return;
+    }
     await queryClient.invalidateQueries({ queryKey: ["groups"] });
     navigate("/groups", { replace: true });
   };

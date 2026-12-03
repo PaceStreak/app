@@ -374,6 +374,8 @@ function AddSheet({ meal, day, recipes, recent, onClose, onSaved, initialCode = 
           ...per,
         });
         foodId = saved.id;
+        // Saved: a retry after the entry fails logs this food rather than saving it a second time.
+        setDraft((d) => ({ ...d, food_id: saved.id }));
       }
       const body = foodId
         ? { date: day, meal: mealNow, food_id: foodId, servings }
@@ -630,8 +632,11 @@ function RecipeSheet({ recipe, onClose, onSaved }: { recipe: Recipe | null; onCl
   const [serves, setServes] = useState(String(recipe?.serves ?? 1));
   const [items, setItems] = useState<Record<string, string>>(Object.fromEntries((recipe?.items ?? []).map((i) => [i.food_id, String(i.servings)])));
   const [busy, setBusy] = useState(false);
-  const chosen = Object.entries(items).filter(([, v]) => (parseNumber(v) ?? 0) > 0);
   const byId = new Map((foods.data ?? []).map((f) => [f.id, f]));
+  // A recipe keeps the id of a saved food that was since deleted. The server refuses a recipe naming one, and it
+  // isn't listed here to be taken out, so it is left out (and named) rather than making the recipe unsaveable.
+  const gone = foods.data ? (recipe?.items ?? []).filter((i) => !byId.has(i.food_id)) : [];
+  const chosen = Object.entries(items).filter(([id, v]) => (parseNumber(v) ?? 0) > 0 && !gone.some((i) => i.food_id === id));
   const perServing = (parseNumber(serves) ?? 1) || 1;
   const kcal = chosen.reduce((sum, [id, v]) => sum + (byId.get(id)?.kcal ?? 0) * (parseNumber(v) ?? 0), 0) / perServing;
 
@@ -681,6 +686,7 @@ function RecipeSheet({ recipe, onClose, onSaved }: { recipe: Recipe | null; onCl
             </ul>
           </div>
         )}
+        {gone.length > 0 && <p className="field-hint">{t("food.recipe.gone", { names: gone.map((i) => i.name).join(", ") })}</p>}
         <p className="num text-sm text-muted">{t("food.recipe.kcalServing", { kcal: String(Math.round(kcal)) })}</p>
         <button type="button" className="btn btn-primary w-full" disabled={busy || !name.trim() || !chosen.length} onClick={() => void save()}>
           {t("food.recipe.save")}

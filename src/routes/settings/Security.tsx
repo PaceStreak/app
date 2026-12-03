@@ -247,8 +247,9 @@ export function Security() {
               type="button"
               className="btn btn-sm btn-secondary"
               onClick={() =>
-                void api("/auth/resend-verification", { body: { email: me.user.email } }).then(() =>
-                  navigate(`/verify-email?email=${encodeURIComponent(me.user.email)}`),
+                void api("/auth/resend-verification", { body: { email: me.user.email } }).then(
+                  () => navigate(`/verify-email?email=${encodeURIComponent(me.user.email)}`),
+                  (err) => toast.error(errorText(err)),
                 )
               }
             >

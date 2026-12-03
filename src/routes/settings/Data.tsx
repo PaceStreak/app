@@ -47,6 +47,8 @@ export function Data() {
   };
 
   const importFile = async (file: File) => {
+    // Let the same file be picked again: an input that still holds it fires no change event.
+    if (fileRef.current) fileRef.current.value = "";
     setBusy("import");
     try {
       const form = new FormData();

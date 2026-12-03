@@ -64,3 +64,105 @@ test("deleting the account signs out; signing back in offers to keep it", async 
   await expect(page.getByRole("status").filter({ hasText: "Your account is staying" })).toBeVisible();
   await expect(page.getByText("Your account is set to be deleted")).toHaveCount(0);
 });
+
+test("quick taps on planned days and quiet days all count", async ({ page, context }) => {
+  const { email, token } = await newAccount("days");
+  await signIn(page, email);
+  // A slow connection: each profile save takes a while to come back.
+  await context.route(`${new URL(API).origin}/v1/me/profile`, async (route) => {
+    if (route.request().method() === "PATCH") await new Promise((r) => setTimeout(r, 800));
+    await route.fallback();
+  });
+  const profile = async () => (await (await fetch(`${API}/me`, { headers: auth(token) })).json()).profile;
+
+  await page.goto("/settings/training");
+  for (const day of ["Mo", "We", "Fr"]) await page.getByRole("button", { name: day, exact: true }).click();
+  for (const day of ["Mo", "We", "Fr"]) await expect(page.getByRole("button", { name: day, exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(async () => (await profile()).training_days, { timeout: 15_000 }).toBe(0b10101);
+  await page.waitForTimeout(1_000);
+  for (const day of ["Mo", "We", "Fr"]) await expect(page.getByRole("button", { name: day, exact: true })).toHaveAttribute("aria-pressed", "true");
+
+  await page.goto("/settings/notifications");
+  const quiet = page.getByRole("group", { name: "Quiet days" });
+  for (const day of ["Saturday", "Sunday"]) await quiet.getByRole("button", { name: day, exact: true }).click();
+  await expect.poll(async () => (await profile()).quiet_days, { timeout: 15_000 }).toBe(0b1100000);
+  await page.waitForTimeout(1_000);
+  for (const day of ["Saturday", "Sunday"]) await expect(quiet.getByRole("button", { name: day, exact: true })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("turning off two notification switches quickly keeps both off", async ({ page, context }) => {
+  const { email, token } = await newAccount("chans");
+  await signIn(page, email);
+  // The server merges each change with a read and then a write, so two PUTs handled at once could still lose one:
+  // the app sends them one after another.
+  let inFlight = 0;
+  let most = 0;
+  await context.route(`${new URL(API).origin}/v1/notifications/preferences`, async (route) => {
+    if (route.request().method() !== "PUT") return route.fallback();
+    most = Math.max(most, ++inFlight);
+    await new Promise((r) => setTimeout(r, 800));
+    const res = await route.fetch();
+    inFlight -= 1;
+    await route.fulfill({ response: res });
+  });
+  await page.goto("/settings/notifications");
+  await page.getByRole("switch", { name: "Follows, kudos and comments push" }).click();
+  await page.getByRole("switch", { name: "Groups and challenges push" }).click();
+  const pushOf = async () => {
+    const prefs = await (await fetch(`${API}/notifications/preferences`, { headers: auth(token) })).json();
+    return Object.fromEntries(prefs.categories.filter((c: { id: string }) => ["social", "groups"].includes(c.id)).map((c: { id: string; push: boolean }) => [c.id, c.push]));
+  };
+  await expect.poll(pushOf).toEqual({ social: false, groups: false });
+  await page.waitForTimeout(1_000);
+  expect(await pushOf()).toEqual({ social: false, groups: false });
+  expect(most).toBe(1);
+});
+
+test("after a failed import the same backup can be picked again", async ({ page, context }) => {
+  const { email } = await newAccount("reimport");
+  await signIn(page, email);
+  await context.route(`${new URL(API).origin}/v1/me/import`, (route) => route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "Try again shortly" }) }));
+  await page.goto("/settings/data");
+  const input = page.locator('input[type="file"][accept="application/json,.json"]');
+  await input.setInputFiles({ name: "backup.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ workouts: [] })) });
+  await expect(page.getByRole("alert").last()).toBeVisible();
+  // Browsers fire no change for the file the input already holds, so a retry with it would do nothing.
+  await expect(input).toHaveValue("");
+});
+
+test("the Security row's switches can't be turned off, and say why", async ({ page }) => {
+  const { email } = await newAccount("locked");
+  await signIn(page, email);
+  await page.goto("/settings/notifications");
+  await expect(page.getByRole("switch", { name: "Security push" })).toBeDisabled();
+  await expect(page.getByText("Always on, so you hear about anyone else touching your account.")).toBeVisible();
+});
+
+test("a failed unblock says so", async ({ page, context }) => {
+  const ana = await newAccount("unbl");
+  const ben = await newAccount("unblb");
+  expect((await fetch(`${API}/people/${ben.handle}/block`, { method: "POST", headers: auth(ana.token) })).ok).toBe(true);
+  await signIn(page, ana.email);
+  await context.route(`${new URL(API).origin}/v1/people/*/block`, (route) =>
+    route.request().method() === "DELETE" ? route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "Try again shortly" }) }) : route.fallback(),
+  );
+  await page.goto("/settings/privacy");
+  await page.getByRole("button", { name: "Unblock" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Try again shortly" })).toBeVisible();
+});
+
+test("a handle check that fails doesn't leave the last answer up", async ({ page, context }) => {
+  const ana = await newAccount("hchk");
+  const ben = await newAccount("hchkb");
+  await signIn(page, ana.email);
+  await context.route(`${new URL(API).origin}/v1/handles/*`, (route) =>
+    route.request().url().endsWith(`/${ben.handle}`) ? route.fallback() : route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "Try again shortly" }) }),
+  );
+  await page.goto("/settings/profile");
+  const handle = page.getByLabel("Handle");
+  await handle.fill(ben.handle);
+  await expect(page.getByText("Taken", { exact: true })).toBeVisible();
+  await handle.fill(`${ana.handle.slice(0, 20)}x`);
+  await page.waitForTimeout(1_000);
+  await expect(page.getByText("Taken", { exact: true })).toHaveCount(0);
+});

@@ -160,7 +160,12 @@ export default function ChallengeDetail() {
                   onClick={async () => {
                     setMenu(false);
                     if (!(await ask({ title: t("social.challenge.deleteTitle"), body: t("social.challenge.deleteBody"), confirm: t("social.comment.delete"), danger: true }))) return;
-                    await api(`/challenges/${id}`, { method: "DELETE" });
+                    try {
+                      await api(`/challenges/${id}`, { method: "DELETE" });
+                    } catch (err) {
+                      toast.error(errorText(err));
+                      return;
+                    }
                     await queryClient.invalidateQueries({ queryKey: ["challenges"] });
                     navigate("/challenges", { replace: true });
                   }}

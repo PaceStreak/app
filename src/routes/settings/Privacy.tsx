@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { Globe, Lock, UsersThree } from "../../components/phosphor";
 import { PersonRow } from "../../components/social";
+import { toast } from "../../components/toast";
 import { Banner, Section, Switch } from "../../components/ui";
-import { api } from "../../lib/api";
+import { api, errorText } from "../../lib/api";
 import { useMe } from "../../lib/session";
 import type { Person, Visibility } from "../../lib/types";
 import { useProfilePatch } from "./useProfilePatch";
@@ -56,7 +57,7 @@ export function Privacy() {
         {blocks.data?.length ? (
           <div className="card divide-y divide-line">
             {blocks.data.map((b) => (
-              <PersonRow key={b.id} p={b} right={<button type="button" className="btn btn-secondary btn-sm" onClick={() => void api(`/people/${b.handle}/block`, { method: "DELETE" }).then(() => blocks.refetch())}>{t("settings.privacy.unblock")}</button>} />
+              <PersonRow key={b.id} p={b} right={<button type="button" className="btn btn-secondary btn-sm" onClick={() => void api(`/people/${b.handle}/block`, { method: "DELETE" }).then(() => blocks.refetch(), (err) => toast.error(errorText(err)))}>{t("settings.privacy.unblock")}</button>} />
             ))}
           </div>
         ) : (

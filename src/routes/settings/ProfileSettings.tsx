@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Check } from "../../components/phosphor";
+import { toast } from "../../components/toast";
 import { Avatar, Field } from "../../components/ui";
-import { api } from "../../lib/api";
+import { api, errorText } from "../../lib/api";
 import { useMe } from "../../lib/session";
 import { useProfilePatch } from "./useProfilePatch";
 import { t } from "../../lib/i18n";
@@ -18,7 +19,14 @@ export function ProfileSettings() {
   useEffect(() => {
     if (handle === me.profile.handle || handle.length < 3) return setHandleOk(null);
     const timer = setTimeout(() => {
-      void api<{ available: boolean; reason: string | null }>(`/handles/${encodeURIComponent(handle)}`).then((r) => setHandleOk({ ok: r.available, reason: r.reason }));
+      void api<{ available: boolean; reason: string | null }>(`/handles/${encodeURIComponent(handle)}`).then(
+        (r) => setHandleOk({ ok: r.available, reason: r.reason }),
+        // No answer for this handle: don't leave the last one's up.
+        (err) => {
+          setHandleOk(null);
+          toast.error(errorText(err));
+        },
+      );
     }, 300);
     return () => clearTimeout(timer);
   }, [handle, me.profile.handle]);

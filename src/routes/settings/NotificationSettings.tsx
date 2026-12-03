@@ -1,12 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BellSlash } from "../../components/phosphor";
 import { toast } from "../../components/toast";
 import { Banner, Section, Switch } from "../../components/ui";
 import { api, errorText } from "../../lib/api";
 import { currentPushSubscription, disablePush, enablePush, pushSupported } from "../../lib/pwa";
 import { useMe } from "../../lib/session";
-import { useProfilePatch } from "./useProfilePatch";
+import { useMaskSetting, useProfilePatch } from "./useProfilePatch";
 import { t } from "../../lib/i18n";
 
 interface Prefs {
@@ -23,6 +23,7 @@ const hourLabel = (h: number) => new Date(2026, 0, 1, h).toLocaleTimeString(unde
 export function NotificationSettings() {
   const me = useMe();
   const save = useProfilePatch();
+  const [quietDays, toggleQuietDay] = useMaskSetting(me.profile.quiet_days ?? 0, (mask) => save({ quiet_days: mask || null }));
   const q = useQuery({ queryKey: ["notification-prefs"], queryFn: () => api<Prefs>("/notifications/preferences") });
   const [pushOn, setPushOn] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
@@ -32,25 +33,24 @@ export function NotificationSettings() {
     void currentPushSubscription().then((s) => setPushOn(Boolean(s)));
   }, []);
 
-  const toggle = async (id: string, channel: "push" | "email", value: boolean) => {
-    const channels = Object.fromEntries((q.data?.categories ?? []).map((c) => [c.id, { push: c.push, email: c.email }]));
-    channels[id] = { ...channels[id], [channel]: value };
+  // One PUT at a time: the server merges a change into the stored choices by reading the row and writing it back,
+  // so two sent together can both read the old row and the later write drops the earlier switch.
+  const sending = useRef<Promise<unknown>>(Promise.resolve());
+  const putPrefs = async (body: object) => {
+    const sent = sending.current.then(() => api("/notifications/preferences", { method: "PUT", body }));
+    sending.current = sent.catch(() => undefined);
     try {
-      await api("/notifications/preferences", { method: "PUT", body: { channels } });
+      await sent;
       await q.refetch();
     } catch (err) {
       toast.error(errorText(err));
     }
   };
 
-  const setSummary = async (hour: number | null) => {
-    try {
-      await api("/notifications/preferences", { method: "PUT", body: { habit_summary_hour: hour } });
-      await q.refetch();
-    } catch (err) {
-      toast.error(errorText(err));
-    }
-  };
+  // Only the switch that changed: a whole map built from the last fetch would undo another switch flipped before
+  // that fetch came back.
+  const toggle = (id: string, channel: "push" | "email", value: boolean) => putPrefs({ channels: { [id]: { [channel]: value } } });
+  const setSummary = (hour: number | null) => putPrefs({ habit_summary_hour: hour });
 
   const togglePush = async () => {
     setBusy(true);
@@ -88,7 +88,7 @@ export function NotificationSettings() {
               <p className="text-sm text-dim">{permission === "denied" ? t("settings.notify.blocked") : pushOn ? t("settings.notify.onDevice") : t("settings.notify.offDevice")}</p>
             </div>
             {pushOn && (
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => void api("/notifications/push/test", { method: "POST" }).then(() => toast(t("settings.notify.testSent")))}>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => void api("/notifications/push/test", { method: "POST" }).then(() => toast(t("settings.notify.testSent")), (err) => toast.error(errorText(err)))}>
                 {t("settings.notify.test")}
               </button>
             )}
@@ -110,10 +110,10 @@ export function NotificationSettings() {
             <div key={c.id} className={`grid ${cols} items-center border-b border-line px-4 py-3 last:border-0`}>
               <span>
                 <span className="block font-medium">{c.label}</span>
-                {c.locked && mail && <span className="text-xs text-dim">{t("settings.notify.locked")}</span>}
+                {c.locked && <span className="text-xs text-dim">{t("settings.notify.locked")}</span>}
               </span>
               <span className="flex justify-center">
-                <button type="button" role="switch" aria-checked={c.push} aria-label={t("settings.notify.pushFor", { label: c.label })} className="switch" data-on={c.push} onClick={() => void toggle(c.id, "push", !c.push)} />
+                <button type="button" role="switch" aria-checked={c.push} aria-label={t("settings.notify.pushFor", { label: c.label })} disabled={c.locked} className="switch disabled:opacity-50" data-on={c.push} onClick={() => void toggle(c.id, "push", !c.push)} />
               </span>
               {mail && (
               <span className="flex justify-center">
@@ -170,8 +170,7 @@ export function NotificationSettings() {
             <span className="font-medium">{t("settings.notify.quietDays")}</span>
             <div className="mt-2 grid grid-cols-7 gap-1.5" role="group" aria-label={t("settings.notify.quietDays")}>
               {[t("settings.day.mon"), t("settings.day.tue"), t("settings.day.wed"), t("settings.day.thu"), t("settings.day.fri"), t("settings.day.sat"), t("settings.day.sun")].map((day, i) => {
-                const mask = me.profile.quiet_days ?? 0;
-                const on = (mask & (1 << i)) !== 0;
+                const on = (quietDays & (1 << i)) !== 0;
                 return (
                   <button
                     key={day}
@@ -179,7 +178,7 @@ export function NotificationSettings() {
                     aria-pressed={on}
                     aria-label={day}
                     className={`chip h-10 justify-center px-0 ${on ? "chip-accent" : ""}`}
-                    onClick={() => void save({ quiet_days: (mask ^ (1 << i)) || null })}
+                    onClick={() => toggleQuietDay(i)}
                   >
                     {day.slice(0, 1)}
                   </button>

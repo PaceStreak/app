@@ -242,6 +242,7 @@ export default {
   "body.measure.saveFor": "Save for {date}",
   "body.measure.savedToday": "Saved for today",
   "body.measure.savedFor": "Saved for {date}",
+  "body.measure.waiting": "Can't save yet: your earlier measures haven't loaded, and saving without them would clear the rest of the day. Check your connection.",
   "body.measure.note": "Saved to your account, so it's on every device you sign in on. Only you can see it.",
   "body.tapeProgress.title": "Tape progress",
   "body.tapeProgress.first": "first reading",
@@ -356,6 +357,7 @@ export default {
   "food.recipe.kcalPer": "{kcal} kcal per {serving}",
   "food.recipe.servingsOf": "Servings of {name}",
   "food.recipe.kcalServing": "{kcal} kcal a serving",
+  "food.recipe.gone": "No longer a saved food, so saving leaves it out: {names}",
   "food.recipe.save": "Save recipe",
   "food.recipe.delete": "Delete recipe",
   // Training plans

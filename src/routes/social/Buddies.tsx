@@ -123,8 +123,9 @@ export default function Buddies() {
 }
 
 function BuddyCard({ b, onEnd }: { b: BuddyView; onEnd: () => void }) {
-  const me = b.me!;
-  const them = b.them!;
+  // Without both sides' progress (they are suspended or leaving, or either has no stats yet) the pair is still
+  // listed, so it can be ended, but there is nothing to show about how it's going.
+  const shared = b.me && b.them ? { me: b.me, them: b.them } : null;
   return (
     <li className="card p-4">
       <div className="flex items-center gap-3">
@@ -136,25 +137,33 @@ function BuddyCard({ b, onEnd }: { b: BuddyView; onEnd: () => void }) {
           </span>
           <span className="block text-sm text-dim">@{b.buddy.handle}</span>
         </Link>
-        <p className="num flex items-center gap-1 text-2xl font-semibold tracking-tight" aria-label={t("social.buddies.streak", { count: String(b.current) })}>
-          <Fire size={20} weight="fill" className="text-flame" aria-hidden />
-          {b.current}
-        </p>
-      </div>
-      <div className="mt-3">
-        <WeekStrip weeks={b.weeks ?? []} label={t("social.buddies.weeks")} />
-      </div>
-      <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
-        <Progress label={t("nav.you")} days={me.days} target={me.target} />
-        {them.paused ? (
-          <p className="flex items-center gap-1.5 rounded-md bg-surface-2 px-3 py-2 text-muted">
-            <Pause size={14} aria-hidden /> {t("social.buddies.paused", { handle: b.buddy.handle })}
+        {shared && (
+          <p className="num flex items-center gap-1 text-2xl font-semibold tracking-tight" aria-label={t("social.buddies.streak", { count: String(b.current ?? 0) })}>
+            <Fire size={20} weight="fill" className="text-flame" aria-hidden />
+            {b.current ?? 0}
           </p>
-        ) : (
-          <Progress label={`@${b.buddy.handle}`} days={them.days} target={them.target} />
         )}
       </div>
-      <p className="mt-2 text-xs text-dim">{t("social.buddies.best", { count: b.longest ?? 0 })}</p>
+      {shared ? (
+        <>
+          <div className="mt-3">
+            <WeekStrip weeks={b.weeks ?? []} label={t("social.buddies.weeks")} />
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
+            <Progress label={t("nav.you")} days={shared.me.days} target={shared.me.target} />
+            {shared.them.paused ? (
+              <p className="flex items-center gap-1.5 rounded-md bg-surface-2 px-3 py-2 text-muted">
+                <Pause size={14} aria-hidden /> {t("social.buddies.paused", { handle: b.buddy.handle })}
+              </p>
+            ) : (
+              <Progress label={`@${b.buddy.handle}`} days={shared.them.days} target={shared.them.target} />
+            )}
+          </div>
+          <p className="mt-2 text-xs text-dim">{t("social.buddies.best", { count: b.longest ?? 0 })}</p>
+        </>
+      ) : (
+        <p className="mt-3 rounded-md bg-surface-2 px-3 py-2 text-sm text-muted">{t("social.buddies.notShared")}</p>
+      )}
       <div className="mt-3 flex gap-2">
         {b.buddy.handle && <EncourageButton handle={b.buddy.handle} className="btn btn-secondary btn-sm flex-1" />}
         <button type="button" className="btn btn-ghost btn-sm" onClick={onEnd}>

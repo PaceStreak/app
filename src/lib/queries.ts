@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { ApiError, api } from "./api";
 import { allWorkouts, getWorkout, kvGet, kvSet, onWorkoutsChanged } from "./db";
 import { subscribeSync, type SyncState } from "./sync";
-import type { Exercise, Gear, Gym, Habit, HabitTemplate, Library, Routine, Stats, Workout } from "./types";
+import type { BodyMetric, Exercise, Gear, Gym, Habit, HabitTemplate, Library, Routine, Stats, Workout } from "./types";
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -35,12 +35,10 @@ if (typeof window !== "undefined") {
 }
 
 /**
- * A query whose last good result is kept on the device, so the screen
- * renders immediately (and offline) and then refreshes in place.
- */
-/**
  * What logging needs with no signal: the library (disciplines and
- * exercises), routines, gyms, gear and habits. Fetched once as soon as
+ * exercises), routines, gyms, gear, habits and the body measures (a day's
+ * measures are saved whole, so a new one carries over the rest of the day
+ * from this copy). Fetched once as soon as
  * someone is signed in, into the same on-device cache useCachedQuery reads,
  * so the first time a screen opens offline it isn't empty. Failures are
  * ignored: this is a head start, not a requirement.
@@ -53,6 +51,7 @@ const OFFLINE_ESSENTIALS: [string, string][] = [
   ["gear", "/gear"],
   ["habits", "/habits"],
   ["exercise-notes", "/exercise-notes"],
+  ["body", "/body-metrics?days=365"],
 ];
 
 export async function warmOfflineCache() {
@@ -69,6 +68,10 @@ export async function warmOfflineCache() {
   );
 }
 
+/**
+ * A query whose last good result is kept on the device, so the screen
+ * renders immediately (and offline) and then refreshes in place.
+ */
 function useCachedQuery<T>(key: QueryKey, path: string, opts: { enabled?: boolean } = {}) {
   const storeKey = `q:${JSON.stringify(key)}`;
   const [seed, setSeed] = useState<T | undefined>(undefined);
@@ -149,6 +152,11 @@ export function useHabits() {
 
 export function useHabitCatalog() {
   return useCachedQuery<{ categories: Record<string, string>; templates: HabitTemplate[] }>(["habit-catalog"], "/habits/catalog");
+}
+
+/** The last year of body measures, kept on the device so a measure can be logged offline. */
+export function useBodyMetrics() {
+  return useCachedQuery<BodyMetric[]>(["body"], "/body-metrics?days=365");
 }
 
 export function useRoutines() {
