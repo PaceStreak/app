@@ -117,3 +117,20 @@ test("a measure can't be saved before the day's other measures are known", async
   await page.getByLabel(/^Waist/).fill("80");
   await expect(page.getByRole("button", { name: "Save for today" })).toBeDisabled();
 });
+
+test("the admin metrics and audit tabs say the API is failing instead of spinning or showing nothing", async ({ page, context }) => {
+  const { email } = await newAccount("admfail");
+  // An admin's session, with the admin API down.
+  await context.route(`${new URL(API).origin}/v1/me`, async (route) => {
+    const res = await route.fetch();
+    const me = await res.json();
+    await route.fulfill({ response: res, json: { ...me, user: { ...me.user, role: "admin" } } });
+  });
+  await context.route(`${new URL(API).origin}/v1/admin/**`, (route) => route.fulfill({ status: 503, contentType: "text/html", body: "<html>unavailable</html>" }));
+  await signIn(page, email);
+  await page.goto("/admin");
+  await page.getByRole("button", { name: "Metrics" }).click();
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "Audit" }).click();
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible({ timeout: 20_000 });
+});

@@ -194,6 +194,7 @@ function Users({ admin }: { admin: boolean }) {
 
 function Audit() {
   const q = useQuery({ queryKey: ["admin-audit"], queryFn: () => api<{ id: string; action: string; target_type: string; target_id: string; actor: string | null; created_at: string; detail: unknown }[]>("/admin/audit") });
+  if (q.isError && !q.data) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   return (
     <ul className="card divide-y divide-line">
       {(q.data ?? []).map((a) => (
@@ -222,7 +223,8 @@ function Metrics() {
     queryFn: () => api<Record<string, number> & { worker: WorkerState }>("/admin/metrics"),
     refetchInterval: 60_000,
   });
-  if (!q.data) return <Loading />;
+  // Failing is when the worker panel matters most (a D1 incident): say so rather than spin.
+  if (!q.data) return q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : <Loading />;
   const tiles = ["users", "onboarded", "active_1d", "active_7d", "active_30d", "sessions_7d", "open_reports", "suspended"];
   return (
     <div className="space-y-4">
