@@ -34,10 +34,10 @@ export function NotificationSettings() {
   }, []);
 
   const toggle = async (id: string, channel: "push" | "email", value: boolean) => {
-    const channels = Object.fromEntries((q.data?.categories ?? []).map((c) => [c.id, { push: c.push, email: c.email }]));
-    channels[id] = { ...channels[id], [channel]: value };
+    // Only the switch that changed: the server merges per category and channel, and a whole map built from the
+    // last fetch would undo another switch flipped before that fetch came back.
     try {
-      await api("/notifications/preferences", { method: "PUT", body: { channels } });
+      await api("/notifications/preferences", { method: "PUT", body: { channels: { [id]: { [channel]: value } } } });
       await q.refetch();
     } catch (err) {
       toast.error(errorText(err));

@@ -89,3 +89,21 @@ test("quick taps on planned days and quiet days all count", async ({ page, conte
   await page.waitForTimeout(1_000);
   for (const day of ["Saturday", "Sunday"]) await expect(quiet.getByRole("button", { name: day, exact: true })).toHaveAttribute("aria-pressed", "true");
 });
+
+test("turning off two notification switches quickly keeps both off", async ({ page, context }) => {
+  const { email, token } = await newAccount("chans");
+  await signIn(page, email);
+  await context.route(`${new URL(API).origin}/v1/notifications/preferences`, async (route) => {
+    if (route.request().method() === "PUT") await new Promise((r) => setTimeout(r, 800));
+    await route.fallback();
+  });
+  await page.goto("/settings/notifications");
+  await page.getByRole("switch", { name: "Follows, kudos and comments push" }).click();
+  await page.getByRole("switch", { name: "Groups and challenges push" }).click();
+  const pushOf = async () => {
+    const prefs = await (await fetch(`${API}/notifications/preferences`, { headers: auth(token) })).json();
+    return Object.fromEntries(prefs.categories.filter((c: { id: string }) => ["social", "groups"].includes(c.id)).map((c: { id: string; push: boolean }) => [c.id, c.push]));
+  };
+  await page.waitForTimeout(2_500);
+  expect(await pushOf()).toEqual({ social: false, groups: false });
+});
