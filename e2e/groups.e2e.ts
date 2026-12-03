@@ -47,3 +47,19 @@ test("start a group, a second account joins with its invite code, and both join 
   expect((c.leaderboard as { handle: string }[]).map((r) => r.handle).sort()).toEqual([owner.handle, friend.handle].sort());
   await other.close();
 });
+
+test("leaving a group that fails says so and stays on the group", async ({ page, context }) => {
+  const owner = await newAccount("lvown");
+  const friend = await newAccount("lvfrd");
+  const group = await (await fetch(`${API}/groups`, { method: "POST", headers: auth(owner.token), body: JSON.stringify({ name: "Canal runners", description: null, kind: "crew" }) })).json();
+  expect((await fetch(`${API}/groups/join`, { method: "POST", headers: auth(friend.token), body: JSON.stringify({ code: group.invite_code }) })).ok).toBe(true);
+  await signIn(page, friend.email);
+  await context.route(`${new URL(API).origin}/v1/groups/${group.id}/leave`, (route) => route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "Try again shortly" }) }));
+  await page.goto(`/groups/${group.id}`);
+  await page.getByRole("button", { name: "Group options" }).click();
+  await page.getByRole("button", { name: "Leave group" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Leave", exact: true }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Try again shortly" })).toBeVisible();
+  await page.waitForTimeout(500);
+  await expect(page).toHaveURL(new RegExp(`/groups/${group.id}$`));
+});
