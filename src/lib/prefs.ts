@@ -77,8 +77,21 @@ export const prefs = {
   installDismissed: () => read<number>("installDismissed", 0),
   dismissInstall: () => write("installDismissed", Date.now()),
   dismissed: (key: string) => read<string[]>("dismissed", []).includes(key),
-  dismiss: (key: string) => write("dismissed", [...read<string[]>("dismissed", []).slice(-200), key]),
+  dismiss: (key: string) => write("dismissed", keepDismissed([...read<string[]>("dismissed", []), key])),
 };
+
+/** A key for one day, week or month ("readiness:2026-12-01", "load:2026-12:0"). */
+const DATED = /\d{4}-\d{2}/;
+
+/**
+ * Bounded, without losing the dismissals that last: cards hidden for a day
+ * or a week add a key every time and only the newest 200 of those are kept,
+ * while one-off ones ("getting-started", a coach card) are few and stay.
+ */
+function keepDismissed(keys: string[]): string[] {
+  let over = keys.filter((k) => DATED.test(k)).length - 200;
+  return keys.filter((k) => !(over > 0 && DATED.test(k) && over-- > 0)).slice(-1000);
+}
 
 const media = typeof window !== "undefined" ? window.matchMedia("(prefers-color-scheme: light)") : null;
 
