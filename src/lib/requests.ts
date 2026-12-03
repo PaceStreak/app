@@ -46,14 +46,34 @@ export async function sendOrQueueWithResult<T = unknown>(
   method: "PUT" | "DELETE",
   body?: unknown,
 ): Promise<{ status: "sent"; data: T } | { status: "queued"; data: null }> {
+  // An older write to this path is still queued. Sent straight past it, this
+  // one would be overwritten when the queue next flushed (a day ticked
+  // again, a deleted weigh-in back). Send the queue first, so the two land
+  // in order; if the older one still can't go, this one takes its place.
+  if (await isQueued(path)) {
+    await flushQueue();
+    if (await isQueued(path)) return queue(path, method, body);
+  }
   try {
     return { status: "sent", data: await api<T>(path, { method, body }) };
   } catch (err) {
     if (!(err instanceof NetworkError)) throw err;
-    await (await db()).put("requests", { path, method, body, queued_at: new Date().toISOString() });
-    await notify();
-    return { status: "queued", data: null };
+    return queue(path, method, body);
   }
+}
+
+async function isQueued(path: string): Promise<boolean> {
+  try {
+    return (await (await db()).get("requests", path)) !== undefined;
+  } catch {
+    return false;
+  }
+}
+
+async function queue(path: string, method: "PUT" | "DELETE", body: unknown) {
+  await (await db()).put("requests", { path, method, body, queued_at: new Date().toISOString() });
+  await notify();
+  return { status: "queued" as const, data: null };
 }
 
 /**
@@ -63,33 +83,39 @@ export async function sendOrQueueWithResult<T = unknown>(
  */
 const PERMANENT = new Set([400, 404, 409, 410, 422]);
 
-let flushing = false;
+let flushing: Promise<number> | null = null;
 
 /**
  * Send everything queued, oldest first. Stops at the first failure that may
  * pass later - no signal, a 401/403 because the session lapsed offline, a
  * 429, a 5xx - and keeps that entry for the next try. Only a permanent
  * refusal drops an entry, so a weigh-in is never lost to a server hiccup.
+ * Called while a flush is running, it waits for that one.
  */
-export async function flushQueue(signal?: AbortSignal): Promise<number> {
-  if (flushing) return 0;
-  flushing = true;
+export function flushQueue(signal?: AbortSignal): Promise<number> {
+  flushing ??= flushOnce(signal).finally(() => {
+    flushing = null;
+  });
+  return flushing;
+}
+
+async function flushOnce(signal?: AbortSignal): Promise<number> {
   let sent = 0;
-  try {
-    for (const r of await queued()) {
-      // Signed out meanwhile: what's left belongs to that person, and is parked.
-      if (signal?.aborted) break;
-      try {
-        await api(r.path, { method: r.method, body: r.body, signal });
-      } catch (err) {
-        if (!(err instanceof ApiError && PERMANENT.has(err.status))) break;
-        // Refused for good: drop it rather than retry forever.
-      }
-      await (await db()).delete("requests", r.path);
-      sent++;
+  for (const r of await queued()) {
+    // Signed out meanwhile: what's left belongs to that person, and is parked.
+    if (signal?.aborted) break;
+    try {
+      await api(r.path, { method: r.method, body: r.body, signal });
+    } catch (err) {
+      if (!(err instanceof ApiError && PERMANENT.has(err.status))) break;
+      // Refused for good: drop it rather than retry forever.
     }
-  } finally {
-    flushing = false;
+    // Only this write: a newer one to the same path, queued while it was
+    // out, still has to go.
+    const tx = (await db()).transaction("requests", "readwrite");
+    if ((await tx.store.get(r.path))?.queued_at === r.queued_at) await tx.store.delete(r.path);
+    await tx.done;
+    sent++;
   }
   if (sent) {
     await notify();

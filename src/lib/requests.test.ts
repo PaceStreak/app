@@ -66,6 +66,98 @@ describe("sendOrQueue", () => {
   });
 });
 
+/**
+ * A server that keeps what it is sent, path by path, and answers a DELETE of
+ * nothing with a 404, as the API does. `down` drops every request.
+ */
+function server() {
+  const kept = new Map<string, unknown>();
+  const state = { down: false, kept };
+  net.send.mockImplementation(async (path: string, opts: { method: string; body?: unknown }) => {
+    if (state.down) throw new NetworkError();
+    if (opts.method === "DELETE") {
+      if (!kept.delete(path)) throw new ApiError(404, "Not found");
+      return {};
+    }
+    kept.set(path, opts.body);
+    return {};
+  });
+  return state;
+}
+
+describe("a write to a path that already has one queued", () => {
+  it("takes the queued one's place, so the older value never lands over it", async () => {
+    // Ticked on a weak signal (queued), then unticked once it came back
+    // without an `online` event: the untick goes straight through.
+    const s = server();
+    s.down = true;
+    expect(await sendOrQueue("/habits/h/days/2026-11-30", "PUT", { amount: 1 })).toBe("queued");
+    s.down = false;
+    expect(await sendOrQueue("/habits/h/days/2026-11-30", "PUT", { amount: 0 })).toBe("sent");
+    await flushQueue();
+    expect(s.kept.get("/habits/h/days/2026-11-30")).toEqual({ amount: 0 });
+    expect(await paths()).toEqual([]);
+  });
+
+  it("deletes a weigh-in saved offline without an error, and the flush doesn't bring it back", async () => {
+    const s = server();
+    s.down = true;
+    await sendOrQueue("/weigh-ins/w", "PUT", { kg: 80 });
+    s.down = false;
+    await expect(sendOrQueue("/weigh-ins/w", "DELETE")).resolves.toBe("sent");
+    await flushQueue();
+    expect(s.kept.has("/weigh-ins/w")).toBe(false);
+    expect(await paths()).toEqual([]);
+  });
+
+  it("sends the older one first, so a refusal of the newer one leaves the older in place", async () => {
+    const s = server();
+    s.down = true;
+    await sendOrQueue("/weigh-ins/w", "PUT", { kg: 80 });
+    s.down = false;
+    const accept = net.send.getMockImplementation()!;
+    net.send.mockImplementation(async (path: string, opts: { method: string; body?: unknown }) => {
+      if ((opts.body as { kg?: number } | undefined)?.kg === 9000) throw new ApiError(422, "kg: too heavy");
+      return accept(path, opts);
+    });
+    await expect(sendOrQueue("/weigh-ins/w", "PUT", { kg: 9000 })).rejects.toThrow("too heavy");
+    expect(s.kept.get("/weigh-ins/w")).toEqual({ kg: 80 });
+    expect(await paths()).toEqual([]);
+  });
+
+  it("takes the queued one's place when that still can't go", async () => {
+    const s = server();
+    s.down = true;
+    await sendOrQueue("/habits/h/days/2026-11-30", "PUT", { amount: 1 });
+    expect(await sendOrQueue("/habits/h/days/2026-11-30", "PUT", { amount: 0 })).toBe("queued");
+    expect((await queued()).map((r) => r.body)).toEqual([{ amount: 0 }]);
+  });
+
+  it("is not dropped by a flush that was sending the older one", async () => {
+    const s = server();
+    s.down = true;
+    await sendOrQueue("/journal/2026-11-30", "PUT", { mood: 1 });
+    s.down = false;
+    // The flush is out with the older write when the newer one is made.
+    let release!: () => void;
+    net.send.mockImplementationOnce(async (path: string, opts: { body?: unknown }) => {
+      await new Promise<void>((r) => (release = r));
+      s.kept.set(path, opts.body);
+      return {};
+    });
+    const flushing = flushQueue();
+    await vi.waitFor(() => expect(release).toBeTypeOf("function"));
+    const newer = sendOrQueue("/journal/2026-11-30", "PUT", { mood: 5 });
+    await new Promise((r) => setTimeout(r, 5));
+    release();
+    await flushing;
+    await newer;
+    await flushQueue();
+    expect(s.kept.get("/journal/2026-11-30")).toEqual({ mood: 5 });
+    expect(await paths()).toEqual([]);
+  });
+});
+
 describe("flushQueue", () => {
   it("sends everything oldest first and empties the queue", async () => {
     net.send.mockResolvedValue({});
