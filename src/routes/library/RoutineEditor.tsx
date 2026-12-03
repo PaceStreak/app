@@ -28,27 +28,40 @@ export default function RoutineEditor() {
   // The RPE being typed, as typed: a half point ("8.5") passes through "8.", which a number can't hold.
   const [rpeText, setRpeText] = useState<{ i: number; text: string } | null>(null);
 
-  // Filled from the routine once per id: a later copy of the list (the server's after the device's, a refetch on
-  // focus) must not overwrite what is being typed.
-  const loadedFor = useRef<string | null>(null);
+  // Filled from each newer copy of the routine (the device's, then the server's a moment later, a refetch on
+  // focus) until something is edited here. A stale copy must not be what Save sends back over a newer one, and
+  // once something is typed, a refetch must not overwrite it.
+  const filled = useRef<{ id: string; copy: string } | null>(null);
+  const editedFor = useRef<string | null>(null);
+  // Bumped on each fill, so the uncontrolled weight inputs show the copy just filled rather than the first one.
+  const [fill, setFill] = useState(0);
   useEffect(() => {
-    if (loadedFor.current === id) return;
+    if (editedFor.current === id) return;
     const r = routines.data?.find((x) => x.id === id);
-    if (r) {
-      loadedFor.current = id;
-      setName(r.name);
-      setNotes(r.notes ?? "");
-      setItems(r.items);
-    }
+    if (!r) return;
+    const copy = JSON.stringify(r);
+    if (filled.current?.id === id && filled.current.copy === copy) return;
+    filled.current = { id, copy };
+    setName(r.name);
+    setNotes(r.notes ?? "");
+    setItems(r.items);
+    setFill((n) => n + 1);
   }, [routines.data, id]);
+  const edit = () => {
+    editedFor.current = id;
+  };
+  const editItems = (next: RoutineItem[]) => {
+    edit();
+    setItems(next);
+  };
 
-  const patchItem = (i: number, patch: Partial<RoutineItem>) => setItems(items.map((it, j) => (j === i ? { ...it, ...patch } : it)));
+  const patchItem = (i: number, patch: Partial<RoutineItem>) => editItems(items.map((it, j) => (j === i ? { ...it, ...patch } : it)));
   const move = (i: number, d: number) => {
     const j = i + d;
     if (j < 0 || j >= items.length) return;
     const next = [...items];
     [next[i], next[j]] = [next[j], next[i]];
-    setItems(next);
+    editItems(next);
   };
 
   const save = async (start = false) => {
@@ -95,10 +108,10 @@ export default function RoutineEditor() {
           )
         }
       />
-      <input className="input text-lg font-semibold" placeholder={t("library.routine.namePlaceholder")} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} aria-label={t("library.routine.name")} />
+      <input className="input text-lg font-semibold" placeholder={t("library.routine.namePlaceholder")} value={name} maxLength={60} onChange={(e) => { edit(); setName(e.target.value); }} aria-label={t("library.routine.name")} />
       <div className="mt-4 space-y-3">
         {items.map((it, i) => (
-          <div key={`${it.exercise_id}-${i}`} className="card p-4">
+          <div key={`${fill}-${it.exercise_id}-${i}`} className="card p-4">
             <div className="flex items-center gap-2">
               <p className="min-w-0 flex-1 truncate font-semibold">{lib?.byId.get(it.exercise_id)?.name ?? t("library.exercise.fallback")}</p>
               <button type="button" className="btn btn-ghost btn-icon btn-sm" aria-label={t("library.routine.moveUp")} onClick={() => move(i, -1)}>
@@ -107,7 +120,7 @@ export default function RoutineEditor() {
               <button type="button" className="btn btn-ghost btn-icon btn-sm" aria-label={t("library.routine.moveDown")} onClick={() => move(i, 1)}>
                 <ArrowDown size={16} />
               </button>
-              <button type="button" className="btn btn-ghost btn-icon btn-sm text-dim" aria-label={t("library.routine.remove")} onClick={() => setItems(items.filter((_, j) => j !== i))}>
+              <button type="button" className="btn btn-ghost btn-icon btn-sm text-dim" aria-label={t("library.routine.remove")} onClick={() => editItems(items.filter((_, j) => j !== i))}>
                 <X size={16} />
               </button>
             </div>
@@ -204,7 +217,7 @@ export default function RoutineEditor() {
       <button type="button" className="btn btn-secondary mt-4 w-full" onClick={() => setPicker(true)}>
         <Plus size={18} /> {t("library.routine.addExercise")}
       </button>
-      <textarea className="input mt-4" placeholder={t("library.routine.notes")} value={notes} maxLength={500} onChange={(e) => setNotes(e.target.value)} aria-label={t("library.routine.notes")} />
+      <textarea className="input mt-4" placeholder={t("library.routine.notes")} value={notes} maxLength={500} onChange={(e) => { edit(); setNotes(e.target.value); }} aria-label={t("library.routine.notes")} />
       <div className="mt-6 flex gap-3">
         <button type="button" className="btn btn-secondary flex-1" disabled={busy || !items.length} onClick={() => void save()}>
           {t("library.routine.save")}
@@ -217,7 +230,7 @@ export default function RoutineEditor() {
         open={picker}
         onClose={() => setPicker(false)}
         onPick={(e) => {
-          setItems([...items, { exercise_id: e.id, sets: 3, reps_min: 8, reps_max: 12, rest_sec: e.rest_sec, target_rpe: 8, note: null }]);
+          editItems([...items, { exercise_id: e.id, sets: 3, reps_min: 8, reps_max: 12, rest_sec: e.rest_sec, target_rpe: 8, note: null }]);
           setPicker(false);
         }}
       />

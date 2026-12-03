@@ -50,3 +50,36 @@ test("edits in the routine editor survive the routines list arriving from the se
   await page.waitForTimeout(500);
   await expect(name).toHaveValue("Push day A");
 });
+
+test("the routine editor fills from the server's newer copy when nothing has been typed yet", async ({ page, context }) => {
+  const { email, token } = await newAccount("rtnnewer");
+  const routine = await routineWithOneExercise(token);
+  await signIn(page, email);
+  await page.goto("/routines");
+  await expect(page.getByText("Push day")).toBeVisible(); // this copy is now kept on the device
+  // Changed on another device since.
+  const exercise = ((await (await fetch(`${API}/routines`, { headers: auth(token) })).json()) as { id: string; items: { exercise_id: string }[] }[]).find((r) => r.id === routine.id)!.items[0].exercise_id;
+  const put = await fetch(`${API}/routines/${routine.id}`, {
+    method: "PUT",
+    headers: auth(token),
+    body: JSON.stringify({ name: "Push day B", discipline: "strength", items: [{ exercise_id: exercise, sets: 4, reps_min: 5, reps_max: 8, weight_kg: 60 }] }),
+  });
+  expect(put.ok).toBe(true);
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  await context.route(`${new URL(API).origin}/v1/routines`, async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await page.goto(`/routines/${routine.id}`);
+  const name = page.getByLabel("Routine name");
+  await expect(name).toHaveValue("Push day");
+  release();
+  await expect(name).toHaveValue("Push day B");
+  await expect(page.getByLabel("Sets")).toHaveValue("4");
+  await expect(page.getByLabel(/^Start/)).toHaveValue("60");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page).toHaveURL(/\/routines$/);
+  const saved = (await (await fetch(`${API}/routines`, { headers: auth(token) })).json()).find((r: { id: string }) => r.id === routine.id);
+  expect([saved.name, saved.items[0].sets, saved.items[0].weight_kg]).toEqual(["Push day B", 4, 60]);
+});
