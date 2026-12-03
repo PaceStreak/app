@@ -108,6 +108,18 @@ test("turning off two notification switches quickly keeps both off", async ({ pa
   expect(await pushOf()).toEqual({ social: false, groups: false });
 });
 
+test("after a failed import the same backup can be picked again", async ({ page, context }) => {
+  const { email } = await newAccount("reimport");
+  await signIn(page, email);
+  await context.route(`${new URL(API).origin}/v1/me/import`, (route) => route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "Try again shortly" }) }));
+  await page.goto("/settings/data");
+  const input = page.locator('input[type="file"][accept="application/json,.json"]');
+  await input.setInputFiles({ name: "backup.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ workouts: [] })) });
+  await expect(page.getByRole("alert").last()).toBeVisible();
+  // Browsers fire no change for the file the input already holds, so a retry with it would do nothing.
+  await expect(input).toHaveValue("");
+});
+
 test("the Security row's switches can't be turned off, and say why", async ({ page }) => {
   const { email } = await newAccount("locked");
   await signIn(page, email);
