@@ -437,6 +437,7 @@ export default {
   "welcome.habits.subtitle": "Pick a few small habits and they'll be waiting on your Today page. Skip it if you like; you can add them any time.",
   "welcome.habits.picked": "{count} picked.",
   "welcome.habits.none": "Nothing picked yet. That's fine.",
+  "welcome.habits.missed": { one: "This habit couldn't be added: {names}. Add it from Habits.", other: "These habits couldn't be added: {names}. Add them from Habits." },
   "welcome.privacy.title": "Last thing.",
   "welcome.privacy.subtitle": "Units, and who gets to cheer you on.",
   "welcome.privacy.weight": "Weight",

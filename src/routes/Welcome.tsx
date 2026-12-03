@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { DisciplineIcon } from "../components/icons";
 import { Check, Globe, Lock, UsersThree } from "../components/phosphor";
+import { toast } from "../components/toast";
 import { Field, Segmented } from "../components/ui";
 import { api, errorText } from "../lib/api";
 import { browserTimezone } from "../lib/dates";
@@ -43,6 +44,8 @@ export default function Welcome() {
   const [visibility, setVisibility] = useState<Visibility>("followers");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // What a failed Start already did, so starting again doesn't repeat it: a second "Running" streak, a habit twice.
+  const made = useRef({ onboarded: false, chains: new Set<string>(), habits: new Set<string>() });
 
   const age = birthYear.length === 4 ? year - Number(birthYear) : null;
   const tooYoung = age !== null && me && age < me.min_age;
@@ -78,7 +81,7 @@ export default function Welcome() {
     setBusy(true);
     setError(null);
     try {
-      await api("/me/onboarding", {
+      if (!made.current.onboarded) await api("/me/onboarding", {
         body: {
           handle,
           display_name: name || null,
@@ -92,20 +95,32 @@ export default function Welcome() {
           visibility: teen ? "private" : visibility,
         },
       });
+      made.current.onboarded = true;
       if (disciplines.length) {
         await api("/me/profile", { method: "PATCH", body: { favourite_disciplines: disciplines } }).catch(() => undefined);
       }
       if (separate) {
         for (const d of disciplines.slice(0, 5)) {
+          if (made.current.chains.has(d)) continue;
           const disc = library?.discipline(d);
-          await api("/chains", { body: { name: disc?.name ?? d, disciplines: [d], target: Math.max(1, Math.min(target, 3)) } }).catch(() => undefined);
+          await api("/chains", { body: { name: disc?.name ?? d, disciplines: [d], target: Math.max(1, Math.min(target, 3)) } }).then(
+            () => made.current.chains.add(d),
+            () => undefined,
+          );
         }
       }
+      const missed: string[] = [];
       for (const template_id of habitIds) {
-        await api("/habits", { body: { template_id } }).catch(() => undefined);
+        if (made.current.habits.has(template_id)) continue;
+        await api("/habits", { body: { template_id } }).then(
+          () => made.current.habits.add(template_id),
+          () => missed.push(catalog.data?.templates.find((tpl) => tpl.id === template_id)?.name ?? template_id),
+        );
       }
       setMe(await api<Me>("/me"));
       navigate("/", { replace: true });
+      // The account is ready either way; a picked habit that couldn't be added is named, not dropped silently.
+      if (missed.length) toast.error(t("welcome.habits.missed", { count: missed.length, names: missed.join(", ") }));
     } catch (err) {
       setError(errorText(err));
       setBusy(false);
