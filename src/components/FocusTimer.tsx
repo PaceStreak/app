@@ -2,9 +2,8 @@ import { useEffect, useState } from "react";
 import { Pause, Play, Stop } from "./phosphor";
 import { toast } from "./toast";
 import { t } from "../lib/i18n";
-import { errorText, post } from "../lib/api";
-import { focusElapsed } from "../lib/habits";
-import { queryClient } from "../lib/queries";
+import { errorText } from "../lib/api";
+import { amountToday, focusElapsed, setHabitDay } from "../lib/habits";
 import type { Habit } from "../lib/types";
 
 const KEY = (id: string) => `ps:focus:${id}`;
@@ -70,11 +69,14 @@ export function FocusTimer({ habit, today }: { habit: Habit; today: string }) {
     }
     setBusy(true);
     try {
-      await post(`/habits/${habit.id}/days/${today}/add`, { amount: minutes });
+      // The day's new total, not "add this": sent twice (a lost answer, a
+      // second press, a queued retry), an absolute amount still counts once.
+      const before = habit.days ? (habit.days.find((d) => d.date === today)?.amount ?? 0) : amountToday(habit, today);
+      const result = await setHabitDay(habit, today, before + minutes, today);
       setState({ startedAt: null, banked: 0 });
       store(habit.id, null);
-      for (const key of ["habits", "habit", "stats"]) void queryClient.invalidateQueries({ queryKey: [key] });
-      toast.success(t("timers.focus.added", { minutes: String(minutes) }));
+      if (result === "queued") toast(t("habits.day.queued"));
+      else toast.success(t("timers.focus.added", { minutes: String(minutes) }));
     } catch (err) {
       toast.error(errorText(err));
     } finally {

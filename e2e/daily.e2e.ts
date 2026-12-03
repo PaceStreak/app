@@ -91,3 +91,36 @@ test("an edit left without saving doesn't come back over a newer change to the s
     return { tags: w.tags, newer: w.client_updated_at > new Date(Date.now() - 10_000).toISOString() };
   }, { timeout: 20_000 }).toEqual({ tags: ["deload"], newer: true });
 });
+
+const dayAmount = async (token: string, habitId: string) => {
+  const h = await (await fetch(`${API}/habits/${habitId}`, { headers: auth(token) })).json();
+  return h.days?.find((d: { date: string }) => d.date === todayIso())?.amount ?? 0;
+};
+
+test("a focus timer's Stop whose answer is lost doesn't add the minutes twice", async ({ page }) => {
+  const { email, token } = await newAccount("focus");
+  const habit = await (await fetch(`${API}/habits`, { method: "POST", headers: auth(token), body: JSON.stringify({ name: "Study", kind: "duration", daily_goal: 60 }) })).json();
+
+  await signIn(page, email);
+  await page.clock.install();
+  await page.goto(`/habits/${habit.id}`);
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await page.clock.fastForward("25:00");
+
+  // The first Stop reaches the server, and its answer is lost on the way back.
+  let lost = false;
+  await page.route(/\/v1\/habits\/[^/]+\/days\//, async (route) => {
+    if (lost) return route.continue();
+    lost = true;
+    await route.fetch();
+    await route.abort("connectionreset");
+  });
+  const stop = page.getByRole("button", { name: "Stop and add the minutes" });
+  await stop.click();
+  await expect.poll(() => lost).toBe(true);
+  await page.waitForTimeout(1000);
+  // Pressed again if it's still there, as anyone would.
+  if ((await stop.isVisible()) && (await stop.isEnabled())) await stop.click();
+  await page.waitForTimeout(2000);
+  expect(await dayAmount(token, habit.id)).toBe(25);
+});
