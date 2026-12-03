@@ -89,7 +89,7 @@ export function NotificationSettings() {
               <p className="text-sm text-dim">{permission === "denied" ? t("settings.notify.blocked") : pushOn ? t("settings.notify.onDevice") : t("settings.notify.offDevice")}</p>
             </div>
             {pushOn && (
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => void api("/notifications/push/test", { method: "POST" }).then(() => toast(t("settings.notify.testSent")))}>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => void api("/notifications/push/test", { method: "POST" }).then(() => toast(t("settings.notify.testSent")), (err) => toast.error(errorText(err)))}>
                 {t("settings.notify.test")}
               </button>
             )}

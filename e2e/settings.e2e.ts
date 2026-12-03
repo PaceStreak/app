@@ -127,3 +127,32 @@ test("the Security row's switches can't be turned off, and say why", async ({ pa
   await expect(page.getByRole("switch", { name: "Security push" })).toBeDisabled();
   await expect(page.getByText("Always on, so you hear about anyone else touching your account.")).toBeVisible();
 });
+
+test("a failed unblock says so", async ({ page, context }) => {
+  const ana = await newAccount("unbl");
+  const ben = await newAccount("unblb");
+  expect((await fetch(`${API}/people/${ben.handle}/block`, { method: "POST", headers: auth(ana.token) })).ok).toBe(true);
+  await signIn(page, ana.email);
+  await context.route(`${new URL(API).origin}/v1/people/*/block`, (route) =>
+    route.request().method() === "DELETE" ? route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "Try again shortly" }) }) : route.fallback(),
+  );
+  await page.goto("/settings/privacy");
+  await page.getByRole("button", { name: "Unblock" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Try again shortly" })).toBeVisible();
+});
+
+test("a handle check that fails doesn't leave the last answer up", async ({ page, context }) => {
+  const ana = await newAccount("hchk");
+  const ben = await newAccount("hchkb");
+  await signIn(page, ana.email);
+  await context.route(`${new URL(API).origin}/v1/handles/*`, (route) =>
+    route.request().url().endsWith(`/${ben.handle}`) ? route.fallback() : route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "Try again shortly" }) }),
+  );
+  await page.goto("/settings/profile");
+  const handle = page.getByLabel("Handle");
+  await handle.fill(ben.handle);
+  await expect(page.getByText("Taken", { exact: true })).toBeVisible();
+  await handle.fill(`${ana.handle.slice(0, 20)}x`);
+  await page.waitForTimeout(1_000);
+  await expect(page.getByText("Taken", { exact: true })).toHaveCount(0);
+});

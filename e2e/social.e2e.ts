@@ -88,3 +88,22 @@ test("a profile's grid uses the person's own week, so a kept week's rest days ar
   // Wednesday to Saturday of that kept week are rest, not missed days.
   await expect(page.locator('[title$="rest, week kept"]')).toHaveCount(4);
 });
+
+test("deleting a challenge that fails says so and stays on it", async ({ page, context }) => {
+  const { email, token } = await newAccount("chdel");
+  const today = new Date().toISOString().slice(0, 10);
+  const ends = new Date(Date.now() + 13 * 86_400_000).toISOString().slice(0, 10);
+  const res = await fetch(`${API}/challenges`, { method: "POST", headers: auth(token), body: JSON.stringify({ title: "Two weeks", kind: "active_days", target: 10, disciplines: [], starts_on: today, ends_on: ends, group_id: null }) });
+  expect(res.ok).toBe(true);
+  const c = await res.json();
+  await signIn(page, email);
+  await context.route(`${new URL(API).origin}/v1/challenges/${c.id}`, (route) =>
+    route.request().method() === "DELETE" ? route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "Try again shortly" }) }) : route.fallback(),
+  );
+  await page.goto(`/challenges/${c.id}`);
+  await page.getByRole("button", { name: "Options" }).click();
+  await page.getByRole("button", { name: "Delete challenge" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Try again shortly" })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/challenges/${c.id}$`));
+});
