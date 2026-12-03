@@ -6,6 +6,7 @@ import { Avatar, Empty, ErrorState, Loading, PageHeader } from "../components/ui
 import { api } from "../lib/api";
 import { timeAgo } from "../lib/dates";
 import { t } from "../lib/i18n";
+import { markShownRead } from "../lib/inbox";
 import { queryClient } from "../lib/queries";
 import type { Notification } from "../lib/types";
 
@@ -19,15 +20,18 @@ export default function Notifications() {
   });
   const items = q.data?.pages.flatMap((p) => p.items) ?? [];
   const unread = items.filter((n) => !n.read).length;
+  const unreadIds = items.filter((n) => !n.read).map((n) => n.id).join();
 
-  // Opening the inbox reads it; the bell and the app badge clear.
+  // Opening the inbox reads what it shows; the bell and the app badge clear. A note that arrives meanwhile stays
+  // unread until the list shows it.
   useEffect(() => {
-    if (!unread) return;
+    if (!unreadIds) return;
     const timer = setTimeout(() => {
-      void api("/notifications/read", { body: {} }).then(() => queryClient.invalidateQueries({ queryKey: ["unread"] }));
+      void markShownRead(items).then(() => queryClient.invalidateQueries({ queryKey: ["unread"] }));
     }, 1200);
     return () => clearTimeout(timer);
-  }, [unread]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- unreadIds stands for items here
+  }, [unreadIds]);
 
   return (
     <div>
