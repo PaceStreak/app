@@ -22,12 +22,15 @@ export default function Notifications() {
   const unread = items.filter((n) => !n.read).length;
   const unreadIds = items.filter((n) => !n.read).map((n) => n.id).join();
 
-  // Opening the inbox reads what it shows; the bell and the app badge clear. A note that arrives meanwhile stays
-  // unread until the list shows it.
+  // Opening the inbox reads what it shows, and the bell and the app badge drop by that much. A note that arrives
+  // meanwhile, or sits on a page not loaded yet (past the first 30), stays unread until the list shows it ("Older")
+  // or the mark-all button is used. A failed auto-read is not a crash: the notes simply stay unread.
   useEffect(() => {
     if (!unreadIds) return;
     const timer = setTimeout(() => {
-      void markShownRead(items).then(() => queryClient.invalidateQueries({ queryKey: ["unread"] }));
+      markShownRead(items)
+        .then(() => queryClient.invalidateQueries({ queryKey: ["unread"] }))
+        .catch(() => {});
     }, 1200);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- unreadIds stands for items here
