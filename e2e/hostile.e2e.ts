@@ -83,3 +83,37 @@ test("a streak milestone in the feed never reads 'undefined'", async ({ page }) 
   await expect(page.getByText(/-week streak/).first()).toBeVisible();
   await expect(page.locator("main")).not.toContainText("undefined");
 });
+
+test("two measures saved offline for the same day both reach the server", async ({ page, context }) => {
+  const { email, token } = await newAccount("bodyoff");
+  await signIn(page, email);
+  const listed = page.waitForResponse((r) => r.url().includes("/v1/body-metrics?"));
+  await page.goto("/body");
+  await listed;
+  await context.route(`${new URL(API).origin}/**`, (route) => route.abort("internetdisconnected"));
+  const saveToday = page.getByRole("button", { name: "Save for today" });
+  await page.getByLabel(/^Waist/).fill("80");
+  await saveToday.click();
+  await expect(page.getByRole("status").filter({ hasText: "Saved on this phone" })).toHaveCount(1);
+  await page.getByLabel(/^Sleep/).fill("7.5");
+  await saveToday.click();
+  await expect(page.getByRole("status").filter({ hasText: "Saved on this phone" })).toHaveCount(2);
+
+  await context.unroute(`${new URL(API).origin}/**`);
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect
+    .poll(async () => {
+      const rows = await (await fetch(`${API}/body-metrics?days=7`, { headers: auth(token) })).json();
+      return rows.map((r: { waist_cm: number | null; sleep_hours: number | null }) => [r.waist_cm, r.sleep_hours]);
+    }, { timeout: 20_000 })
+    .toEqual([[80, 7.5]]);
+});
+
+test("a measure can't be saved before the day's other measures are known", async ({ page, context }) => {
+  const { email } = await newAccount("bodyload");
+  await context.route(`${new URL(API).origin}/v1/body-metrics?*`, (route) => route.fulfill({ status: 503, contentType: "text/html", body: "unavailable" }));
+  await signIn(page, email);
+  await page.goto("/body");
+  await page.getByLabel(/^Waist/).fill("80");
+  await expect(page.getByRole("button", { name: "Save for today" })).toBeDisabled();
+});
