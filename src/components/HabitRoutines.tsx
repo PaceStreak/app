@@ -7,7 +7,7 @@ import { toast } from "./toast";
 import { t } from "../lib/i18n";
 import { Field, Section, Segmented } from "./ui";
 import { api, errorText, post, put } from "../lib/api";
-import { amountToday, fitIcon, isDone, partOfDay, setHabitDay, TIMES } from "../lib/habits";
+import { amountToday, doneToday, fitIcon, isDone, partOfDay, setHabitDay, TIMES } from "../lib/habits";
 import { queryClient } from "../lib/queries";
 import { deleteWithUndo } from "../lib/undo";
 import type { Habit, HabitRoutine, TimeOfDay } from "../lib/types";
@@ -31,12 +31,12 @@ export function HabitRoutines({ habits, today }: { habits: Habit[]; today: strin
   useEffect(() => {
     if (params.get("routine") !== "next" || !q.data || !habits.length) return;
     setParams({}, { replace: true });
-    const open = q.data.filter((r) => r.habit_ids.some((id) => habits.find((h) => h.id === id && !h.today.done)));
+    const open = q.data.filter((r) => r.habit_ids.some((id) => habits.find((h) => h.id === id && !doneToday(h, today))));
     const now = partOfDay(new Date().getHours());
     const pick = open.find((r) => r.time_of_day === now) ?? open[0];
     if (pick) setRunning(pick);
     else toast(q.data.length ? t("habits.routines.allDone") : t("habits.routines.noneYet"));
-  }, [params, setParams, q.data, habits]);
+  }, [params, setParams, q.data, habits, today]);
   if (doable.length < 2 && !routines.length) return null;
 
   return (
@@ -54,7 +54,7 @@ export function HabitRoutines({ habits, today }: { habits: Habit[]; today: strin
         <ul className="card divide-y divide-line">
           {routines.map((r) => {
             const steps = r.habit_ids.map((id) => byId.get(id)).filter((h): h is Habit => !!h);
-            const done = steps.filter((h) => h.today.done).length;
+            const done = steps.filter((h) => doneToday(h, today)).length;
             return (
               <li key={r.id} className="flex items-center gap-3 px-4 py-3">
                 <span aria-hidden className="text-xl">{r.emoji}</span>
@@ -149,7 +149,7 @@ function RoutineEditor({ routine, habits, onClose }: { routine: HabitRoutine | n
 
 function RoutineRunner({ routine, steps, today, onClose }: { routine: HabitRoutine; steps: Habit[]; today: string; onClose: () => void }) {
   // Start at the first step not yet done today.
-  const [index, setIndex] = useState(() => Math.max(0, steps.findIndex((h) => !h.today.done)));
+  const [index, setIndex] = useState(() => Math.max(0, steps.findIndex((h) => !doneToday(h, today))));
   const [busy, setBusy] = useState(false);
   const step = steps[index];
   const finished = index >= steps.length;
@@ -206,7 +206,7 @@ function RoutineRunner({ routine, steps, today, onClose }: { routine: HabitRouti
               {t("habits.routines.skip")}
             </button>
             <button type="button" className="btn btn-primary flex-[2]" disabled={busy} onClick={() => void done()}>
-              {step.today.done ? t("habits.routines.alreadyDone") : t("habits.routines.done")}
+              {doneToday(step, today) ? t("habits.routines.alreadyDone") : t("habits.routines.done")}
             </button>
           </div>
         </div>

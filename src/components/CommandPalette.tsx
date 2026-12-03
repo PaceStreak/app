@@ -5,7 +5,7 @@ import { Sheet } from "./Sheet";
 import { toast } from "./toast";
 import { errorText } from "../lib/api";
 import { localToday } from "../lib/dates";
-import { amountToday, isDone, setHabitDay } from "../lib/habits";
+import { amountToday, doneToday, isDone, setHabitDay } from "../lib/habits";
 import { useHabits } from "../lib/queries";
 import { SEARCH_KIND, useSearch } from "../lib/search";
 import { useMe } from "../lib/session";
@@ -168,10 +168,10 @@ function Palette({ onClose, onHelp }: { onClose: () => void; onHelp: () => void 
         id: `tick:${h.id}`,
         group: "tick" as const,
         label: `${h.emoji} ${h.name}`,
-        hint: h.today.done ? t("ui.done") : undefined,
+        hint: doneToday(h, today) ? t("ui.done") : undefined,
         keywords: "tick done habit",
         run: async () => {
-          if (h.today.done) {
+          if (doneToday(h, today)) {
             navigate(`/habits/${h.id}`);
             return;
           }

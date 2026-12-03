@@ -28,6 +28,8 @@ import { PullToRefresh } from "../components/PullToRefresh";
 import { TermsGate } from "../components/TermsGate";
 import { InstallBanner } from "../components/InstallBanner";
 import { toast } from "../components/toast";
+import { localToday } from "../lib/dates";
+import { doneToday } from "../lib/habits";
 import { api } from "../lib/api";
 import { useHabits, useOnline, useStats, useSyncState } from "../lib/queries";
 import { useSession } from "../lib/session";
@@ -117,7 +119,7 @@ function useUnread() {
  * still needed this week, or nothing - the person's choice in Settings.
  * "Needed" hides while a pause shelters the week: nobody on an injury break
  * should be looking at a number telling them to train. */
-function useAppBadge(unread: number) {
+function useAppBadge(unread: number, today: string) {
   const stats = useStats();
   const habits = useHabits();
   const [mode, setMode] = useState(prefs.badge());
@@ -133,7 +135,7 @@ function useAppBadge(unread: number) {
   // while everything is paused - the same list Today shows.
   const open = stats.data?.paused_today
     ? 0
-    : (habits.data ?? []).filter((h) => h.kind !== "quit" && !h.archived && h.scheduled_today !== false && !h.paused && !h.today.done).length;
+    : (habits.data ?? []).filter((h) => h.kind !== "quit" && !h.archived && h.scheduled_today !== false && !h.paused && !doneToday(h, today)).length;
   const count = mode === "unread" ? unread : mode === "needed" ? needed : mode === "habits" ? open : 0;
   useEffect(() => setBadge(count), [count]);
 }
@@ -153,7 +155,7 @@ function ShellInner() {
   const sync = useSyncState();
   const pending = usePending(sync.pending);
   const unread = useUnread();
-  useAppBadge(unread);
+  useAppBadge(unread, localToday(me?.profile.timezone));
   const location = useLocation();
   const navigate = useNavigate();
 

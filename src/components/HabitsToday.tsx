@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { addDays, fmtFullDay, parseDay, weekday, weekStart } from "../lib/dates";
-import { amountToday, isDone, markerFor, orderForToday, partOfDay, setHabitDay } from "../lib/habits";
+import { amountToday, doneToday, isDone, markerFor, orderForToday, partOfDay, setHabitDay } from "../lib/habits";
 import { haptic } from "../lib/prefs";
 import { useHabitCatalog, useHabits } from "../lib/queries";
 import { useMe } from "../lib/session";
@@ -29,12 +29,12 @@ export function HabitsToday({ today }: { today: string }) {
   // The habit's id, not the object: a toast's "Add a note" runs after the
   // tick, and the object it closed over still shows the day as not done.
   const [sheet, setSheet] = useState<{ id: string; day: string } | null>(null);
-  const ordered = useMemo(() => orderForToday(habits.data ?? [], partOfDay(new Date().getHours())), [habits.data]);
+  const ordered = useMemo(() => orderForToday(habits.data ?? [], partOfDay(new Date().getHours()), today), [habits.data, today]);
   if (!habits.data || habits.data.length === 0) return null;
   // "Today" means habits planned for today and not paused; the board still
   // shows the whole week for every habit.
   const doing = ordered.filter((h) => h.kind !== "quit" && h.scheduled_today !== false && !h.paused);
-  const done = doing.filter((h) => h.today.done).length;
+  const done = doing.filter((h) => doneToday(h, today)).length;
   const start = weekStart(today, me.profile.week_starts_on);
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
 
