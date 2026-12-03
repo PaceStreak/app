@@ -246,3 +246,10 @@ test("Adjust today opens on its main choices after an 'under the weather' option
   await expect(page.getByRole("dialog").getByRole("heading", { name: "Adjust today" })).toBeVisible();
   await expect(page.getByRole("button", { name: /^A lighter version/ })).toBeVisible();
 });
+
+test("a malformed week on the recap falls back to last week", async ({ page }) => {
+  const { email } = await newAccount("recap");
+  await signIn(page, email);
+  await page.goto("/recap?week=2026-1");
+  await expect(page.getByRole("heading", { name: "Last week" })).toBeVisible();
+});

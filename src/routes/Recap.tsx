@@ -6,7 +6,7 @@ import { ShareWeekButton } from "../components/Share";
 import { WeekDots } from "../components/WeekDots";
 import { Empty, ErrorState, Loading, PageHeader, Section, Stat } from "../components/ui";
 import { ApiError, api } from "../lib/api";
-import { addDays, fmtMonthDay, localToday, weekStart } from "../lib/dates";
+import { addDays, fmtMonthDay, isDay, localToday, weekStart } from "../lib/dates";
 import { useMe } from "../lib/session";
 import type { Recap as RecapData } from "../lib/types";
 import { t } from "../lib/i18n";
@@ -23,7 +23,9 @@ export default function Recap() {
   const [params, setParams] = useSearchParams();
   const today = localToday(me.profile.timezone);
   const thisWeek = weekStart(today, me.profile.week_starts_on);
-  const week = weekStart(params.get("week") ?? addDays(thisWeek, -7), me.profile.week_starts_on);
+  // A hand-edited or cut-off link (?week=2026-1) falls back to last week.
+  const asked = params.get("week");
+  const week = weekStart(isDay(asked) ? asked : addDays(thisWeek, -7), me.profile.week_starts_on);
   const q = useQuery({
     queryKey: ["recap", week],
     queryFn: () => {
