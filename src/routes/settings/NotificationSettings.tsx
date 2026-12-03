@@ -111,10 +111,10 @@ export function NotificationSettings() {
             <div key={c.id} className={`grid ${cols} items-center border-b border-line px-4 py-3 last:border-0`}>
               <span>
                 <span className="block font-medium">{c.label}</span>
-                {c.locked && mail && <span className="text-xs text-dim">{t("settings.notify.locked")}</span>}
+                {c.locked && <span className="text-xs text-dim">{t("settings.notify.locked")}</span>}
               </span>
               <span className="flex justify-center">
-                <button type="button" role="switch" aria-checked={c.push} aria-label={t("settings.notify.pushFor", { label: c.label })} className="switch" data-on={c.push} onClick={() => void toggle(c.id, "push", !c.push)} />
+                <button type="button" role="switch" aria-checked={c.push} aria-label={t("settings.notify.pushFor", { label: c.label })} disabled={c.locked} className="switch disabled:opacity-50" data-on={c.push} onClick={() => void toggle(c.id, "push", !c.push)} />
               </span>
               {mail && (
               <span className="flex justify-center">

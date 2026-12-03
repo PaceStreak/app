@@ -107,3 +107,11 @@ test("turning off two notification switches quickly keeps both off", async ({ pa
   await page.waitForTimeout(2_500);
   expect(await pushOf()).toEqual({ social: false, groups: false });
 });
+
+test("the Security row's switches can't be turned off, and say why", async ({ page }) => {
+  const { email } = await newAccount("locked");
+  await signIn(page, email);
+  await page.goto("/settings/notifications");
+  await expect(page.getByRole("switch", { name: "Security push" })).toBeDisabled();
+  await expect(page.getByText("Always on, so you hear about anyone else touching your account.")).toBeVisible();
+});

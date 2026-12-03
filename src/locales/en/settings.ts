@@ -290,7 +290,7 @@ export default {
   "settings.notify.inbox": "Everything lands in your inbox. Plus:",
   "settings.notify.pushColumn": "Push",
   "settings.notify.emailColumn": "Email",
-  "settings.notify.locked": "Always emailed, so you hear about anyone else touching your account.",
+  "settings.notify.locked": "Always on, so you hear about anyone else touching your account.",
   "settings.notify.pushFor": "{label} push",
   "settings.notify.emailFor": "{label} email",
   "settings.notify.noMarketing": "No newsletters, no marketing email. A habit's name never appears in an email subject or a push title, so a lock screen never shows one.",
