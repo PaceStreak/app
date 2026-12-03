@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { MOODS, MoodPicker, saveJournal, useJournal } from "../components/Mood";
-import { Lock } from "../components/phosphor";
+import { CaretLeft, CaretRight, Lock } from "../components/phosphor";
 import { toast } from "../components/toast";
 import { ErrorState, Field, Loading, PageHeader, Section } from "../components/ui";
 import { api, errorText } from "../lib/api";
@@ -82,9 +82,19 @@ export default function Journal() {
       <Section
         title={day === today ? t("nav.today") : fmtMonthDay(day)}
         action={
-          <Link to={`/day/${day}`} className="text-sm font-semibold text-accent-text">
-            {t("journal.everything")}
-          </Link>
+          <div className="flex items-center gap-1">
+            {/* The pixels show this year only; early in January, last
+                year's days in the window are reached from here. */}
+            <button type="button" className="btn btn-ghost btn-icon btn-sm" aria-label={t("journal.prevDay")} disabled={day <= earliest} onClick={() => setDay(addDays(day, -1))}>
+              <CaretLeft size={18} />
+            </button>
+            <button type="button" className="btn btn-ghost btn-icon btn-sm" aria-label={t("journal.nextDay")} disabled={day >= today} onClick={() => setDay(addDays(day, 1))}>
+              <CaretRight size={18} />
+            </button>
+            <Link to={`/day/${day}`} className="ml-1 text-sm font-semibold text-accent-text">
+              {t("journal.everything")}
+            </Link>
+          </div>
         }
       >
         <div className="card space-y-4 p-4">

@@ -197,3 +197,18 @@ test("a session restored from the trash is back in Sessions at once", async ({ p
   // In the list, not the "restored" toast.
   await expect(page.getByRole("main").getByText("Leg day").first()).toBeVisible({ timeout: 10_000 });
 });
+
+test("the journal reaches last year's days in early January", async ({ page }) => {
+  const { email } = await newAccount("jan");
+  await signIn(page, email);
+  await page.clock.install({ time: new Date("2027-01-02T12:00:00Z") });
+  await page.goto("/journal");
+  await expect(page.getByRole("heading", { name: "Today" })).toBeVisible();
+  await page.getByRole("button", { name: "Previous day" }).click();
+  await page.getByRole("button", { name: "Previous day" }).click();
+  await expect(page.getByRole("heading", { name: /^(Dec 31|31 Dec)$/ })).toBeVisible();
+  await page.getByLabel("A line or two about the day").fill("New Year's Eve run");
+  const sent = page.waitForRequest((r) => r.method() === "PUT" && r.url().endsWith("/journal/2026-12-31"));
+  await page.getByRole("button", { name: "Save note" }).click();
+  await sent;
+});
