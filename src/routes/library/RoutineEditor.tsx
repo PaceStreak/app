@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { useConfirm } from "../../components/Confirm";
 import { ExercisePicker } from "../../components/ExercisePicker";
@@ -28,9 +28,14 @@ export default function RoutineEditor() {
   // The RPE being typed, as typed: a half point ("8.5") passes through "8.", which a number can't hold.
   const [rpeText, setRpeText] = useState<{ i: number; text: string } | null>(null);
 
+  // Filled from the routine once per id: a later copy of the list (the server's after the device's, a refetch on
+  // focus) must not overwrite what is being typed.
+  const loadedFor = useRef<string | null>(null);
   useEffect(() => {
+    if (loadedFor.current === id) return;
     const r = routines.data?.find((x) => x.id === id);
     if (r) {
+      loadedFor.current = id;
       setName(r.name);
       setNotes(r.notes ?? "");
       setItems(r.items);

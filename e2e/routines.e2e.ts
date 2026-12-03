@@ -26,3 +26,27 @@ test("a routine takes a half-point RPE", async ({ page }) => {
   const saved = (await (await fetch(`${API}/routines`, { headers: auth(token) })).json()).find((r: { id: string }) => r.id === routine.id);
   expect(saved.items[0].target_rpe).toBe(8.5);
 });
+
+test("edits in the routine editor survive the routines list arriving from the server", async ({ page, context }) => {
+  const { email, token } = await newAccount("rtnedit");
+  const routine = await routineWithOneExercise(token);
+  await signIn(page, email);
+  await page.goto("/routines");
+  await expect(page.getByText("Push day")).toBeVisible(); // now kept on the device too
+  // A slow connection: the editor opens from the device's copy, and the server's list comes later.
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  await context.route(`${new URL(API).origin}/v1/routines`, async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await page.goto(`/routines/${routine.id}`);
+  const name = page.getByLabel("Routine name");
+  await expect(name).toHaveValue("Push day");
+  await name.fill("Push day A");
+  const arrived = page.waitForResponse((r) => r.url().endsWith("/v1/routines"));
+  release();
+  await arrived;
+  await page.waitForTimeout(500);
+  await expect(name).toHaveValue("Push day A");
+});
