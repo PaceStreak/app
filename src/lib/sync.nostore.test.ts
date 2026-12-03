@@ -33,7 +33,7 @@ vi.mock("./db", () => ({
   notifyWorkoutsChanged: () => undefined,
 }));
 
-vi.mock("./requests", () => ({ flushQueue: async () => 0 }));
+vi.mock("./requests", () => ({ bindSyncHalt: () => undefined, flushQueue: async () => 0 }));
 
 import { finalPush, push, resumeSync, settlePush } from "./sync";
 

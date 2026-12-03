@@ -14,7 +14,7 @@ import { uuid } from "./dates";
 
 import { ApiError, NetworkError, api, isAuthenticated } from "./api";
 import { db, kvGet, kvSet, notifyWorkoutsChanged, type OutboxOp } from "./db";
-import { flushQueue } from "./requests";
+import { bindSyncHalt, flushQueue } from "./requests";
 import type { Outcome, Workout } from "./types";
 import { t } from "./i18n";
 
@@ -150,6 +150,8 @@ let current: Promise<void> | null = null;
  * person's session sends or receives lands in the next person's store.
  */
 let halt = new AbortController();
+// The body-write queue's flushes follow it too, including one a write starts.
+bindSyncHalt(() => halt.signal);
 
 export function push(): Promise<void> {
   if (halt.signal.aborted) return Promise.resolve();
