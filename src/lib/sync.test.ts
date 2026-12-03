@@ -323,6 +323,26 @@ describe("pulling", () => {
   });
 });
 
+describe("a refused session and a newer copy from another device", () => {
+  it("the newer copy replaces the refused write, which would lose to it anyway", async () => {
+    net.batch.mockResolvedValue({ results: [{ id: "a", ok: false, status: 422, detail: "Session starts in the future" }], outcome: null });
+    await saveWorkout(workout("a", { title: "refused" }));
+    await settlePush();
+    await push();
+    expect((await outbox())[0].error).toBe("Session starts in the future");
+    await kvSet("sync.cursor", 0);
+    net.changes.mockResolvedValue({
+      workouts: [workout("a", { title: "edited elsewhere", client_updated_at: "2999-01-01T00:00:00.000Z", seq: 3 } as Partial<Workout>)],
+      cursor: 3,
+      more: false,
+    });
+    await pull();
+    // Not a live row with no mark and a parked write behind it that never goes.
+    expect((await (await db()).get("workouts", "a"))?.title).toBe("edited elsewhere");
+    expect(await outbox()).toHaveLength(0);
+  });
+});
+
 /** A request that never answers until its signal is aborted, like a dead connection. */
 function hangUntilAborted(_body: unknown, signal?: AbortSignal) {
   return new Promise((_, reject) => signal?.addEventListener("abort", () => reject(Object.assign(new Error("aborted"), { name: "AbortError" }))));

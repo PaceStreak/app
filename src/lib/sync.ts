@@ -346,6 +346,9 @@ async function pullOnce(): Promise<void> {
         // A local edit still waiting to go up wins over what the server has.
         const queued = await tx.objectStore("outbox").get(w.id);
         if (queued && queued.client_updated_at >= w.client_updated_at) continue;
+        // A refused write older than this copy would lose to it if it went;
+        // parked, it would sit behind the copy with nothing to show it.
+        if (queued?.error) await tx.objectStore("outbox").delete(w.id);
         if (w.deleted_at) await tx.objectStore("workouts").delete(w.id);
         else await tx.objectStore("workouts").put({ ...w, _pending: false });
       }
@@ -355,6 +358,7 @@ async function pullOnce(): Promise<void> {
       if (!res.more) break;
     }
     notifyWorkoutsChanged();
+    await refreshPending();
   } catch {
     /* next trigger retries */
   }
