@@ -8,7 +8,12 @@ import type { Habit } from "../lib/types";
 
 const KEY = (id: string) => `ps:focus:${id}`;
 
-type State = { startedAt: number | null; banked: number };
+/**
+ * `base` is the day's amount Stop first added to, kept until a Stop goes
+ * through: a retry after a refused answer sends base + minutes again rather
+ * than adding to a refetch that may already hold the minutes.
+ */
+type State = { startedAt: number | null; banked: number; base?: { date: string; amount: number } };
 
 function load(id: string): State {
   try {
@@ -71,8 +76,17 @@ export function FocusTimer({ habit, today }: { habit: Habit; today: string }) {
     try {
       // The day's new total, not "add this": sent twice (a lost answer, a
       // second press, a queued retry), an absolute amount still counts once.
-      const before = habit.days ? (habit.days.find((d) => d.date === today)?.amount ?? 0) : amountToday(habit, today);
-      const result = await setHabitDay(habit, today, before + minutes, today);
+      // The base is fixed at the first press, because a 5xx can still come
+      // after the write: the refetch that follows shows the minutes already
+      // added, and a second press must not add them to that.
+      const base =
+        state.base?.date === today
+          ? state.base.amount
+          : habit.days
+            ? (habit.days.find((d) => d.date === today)?.amount ?? 0)
+            : amountToday(habit, today);
+      if (state.base?.date !== today) update({ ...state, base: { date: today, amount: base } });
+      const result = await setHabitDay(habit, today, base + minutes, today);
       setState({ startedAt: null, banked: 0 });
       store(habit.id, null);
       if (result === "queued") toast(t("habits.day.queued"));
@@ -94,13 +108,13 @@ export function FocusTimer({ habit, today }: { habit: Habit; today: string }) {
         {goal > 0 && <p className="text-sm text-dim">{left > 0 ? t("timers.focus.toGoal", { time: clock(left) }) : t("timers.focus.goalReached")}</p>}
       </div>
       {running ? (
-        <button type="button" className="btn btn-icon" aria-label={t("timers.focus.pause")} onClick={() => update({ startedAt: null, banked: focusElapsed(state, Date.now()) })}>
+        <button type="button" className="btn btn-icon" aria-label={t("timers.focus.pause")} onClick={() => update({ ...state, startedAt: null, banked: focusElapsed(state, Date.now()) })}>
           <Pause size={20} weight="fill" />
         </button>
       ) : (
         <button type="button" className="btn btn-primary btn-icon" aria-label={elapsed ? t("timers.focus.resume") : t("timers.focus.start")} onClick={() => {
           setNow(Date.now());
-          update({ startedAt: Date.now(), banked: state.banked });
+          update({ ...state, startedAt: Date.now() });
         }}>
           <Play size={20} weight="fill" />
         </button>

@@ -253,3 +253,34 @@ test("a malformed week on the recap falls back to last week", async ({ page }) =
   await page.goto("/recap?week=2026-1");
   await expect(page.getByRole("heading", { name: "Last week" })).toBeVisible();
 });
+
+test("a focus timer's Stop refused after the write doesn't add the minutes again on the next press", async ({ page }) => {
+  const { email, token } = await newAccount("focus5xx");
+  const habit = await (await fetch(`${API}/habits`, { method: "POST", headers: auth(token), body: JSON.stringify({ name: "Study", kind: "duration", daily_goal: 60 }) })).json();
+
+  await signIn(page, email);
+  await page.clock.install();
+  await page.goto(`/habits/${habit.id}`);
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await page.clock.fastForward("25:00");
+
+  // The first Stop is written, then answered with a 500 (a Worker that fails
+  // after its batch commits).
+  let refused = false;
+  await page.route(/\/v1\/habits\/[^/]+\/days\//, async (route) => {
+    if (refused) return route.continue();
+    refused = true;
+    await route.fetch();
+    await route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ detail: "Internal Server Error" }) });
+  });
+  const refetched = page.waitForResponse((r) => r.request().method() === "GET" && new RegExp(`/v1/habits/${habit.id}(\\?|$)`).test(r.url()));
+  const stop = page.getByRole("button", { name: "Stop and add the minutes" });
+  await stop.click();
+  await expect.poll(() => refused).toBe(true);
+  // The rollback refetches the habit, which now holds the 25 minutes.
+  await refetched;
+  await expect(stop).toBeEnabled();
+  await stop.click();
+  await expect(stop).toBeHidden();
+  expect(await dayAmount(token, habit.id)).toBe(25);
+});
