@@ -67,3 +67,24 @@ test("the feed reaches a friend's session behind a whole page of your own", asyn
   await page.getByRole("button", { name: "Older" }).click();
   await expect(page.getByText(ben.handle).first()).toBeVisible();
 });
+
+test("a profile's grid uses the person's own week, so a kept week's rest days aren't gaps", async ({ page }) => {
+  const { email, handle, token } = await newAccount("sunweek");
+  // Weeks start on Sunday.
+  expect((await fetch(`${API}/me/profile`, { method: "PATCH", headers: auth(token), body: JSON.stringify({ week_starts_on: 6, timezone: "UTC" }) })).ok).toBe(true);
+  const today = new Date();
+  today.setUTCHours(12, 0, 0, 0);
+  const lastWeek = new Date(today.getTime() - ((today.getUTCDay() + 7) % 7) * 86_400_000 - 7 * 86_400_000); // last week's Sunday
+  const ops = [0, 1, 2].map((d) => ({
+    op: "put",
+    id: crypto.randomUUID(),
+    client_updated_at: new Date().toISOString(),
+    workout: { discipline: "run", started_at: new Date(lastWeek.getTime() + d * 86_400_000).toISOString(), client_updated_at: new Date().toISOString(), duration_sec: 1800, distance_m: 5000 },
+  }));
+  expect((await fetch(`${API}/workouts/batch`, { method: "POST", headers: auth(token), body: JSON.stringify({ ops }) })).ok).toBe(true);
+
+  await signIn(page, email);
+  await page.goto(`/u/${handle}`);
+  // Wednesday to Saturday of that kept week are rest, not missed days.
+  await expect(page.locator('[title$="rest, week kept"]')).toHaveCount(4);
+});
