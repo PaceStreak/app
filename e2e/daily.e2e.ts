@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { API, auth, newAccount, signIn } from "./helpers";
 
 const todayIso = () => new Date().toISOString().slice(0, 10);
@@ -37,4 +37,57 @@ test("text shared into today's journal is added to the day, keeping its mood and
 
   const entry = (await (await fetch(`${API}/journal?days=1`, { headers: auth(token) })).json())[0];
   expect(entry).toMatchObject({ mood: 4, note: "Slept well.\n\nhttps://example.com/a-good-read" });
+});
+
+/** A session as this device's store holds it, or null. */
+function storedWorkout(page: Page, id: string) {
+  return page.evaluate((wid) => new Promise<{ tags: string[] } | null>((resolve, reject) => {
+    const req = indexedDB.open("pacestreak");
+    req.onerror = () => reject(req.error);
+    req.onsuccess = () => {
+      const get = req.result.transaction("workouts").objectStore("workouts").get(wid);
+      get.onsuccess = () => {
+        resolve(get.result ?? null);
+        req.result.close();
+      };
+    };
+  }), id);
+}
+
+test("an edit left without saving doesn't come back over a newer change to the session", async ({ page }) => {
+  const { email, token } = await newAccount("edit");
+  const id = crypto.randomUUID();
+  const workout = (tags: string[], at: string) => ({
+    discipline: "strength", title: "Push day", started_at: new Date(Date.now() - 3_600_000).toISOString(), duration_sec: 2400, tags, client_updated_at: at,
+    sets: [{ exercise_id: "back-squat", position: 0, set_index: 0, weight_kg: 100, reps: 5 }],
+  });
+  const batch = (tags: string[]) => {
+    const at = new Date().toISOString();
+    return fetch(`${API}/workouts/batch`, { method: "POST", headers: auth(token), body: JSON.stringify({ ops: [{ op: "put", id, client_updated_at: at, workout: workout(tags, at) }] }) });
+  };
+  expect((await batch([])).ok).toBe(true);
+
+  await signIn(page, email);
+  await page.goto("/history");
+  await expect(page.getByText("Push day").first()).toBeVisible({ timeout: 20_000 });
+  // Open Edit and leave with Back: the draft is already on the device.
+  await page.goto(`/workouts/${id}/edit`);
+  await expect(page.getByText("Editing")).toBeVisible();
+  await page.waitForTimeout(600);
+  await page.goBack();
+
+  // Meanwhile the session is tagged elsewhere, and this device pulls it.
+  expect((await batch(["deload"])).ok).toBe(true);
+  await page.reload();
+  await expect.poll(async () => (await storedWorkout(page, id))?.tags, { timeout: 20_000 }).toEqual(["deload"]);
+
+  await page.goto(`/workouts/${id}/edit`);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/workouts/${id}$`));
+  await expect.poll(async () => {
+    const res = await fetch(`${API}/workouts/changes?since=0`, { headers: auth(token) });
+    const w = (await res.json()).workouts.find((x: { id: string }) => x.id === id);
+    return { tags: w.tags, newer: w.client_updated_at > new Date(Date.now() - 10_000).toISOString() };
+  }, { timeout: 20_000 }).toEqual({ tags: ["deload"], newer: true });
 });
