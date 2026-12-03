@@ -64,3 +64,28 @@ test("deleting the account signs out; signing back in offers to keep it", async 
   await expect(page.getByRole("status").filter({ hasText: "Your account is staying" })).toBeVisible();
   await expect(page.getByText("Your account is set to be deleted")).toHaveCount(0);
 });
+
+test("quick taps on planned days and quiet days all count", async ({ page, context }) => {
+  const { email, token } = await newAccount("days");
+  await signIn(page, email);
+  // A slow connection: each profile save takes a while to come back.
+  await context.route(`${new URL(API).origin}/v1/me/profile`, async (route) => {
+    if (route.request().method() === "PATCH") await new Promise((r) => setTimeout(r, 800));
+    await route.fallback();
+  });
+  const profile = async () => (await (await fetch(`${API}/me`, { headers: auth(token) })).json()).profile;
+
+  await page.goto("/settings/training");
+  for (const day of ["Mo", "We", "Fr"]) await page.getByRole("button", { name: day, exact: true }).click();
+  for (const day of ["Mo", "We", "Fr"]) await expect(page.getByRole("button", { name: day, exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(async () => (await profile()).training_days, { timeout: 15_000 }).toBe(0b10101);
+  await page.waitForTimeout(1_000);
+  for (const day of ["Mo", "We", "Fr"]) await expect(page.getByRole("button", { name: day, exact: true })).toHaveAttribute("aria-pressed", "true");
+
+  await page.goto("/settings/notifications");
+  const quiet = page.getByRole("group", { name: "Quiet days" });
+  for (const day of ["Saturday", "Sunday"]) await quiet.getByRole("button", { name: day, exact: true }).click();
+  await expect.poll(async () => (await profile()).quiet_days, { timeout: 15_000 }).toBe(0b1100000);
+  await page.waitForTimeout(1_000);
+  for (const day of ["Saturday", "Sunday"]) await expect(quiet.getByRole("button", { name: day, exact: true })).toHaveAttribute("aria-pressed", "true");
+});

@@ -6,7 +6,7 @@ import { Banner, Section, Switch } from "../../components/ui";
 import { api, errorText } from "../../lib/api";
 import { currentPushSubscription, disablePush, enablePush, pushSupported } from "../../lib/pwa";
 import { useMe } from "../../lib/session";
-import { useProfilePatch } from "./useProfilePatch";
+import { useMaskSetting, useProfilePatch } from "./useProfilePatch";
 import { t } from "../../lib/i18n";
 
 interface Prefs {
@@ -23,6 +23,7 @@ const hourLabel = (h: number) => new Date(2026, 0, 1, h).toLocaleTimeString(unde
 export function NotificationSettings() {
   const me = useMe();
   const save = useProfilePatch();
+  const [quietDays, toggleQuietDay] = useMaskSetting(me.profile.quiet_days ?? 0, (mask) => save({ quiet_days: mask || null }));
   const q = useQuery({ queryKey: ["notification-prefs"], queryFn: () => api<Prefs>("/notifications/preferences") });
   const [pushOn, setPushOn] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
@@ -170,8 +171,7 @@ export function NotificationSettings() {
             <span className="font-medium">{t("settings.notify.quietDays")}</span>
             <div className="mt-2 grid grid-cols-7 gap-1.5" role="group" aria-label={t("settings.notify.quietDays")}>
               {[t("settings.day.mon"), t("settings.day.tue"), t("settings.day.wed"), t("settings.day.thu"), t("settings.day.fri"), t("settings.day.sat"), t("settings.day.sun")].map((day, i) => {
-                const mask = me.profile.quiet_days ?? 0;
-                const on = (mask & (1 << i)) !== 0;
+                const on = (quietDays & (1 << i)) !== 0;
                 return (
                   <button
                     key={day}
@@ -179,7 +179,7 @@ export function NotificationSettings() {
                     aria-pressed={on}
                     aria-label={day}
                     className={`chip h-10 justify-center px-0 ${on ? "chip-accent" : ""}`}
-                    onClick={() => void save({ quiet_days: (mask ^ (1 << i)) || null })}
+                    onClick={() => toggleQuietDay(i)}
                   >
                     {day.slice(0, 1)}
                   </button>

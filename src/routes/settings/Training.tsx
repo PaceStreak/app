@@ -11,7 +11,7 @@ import { queryClient, useLibrary } from "../../lib/queries";
 import { useMe } from "../../lib/session";
 import type { Chain } from "../../lib/types";
 import { PauseSection } from "./PauseSection";
-import { useProfilePatch } from "./useProfilePatch";
+import { useMaskSetting, useProfilePatch } from "./useProfilePatch";
 import { t } from "../../lib/i18n";
 
 export function Training() {
@@ -20,7 +20,7 @@ export function Training() {
   const lib = useLibrary();
   const chains = useQuery({ queryKey: ["chains"], queryFn: () => api<{ chains: Chain[] }>("/chains") });
   const [editing, setEditing] = useState<Chain | "new" | null>(null);
-  const days = me.profile.training_days ?? 0;
+  const [days, toggleDay] = useMaskSetting(me.profile.training_days ?? 0, (mask) => save({ training_days: mask }));
 
   return (
     <div>
@@ -76,7 +76,7 @@ export function Training() {
           {weekdayNames("short").map((d, i) => {
             const on = (days & (1 << i)) !== 0;
             return (
-              <button key={d} type="button" aria-pressed={on} className={`chip h-10 justify-center px-0 ${on ? "chip-accent" : ""}`} onClick={() => void save({ training_days: days ^ (1 << i) })}>
+              <button key={d} type="button" aria-pressed={on} className={`chip h-10 justify-center px-0 ${on ? "chip-accent" : ""}`} onClick={() => toggleDay(i)}>
                 {d.slice(0, 2)}
               </button>
             );
