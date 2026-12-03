@@ -309,9 +309,32 @@ export async function discardFailed(id: string) {
   const w = await d.get("workouts", id);
   // A never-synced workout that the server refused simply goes away.
   if (w && op?.op === "put" && w.seq == null) await d.delete("workouts", id);
+  // A synced one goes back to the server's copy: the local row holds the refused change.
+  else if (w && w.seq != null) await restoreFromServer(id, w.seq);
   else if (w) await d.put("workouts", { ...w, _pending: false, _error: null });
   notifyWorkoutsChanged();
   await refreshPending();
+}
+
+/**
+ * Put the server's copy of a synced session back on this device (gone there: drop it). Unreachable, the changes
+ * cursor goes back to before the row's seq, so the next pull brings it down; until then the row stays as it is.
+ */
+async function restoreFromServer(id: string, seq: number) {
+  const d = await db();
+  try {
+    const server = await api<Workout>(`/workouts/${id}`);
+    if (await d.get("outbox", id)) return; // edited again meanwhile: that edit stands
+    if (server.deleted_at) await d.delete("workouts", id);
+    else await d.put("workouts", { ...server, _pending: false });
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) await d.delete("workouts", id);
+    else {
+      const w = await d.get("workouts", id);
+      if (w) await d.put("workouts", { ...w, _pending: false, _error: null });
+      await kvSet(CURSOR_KEY, Math.min((await kvGet<number>(CURSOR_KEY)) ?? 0, seq - 1));
+    }
+  }
 }
 
 let pulling: Promise<void> | null = null;
