@@ -262,6 +262,36 @@ describe("deleting", () => {
     expect(await (await db()).get("workouts", "a")).toBeUndefined();
     expect(await outbox()).toHaveLength(0);
   });
+
+  it("keeps the session when the server's copy is newer and the delete isn't applied", async () => {
+    // Deleted here, edited later on another device, and that edit already
+    // pulled (cursor past it): dropping the row now loses it on this device
+    // for good while it's live everywhere else.
+    await deleteWorkout("a");
+    await settlePush();
+    const live = workout("a", { title: "edited elsewhere", client_updated_at: "2026-09-25T07:00:00.000Z", seq: 7 } as Partial<Workout>);
+    net.batch.mockResolvedValue({ results: [{ id: "a", ok: true, applied: false, workout: live }], outcome: null });
+    await push();
+    const stored = await (await db()).get("workouts", "a");
+    expect(stored?.title).toBe("edited elsewhere");
+    expect(stored?.deleted_at).toBeNull();
+    expect(stored?._pending).toBe(false);
+    expect(await outbox()).toHaveLength(0);
+  });
+
+  it("drops the row when the server has nothing live to keep", async () => {
+    await (await db()).put("workouts", workout("a"));
+    (navigator as { onLine: boolean }).onLine = false;
+    try {
+      await deleteWorkout("a");
+    } finally {
+      (navigator as { onLine: boolean }).onLine = true;
+    }
+    net.batch.mockResolvedValue({ results: [{ id: "a", ok: true, applied: false }], outcome: null });
+    await push();
+    expect(await (await db()).get("workouts", "a")).toBeUndefined();
+    expect(await outbox()).toHaveLength(0);
+  });
 });
 
 describe("pulling", () => {

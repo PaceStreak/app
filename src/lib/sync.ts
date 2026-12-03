@@ -262,7 +262,9 @@ async function pushOnce(): Promise<void> {
       const superseded = current && current.client_updated_at !== op.client_updated_at;
       if (r.ok) {
         if (!superseded) await tx.objectStore("outbox").delete(r.id);
-        if (op.op === "delete") {
+        // A delete the server didn't apply because its copy is newer comes
+        // back with that copy: keep it, as a pull may already be past it.
+        if (op.op === "delete" && !(r.applied === false && r.workout)) {
           if (!superseded) await tx.objectStore("workouts").delete(r.id);
         } else if (r.workout && !superseded) {
           await tx.objectStore("workouts").put({ ...r.workout, _pending: false });
