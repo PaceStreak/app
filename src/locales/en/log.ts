@@ -135,12 +135,12 @@ export default {
   "habits.import.note": "Days you've already logged here stay as they are. New habits start with a weekly target matching how often you really did them; change it any time.",
   "habits.import.confirm": "Import",
   "habits.import.capped": {
-    one: "The most recent 5,000 days come in now; {n} older day is left. Import the same file again to bring it in.",
-    other: "The most recent 5,000 days come in now; {n} older days are left. Import the same file again to bring them in.",
+    one: "The most recent days come in now, up to 5,000 a day; {n} older day is left. Import the same file again tomorrow to bring it in.",
+    other: "The most recent days come in now, up to 5,000 a day; {n} older days are left. Import the same file again tomorrow to bring them in.",
   },
   "habits.import.moreLeft": {
-    one: "{n} older day is left: import the same file again to bring it in.",
-    other: "{n} older days are left: import the same file again to bring them in.",
+    one: "{n} older day is left: import the same file again tomorrow to bring it in.",
+    other: "{n} older days are left: import the same file again tomorrow to bring them in.",
   },
   "habits.import.tooOld": {
     one: "{n} day from more than ten years ago is left out.",
