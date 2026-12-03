@@ -227,3 +227,22 @@ test("marking picked days done keeps a day that went past the goal", async ({ pa
   await expect(page.getByText("1 day marked done")).toBeVisible();
   expect(await dayAmount(token, habit.id)).toBe(10);
 });
+
+test("Adjust today opens on its main choices after an 'under the weather' option was used", async ({ page }) => {
+  const { email, token } = await newAccount("adjust");
+  await putWorkout(token, crypto.randomUUID());
+  const low = await fetch(`${API}/readiness/${todayIso()}`, { method: "PUT", headers: auth(token), body: JSON.stringify({ sleep: 1, energy: 1, soreness: 5 }) });
+  expect(low.ok).toBe(true);
+
+  await signIn(page, email);
+  await page.goto("/");
+  await page.getByRole("region", { name: "How you're feeling today" }).getByRole("button", { name: "Adjust today" }).click();
+  await page.getByRole("button", { name: /^Under the weather/ }).click();
+  await page.getByRole("button", { name: /^Rest today/ }).click();
+  await expect(page.getByText("Rest day logged")).toBeVisible();
+  await expect(page.getByRole("dialog")).toBeHidden();
+
+  await page.getByRole("region", { name: "How you're feeling today" }).getByRole("button", { name: "Adjust today" }).click();
+  await expect(page.getByRole("dialog").getByRole("heading", { name: "Adjust today" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^A lighter version/ })).toBeVisible();
+});
