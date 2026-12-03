@@ -114,9 +114,11 @@ export default function HabitDetail() {
   };
 
   const applyPicked = async (done: boolean) => {
-    const amount = done ? (h.kind === "check" ? 1 : (h.daily_goal ?? 1)) : 0;
+    const goal = h.kind === "check" ? 1 : (h.daily_goal ?? 1);
+    // Done means at least the goal: a day already past it keeps its amount.
+    const amountOn = (date: string) => (done ? Math.max(amounts.get(date) ?? 0, goal) : 0);
     try {
-      await api(`/habits/${h.id}/days`, { method: "PUT", body: { days: [...picked].sort().map((date) => ({ date, amount })) } });
+      await api(`/habits/${h.id}/days`, { method: "PUT", body: { days: [...picked].sort().map((date) => ({ date, amount: amountOn(date) })) } });
       await refresh();
       toast.success(done ? t("habits.detail.pickedDone", { count: picked.size }) : t("habits.detail.pickedCleared", { count: picked.size }));
       setPicked(new Set());

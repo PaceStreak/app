@@ -212,3 +212,18 @@ test("the journal reaches last year's days in early January", async ({ page }) =
   await page.getByRole("button", { name: "Save note" }).click();
   await sent;
 });
+
+test("marking picked days done keeps a day that went past the goal", async ({ page }) => {
+  const { email, token } = await newAccount("bulk");
+  const habit = await (await fetch(`${API}/habits`, { method: "POST", headers: auth(token), body: JSON.stringify({ name: "Water", kind: "count", daily_goal: 8 }) })).json();
+  const put = await fetch(`${API}/habits/${habit.id}/days/${todayIso()}`, { method: "PUT", headers: auth(token), body: JSON.stringify({ amount: 10 }) });
+  expect(put.ok).toBe(true);
+
+  await signIn(page, email);
+  await page.goto(`/habits/${habit.id}`);
+  await page.getByRole("button", { name: "Select days" }).click();
+  await page.locator('[role="grid"] button.ring-accent').click();
+  await page.getByRole("button", { name: "Mark 1 done" }).click();
+  await expect(page.getByText("1 day marked done")).toBeVisible();
+  expect(await dayAmount(token, habit.id)).toBe(10);
+});
