@@ -5,6 +5,7 @@ Object.assign(globalThis, fakeIndexedDB);
 
 const net = vi.hoisted(() => ({ fail: null as Error | null }));
 vi.mock("./requests", () => ({
+  bindSyncHalt: () => undefined,
   sendOrQueue: async () => {
     if (net.fail) throw net.fail;
     return "sent";
