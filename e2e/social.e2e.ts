@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { API, newAccount, signIn } from "./helpers";
+import { API, PASSWORD, newAccount, signIn } from "./helpers";
 
 const auth = (token: string) => ({ "content-type": "application/json", authorization: `Bearer ${token}` });
 
@@ -25,4 +25,27 @@ test("a follower reacts to a session with a preset reaction", async ({ page }) =
   const feed = await (await fetch(`${API}/feed`, { headers: auth(ana.token) })).json();
   const reacted = feed.events.filter((e: { reactions?: Record<string, number> }) => Object.keys(e.reactions ?? {}).length);
   expect(reacted.map((e: { reactions: Record<string, number> }) => e.reactions)).toEqual([{ fire: 1 }]);
+});
+
+test("a buddy who is leaving stays listed, so the pair can be ended", async ({ page }) => {
+  const ana = await newAccount("bana");
+  const ben = await newAccount("bben");
+  await fetch(`${API}/me/profile`, { method: "PATCH", headers: auth(ana.token), body: JSON.stringify({ visibility: "public" }) });
+  expect((await fetch(`${API}/people/${ana.handle}/follow`, { method: "POST", headers: auth(ben.token) })).ok).toBe(true);
+  expect((await fetch(`${API}/buddies`, { method: "POST", headers: auth(ben.token), body: JSON.stringify({ handle: ana.handle }) })).ok).toBe(true);
+  const [pair] = await (await fetch(`${API}/buddies`, { headers: auth(ana.token) })).json();
+  expect((await fetch(`${API}/buddies/${pair.id}/accept`, { method: "POST", headers: auth(ana.token) })).ok).toBe(true);
+  // Ana asks for her account to be deleted: the pair stays, but nothing about how she's doing crosses over.
+  expect((await fetch(`${API}/me/delete`, { method: "POST", headers: auth(ana.token), body: JSON.stringify({ password: PASSWORD }) })).ok).toBe(true);
+
+  await signIn(page, ben.email);
+  await page.goto("/buddies");
+  const card = page.getByRole("listitem").filter({ has: page.getByRole("link", { name: new RegExp(`@${ana.handle}`) }) });
+  await expect(card).toBeVisible();
+  await expect(page.getByText("Progress isn't shared right now")).toBeVisible();
+  await page.getByRole("button", { name: "End", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "End it" }).click();
+  await expect(card).toHaveCount(0);
+  const left = await (await fetch(`${API}/buddies`, { headers: auth(ben.token) })).json();
+  expect(left).toEqual([]);
 });

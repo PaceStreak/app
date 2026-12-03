@@ -140,6 +140,7 @@ export default {
   "social.buddies.streak": "{count} week shared streak",
   "social.buddies.weeks": "The last 12 weeks together",
   "social.buddies.paused": "@{handle} is paused",
+  "social.buddies.notShared": "Progress isn't shared right now. You can still end the pair.",
   "social.buddies.best": { one: "Best together: {count} week. A week counts when you both keep yours.", other: "Best together: {count} weeks. A week counts when you both keep yours." },
   "social.buddies.end": "End",
   "social.buddies.progress": "{days} of {target}",
