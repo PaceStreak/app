@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BellSlash } from "../../components/phosphor";
 import { toast } from "../../components/toast";
 import { Banner, Section, Switch } from "../../components/ui";
@@ -33,25 +33,24 @@ export function NotificationSettings() {
     void currentPushSubscription().then((s) => setPushOn(Boolean(s)));
   }, []);
 
-  const toggle = async (id: string, channel: "push" | "email", value: boolean) => {
-    // Only the switch that changed: the server merges per category and channel, and a whole map built from the
-    // last fetch would undo another switch flipped before that fetch came back.
+  // One PUT at a time: the server merges a change into the stored choices by reading the row and writing it back,
+  // so two sent together can both read the old row and the later write drops the earlier switch.
+  const sending = useRef<Promise<unknown>>(Promise.resolve());
+  const putPrefs = async (body: object) => {
+    const sent = sending.current.then(() => api("/notifications/preferences", { method: "PUT", body }));
+    sending.current = sent.catch(() => undefined);
     try {
-      await api("/notifications/preferences", { method: "PUT", body: { channels: { [id]: { [channel]: value } } } });
+      await sent;
       await q.refetch();
     } catch (err) {
       toast.error(errorText(err));
     }
   };
 
-  const setSummary = async (hour: number | null) => {
-    try {
-      await api("/notifications/preferences", { method: "PUT", body: { habit_summary_hour: hour } });
-      await q.refetch();
-    } catch (err) {
-      toast.error(errorText(err));
-    }
-  };
+  // Only the switch that changed: a whole map built from the last fetch would undo another switch flipped before
+  // that fetch came back.
+  const toggle = (id: string, channel: "push" | "email", value: boolean) => putPrefs({ channels: { [id]: { [channel]: value } } });
+  const setSummary = (hour: number | null) => putPrefs({ habit_summary_hour: hour });
 
   const togglePush = async () => {
     setBusy(true);

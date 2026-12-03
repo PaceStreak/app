@@ -93,9 +93,17 @@ test("quick taps on planned days and quiet days all count", async ({ page, conte
 test("turning off two notification switches quickly keeps both off", async ({ page, context }) => {
   const { email, token } = await newAccount("chans");
   await signIn(page, email);
+  // The server merges each change with a read and then a write, so two PUTs handled at once could still lose one:
+  // the app sends them one after another.
+  let inFlight = 0;
+  let most = 0;
   await context.route(`${new URL(API).origin}/v1/notifications/preferences`, async (route) => {
-    if (route.request().method() === "PUT") await new Promise((r) => setTimeout(r, 800));
-    await route.fallback();
+    if (route.request().method() !== "PUT") return route.fallback();
+    most = Math.max(most, ++inFlight);
+    await new Promise((r) => setTimeout(r, 800));
+    const res = await route.fetch();
+    inFlight -= 1;
+    await route.fulfill({ response: res });
   });
   await page.goto("/settings/notifications");
   await page.getByRole("switch", { name: "Follows, kudos and comments push" }).click();
@@ -104,8 +112,10 @@ test("turning off two notification switches quickly keeps both off", async ({ pa
     const prefs = await (await fetch(`${API}/notifications/preferences`, { headers: auth(token) })).json();
     return Object.fromEntries(prefs.categories.filter((c: { id: string }) => ["social", "groups"].includes(c.id)).map((c: { id: string; push: boolean }) => [c.id, c.push]));
   };
-  await page.waitForTimeout(2_500);
+  await expect.poll(pushOf).toEqual({ social: false, groups: false });
+  await page.waitForTimeout(1_000);
   expect(await pushOf()).toEqual({ social: false, groups: false });
+  expect(most).toBe(1);
 });
 
 test("after a failed import the same backup can be picked again", async ({ page, context }) => {
