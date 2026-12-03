@@ -234,6 +234,25 @@ describe("rejections", () => {
     expect((await (await db()).get("workouts", "bad"))?._error).toBe("distance_m: Input should be less than or equal to 1000000");
   });
 
+  it("a batch over the API's body limit (413) is split until it fits", async () => {
+    // A long offline stretch, or a bulk tag across big sessions: a hundred
+    // full sessions in one request can pass the API's 1 MiB. Resent whole,
+    // it was refused again every 90 s and nothing from this device synced.
+    const { ApiError } = await import("./api");
+    net.batch.mockImplementation(async (body: { ops: { id: string; workout?: Workout }[] }) => {
+      if (body.ops.length > 2 || body.ops.some((o) => o.id === "huge")) throw new ApiError(413, "That request is too large");
+      return { results: body.ops.map((o) => ({ id: o.id, ok: true, workout: { ...o.workout, id: o.id, seq: 1 } })), outcome: null };
+    });
+    for (const id of ["a", "b", "c", "huge", "d", "e"]) await saveWorkout(workout(id));
+    await settlePush();
+    await push();
+    await settlePush();
+    const left = await outbox();
+    // One session too big even alone is parked with the reason, like a refusal.
+    expect(left.map((o) => o.id)).toEqual(["huge"]);
+    expect(left[0].error).toBe("That request is too large");
+  });
+
   it("discarding a never-synced write removes the local copy", async () => {
     net.batch.mockResolvedValue({ results: [{ id: "a", ok: false, detail: "nope" }], outcome: null });
     await saveWorkout(workout("a"));

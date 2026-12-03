@@ -227,7 +227,8 @@ type BatchResult = { results: { id: string; ok: boolean; applied?: boolean; work
  * fails them all with a 422, and sent as is it would hold back every write
  * queued after it, for good. On a 422 the batch is halved until that write
  * is alone; it comes back as refused, to be parked with the reason like any
- * other refusal, and the rest go.
+ * other refusal, and the rest go. A batch over the API's body limit (413:
+ * many big sessions at once) is halved the same way until it fits.
  */
 async function sendBatch(ops: OutboxOp[]): Promise<BatchResult> {
   try {
@@ -244,8 +245,8 @@ async function sendBatch(ops: OutboxOp[]): Promise<BatchResult> {
       },
     });
   } catch (err) {
-    if (!(err instanceof ApiError && err.status === 422)) throw err;
-    if (ops.length === 1) return { results: [{ id: ops[0].id, ok: false, detail: err.message, status: 422 }], outcome: null };
+    if (!(err instanceof ApiError && (err.status === 422 || err.status === 413))) throw err;
+    if (ops.length === 1) return { results: [{ id: ops[0].id, ok: false, detail: err.message, status: err.status }], outcome: null };
     const mid = Math.ceil(ops.length / 2);
     const first = await sendBatch(ops.slice(0, mid));
     const second = await sendBatch(ops.slice(mid));
