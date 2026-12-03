@@ -234,6 +234,25 @@ describe("rejections", () => {
     expect((await (await db()).get("workouts", "bad"))?._error).toBe("distance_m: Input should be less than or equal to 1000000");
   });
 
+  it("a batch over the API's body limit (413) is split until it fits", async () => {
+    // A long offline stretch, or a bulk tag across big sessions: a hundred
+    // full sessions in one request can pass the API's 1 MiB. Resent whole,
+    // it was refused again every 90 s and nothing from this device synced.
+    const { ApiError } = await import("./api");
+    net.batch.mockImplementation(async (body: { ops: { id: string; workout?: Workout }[] }) => {
+      if (body.ops.length > 2 || body.ops.some((o) => o.id === "huge")) throw new ApiError(413, "That request is too large");
+      return { results: body.ops.map((o) => ({ id: o.id, ok: true, workout: { ...o.workout, id: o.id, seq: 1 } })), outcome: null };
+    });
+    for (const id of ["a", "b", "c", "huge", "d", "e"]) await saveWorkout(workout(id));
+    await settlePush();
+    await push();
+    await settlePush();
+    const left = await outbox();
+    // One session too big even alone is parked with the reason, like a refusal.
+    expect(left.map((o) => o.id)).toEqual(["huge"]);
+    expect(left[0].error).toBe("That request is too large");
+  });
+
   it("discarding a never-synced write removes the local copy", async () => {
     net.batch.mockResolvedValue({ results: [{ id: "a", ok: false, detail: "nope" }], outcome: null });
     await saveWorkout(workout("a"));
@@ -258,6 +277,36 @@ describe("deleting", () => {
     } finally {
       (navigator as { onLine: boolean }).onLine = true;
     }
+    await push();
+    expect(await (await db()).get("workouts", "a")).toBeUndefined();
+    expect(await outbox()).toHaveLength(0);
+  });
+
+  it("keeps the session when the server's copy is newer and the delete isn't applied", async () => {
+    // Deleted here, edited later on another device, and that edit already
+    // pulled (cursor past it): dropping the row now loses it on this device
+    // for good while it's live everywhere else.
+    await deleteWorkout("a");
+    await settlePush();
+    const live = workout("a", { title: "edited elsewhere", client_updated_at: "2026-09-25T07:00:00.000Z", seq: 7 } as Partial<Workout>);
+    net.batch.mockResolvedValue({ results: [{ id: "a", ok: true, applied: false, workout: live }], outcome: null });
+    await push();
+    const stored = await (await db()).get("workouts", "a");
+    expect(stored?.title).toBe("edited elsewhere");
+    expect(stored?.deleted_at).toBeNull();
+    expect(stored?._pending).toBe(false);
+    expect(await outbox()).toHaveLength(0);
+  });
+
+  it("drops the row when the server has nothing live to keep", async () => {
+    await (await db()).put("workouts", workout("a"));
+    (navigator as { onLine: boolean }).onLine = false;
+    try {
+      await deleteWorkout("a");
+    } finally {
+      (navigator as { onLine: boolean }).onLine = true;
+    }
+    net.batch.mockResolvedValue({ results: [{ id: "a", ok: true, applied: false }], outcome: null });
     await push();
     expect(await (await db()).get("workouts", "a")).toBeUndefined();
     expect(await outbox()).toHaveLength(0);
@@ -290,6 +339,26 @@ describe("pulling", () => {
     });
     await pull();
     expect((await (await db()).get("workouts", "a"))?.title).toBe("mine, newer");
+  });
+});
+
+describe("a refused session and a newer copy from another device", () => {
+  it("the newer copy replaces the refused write, which would lose to it anyway", async () => {
+    net.batch.mockResolvedValue({ results: [{ id: "a", ok: false, status: 422, detail: "Session starts in the future" }], outcome: null });
+    await saveWorkout(workout("a", { title: "refused" }));
+    await settlePush();
+    await push();
+    expect((await outbox())[0].error).toBe("Session starts in the future");
+    await kvSet("sync.cursor", 0);
+    net.changes.mockResolvedValue({
+      workouts: [workout("a", { title: "edited elsewhere", client_updated_at: "2999-01-01T00:00:00.000Z", seq: 3 } as Partial<Workout>)],
+      cursor: 3,
+      more: false,
+    });
+    await pull();
+    // Not a live row with no mark and a parked write behind it that never goes.
+    expect((await (await db()).get("workouts", "a"))?.title).toBe("edited elsewhere");
+    expect(await outbox()).toHaveLength(0);
   });
 });
 

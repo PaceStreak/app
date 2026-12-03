@@ -48,6 +48,15 @@ describe("parking unsent writes", () => {
     expect(await d.count("parked")).toBe(0);
   });
 
+  it("a session the server refused comes back still marked as refused", async () => {
+    // Without the mark it showed as pending forever: no Discard, missing
+    // from History's "unsaved", and never sent again.
+    await queue({ ...op("w1"), error: "Session starts in the future", attempts: 1 });
+    await wipe("alice");
+    await unpark("alice");
+    expect((await (await db()).get("workouts", "w1"))?._error).toBe("Session starts in the future");
+  });
+
   it("parking twice merges, newest edit wins", async () => {
     await queue(op("w1", "old"), op("w2"));
     await park("alice");

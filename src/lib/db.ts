@@ -166,7 +166,8 @@ export async function unpark(userId: string): Promise<number> {
   const tx = d.transaction(["outbox", "requests", "photos", "workouts", "parked"], "readwrite");
   for (const op of parked.outbox) {
     await tx.objectStore("outbox").put(op);
-    if (op.op === "put" && op.workout) await tx.objectStore("workouts").put({ ...op.workout, _pending: true });
+    // A write the server refused keeps its mark, so it can still be fixed or discarded.
+    if (op.op === "put" && op.workout) await tx.objectStore("workouts").put({ ...op.workout, _pending: true, _error: op.error ?? null });
   }
   for (const q of parked.requests) await tx.objectStore("requests").put(q);
   for (const p of parked.photos) await tx.objectStore("photos").put(p);

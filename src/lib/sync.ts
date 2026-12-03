@@ -14,7 +14,7 @@ import { uuid } from "./dates";
 
 import { ApiError, NetworkError, api, isAuthenticated } from "./api";
 import { db, kvGet, kvSet, notifyWorkoutsChanged, type OutboxOp } from "./db";
-import { flushQueue } from "./requests";
+import { bindSyncHalt, flushQueue } from "./requests";
 import type { Outcome, Workout } from "./types";
 import { t } from "./i18n";
 
@@ -51,7 +51,14 @@ export function onOutcome(fn: (o: Outcome) => void) {
 }
 
 async function refreshPending() {
-  const ops = await (await db()).getAll("outbox");
+  let ops: OutboxOp[];
+  try {
+    ops = await (await db()).getAll("outbox");
+  } catch {
+    // No IndexedDB (storage disabled, a lost connection to it): nothing is
+    // queued here, and a push or sign-out must not fail over the count.
+    return;
+  }
   set({ pending: ops.length, failed: ops.filter((o) => o.error).map((o) => ({ id: o.id, error: o.error! })) });
 }
 
@@ -143,6 +150,8 @@ let current: Promise<void> | null = null;
  * person's session sends or receives lands in the next person's store.
  */
 let halt = new AbortController();
+// The body-write queue's flushes follow it too, including one a write starts.
+bindSyncHalt(() => halt.signal);
 
 export function push(): Promise<void> {
   if (halt.signal.aborted) return Promise.resolve();
@@ -172,7 +181,9 @@ export async function finalPush(ms = 5000): Promise<void> {
     await settlePush();
   })();
   let timer: ReturnType<typeof setTimeout> | undefined;
-  await Promise.race([work, new Promise((r) => (timer = setTimeout(r, ms)))]);
+  // A push that fails (no storage, say) leaves it in the outbox all the
+  // same; sign-out goes on to log out either way.
+  await Promise.race([work.catch(() => undefined), new Promise((r) => (timer = setTimeout(r, ms)))]);
   clearTimeout(timer);
   haltSync();
   // An aborted request fails at once; wait for each to let go of the store.
@@ -218,7 +229,8 @@ type BatchResult = { results: { id: string; ok: boolean; applied?: boolean; work
  * fails them all with a 422, and sent as is it would hold back every write
  * queued after it, for good. On a 422 the batch is halved until that write
  * is alone; it comes back as refused, to be parked with the reason like any
- * other refusal, and the rest go.
+ * other refusal, and the rest go. A batch over the API's body limit (413:
+ * many big sessions at once) is halved the same way until it fits.
  */
 async function sendBatch(ops: OutboxOp[]): Promise<BatchResult> {
   try {
@@ -235,8 +247,8 @@ async function sendBatch(ops: OutboxOp[]): Promise<BatchResult> {
       },
     });
   } catch (err) {
-    if (!(err instanceof ApiError && err.status === 422)) throw err;
-    if (ops.length === 1) return { results: [{ id: ops[0].id, ok: false, detail: err.message, status: 422 }], outcome: null };
+    if (!(err instanceof ApiError && (err.status === 422 || err.status === 413))) throw err;
+    if (ops.length === 1) return { results: [{ id: ops[0].id, ok: false, detail: err.message, status: err.status }], outcome: null };
     const mid = Math.ceil(ops.length / 2);
     const first = await sendBatch(ops.slice(0, mid));
     const second = await sendBatch(ops.slice(mid));
@@ -262,7 +274,9 @@ async function pushOnce(): Promise<void> {
       const superseded = current && current.client_updated_at !== op.client_updated_at;
       if (r.ok) {
         if (!superseded) await tx.objectStore("outbox").delete(r.id);
-        if (op.op === "delete") {
+        // A delete the server didn't apply because its copy is newer comes
+        // back with that copy: keep it, as a pull may already be past it.
+        if (op.op === "delete" && !(r.applied === false && r.workout)) {
           if (!superseded) await tx.objectStore("workouts").delete(r.id);
         } else if (r.workout && !superseded) {
           await tx.objectStore("workouts").put({ ...r.workout, _pending: false });
@@ -335,6 +349,9 @@ async function pullOnce(): Promise<void> {
         // A local edit still waiting to go up wins over what the server has.
         const queued = await tx.objectStore("outbox").get(w.id);
         if (queued && queued.client_updated_at >= w.client_updated_at) continue;
+        // A refused write older than this copy would lose to it if it went;
+        // parked, it would sit behind the copy with nothing to show it.
+        if (queued?.error) await tx.objectStore("outbox").delete(w.id);
         if (w.deleted_at) await tx.objectStore("workouts").delete(w.id);
         else await tx.objectStore("workouts").put({ ...w, _pending: false });
       }
@@ -344,6 +361,7 @@ async function pullOnce(): Promise<void> {
       if (!res.more) break;
     }
     notifyWorkoutsChanged();
+    await refreshPending();
   } catch {
     /* next trigger retries */
   }
@@ -412,7 +430,15 @@ export function startSync() {
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") void syncNow();
   });
-  setInterval(() => void syncNow(), 90_000);
+  setInterval(() => {
+    if (document.visibilityState === "visible") return void syncNow();
+    // A tab nobody is looking at still sends what's waiting (each costs a
+    // request only when there is something), but doesn't pull: that is a
+    // request every 90 s against the account's daily cap, all day. Being
+    // shown again catches up.
+    void push();
+    if (!halt.signal.aborted) void flushQueue(halt.signal);
+  }, 90_000);
 }
 
 /**

@@ -32,6 +32,14 @@ if (typeof window !== "undefined") {
   window.addEventListener("ps:body-synced", () => {
     for (const key of ["weigh-ins", "body", "stats", "habits", "habit"]) void queryClient.invalidateQueries({ queryKey: [key] });
   });
+  // A habit reminder's Done or Snooze, tapped on the notification: the
+  // service worker wrote it to the server, so open tabs (Today, the app
+  // badge) refetch rather than show the habit as still open.
+  const sw = typeof navigator === "undefined" ? undefined : navigator.serviceWorker;
+  sw?.addEventListener("message", (e: MessageEvent) => {
+    if (e.data?.type !== "notification-action" || !e.data.ok) return;
+    for (const key of ["habits", "habit", "stats"]) void queryClient.invalidateQueries({ queryKey: [key] });
+  });
 }
 
 /**
