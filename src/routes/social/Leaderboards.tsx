@@ -1,14 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { Link } from "react-router";
 import { Trophy } from "../../components/phosphor";
 import { PersonRow } from "../../components/social";
 import { toast } from "../../components/toast";
 import { Banner, Empty, ErrorState, Loading, Segmented } from "../../components/ui";
-import { api, errorText } from "../../lib/api";
+import { ApiError, api, errorText } from "../../lib/api";
 import { t, type MessageKey } from "../../lib/i18n";
 import { useMe, useSession } from "../../lib/session";
 import type { Group, Person } from "../../lib/types";
 import { SocialGate, SocialHeader } from "./SocialNav";
+import { boardScope } from "../../lib/leaderboards";
 import { usePersistentState } from "../../lib/persist";
 
 type Board = "consistency" | "streak" | "season_xp" | "season_prs" | "life_streak";
@@ -27,14 +29,23 @@ export default function Leaderboards() {
   const me = useMe();
   const { reloadMe } = useSession();
   const [board, setBoard] = usePersistentState<Board>("leaderboards.board", "consistency");
-  const [scope, setScope] = usePersistentState<string>("leaderboards.scope", "following");
+  const [stored, setScope] = usePersistentState<string>("leaderboards.scope", "following");
   const groups = useQuery({ queryKey: ["groups"], queryFn: () => api<Group[]>("/groups") });
+  const scope = boardScope(stored, groups.data);
   const groupId = scope.startsWith("group:") ? scope.slice(6) : null;
   const q = useQuery({
     queryKey: ["leaderboard", board, scope],
     queryFn: () => api<{ rows: Row[]; me: Row | null; participants: number; opted_in: boolean }>(`/leaderboards/${board}?scope=${groupId ? "group" : scope}${groupId ? `&group_id=${groupId}` : ""}`),
     enabled: me.social_allowed,
   });
+  // No longer in that group, though the cached list still had it: the same fall-back.
+  const gone = groupId !== null && q.error instanceof ApiError && q.error.status === 404;
+  useEffect(() => {
+    if (gone) {
+      setScope("following");
+      void groups.refetch();
+    }
+  }, [gone]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const optIn = async () => {
     try {

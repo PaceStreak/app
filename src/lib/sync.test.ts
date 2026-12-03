@@ -261,6 +261,62 @@ describe("rejections", () => {
     expect(await (await db()).get("workouts", "a")).toBeUndefined();
     expect(await outbox()).toHaveLength(0);
   });
+
+  describe("discarding a refused edit of a synced session", () => {
+    // Synced as "kept" (seq 1), then edited to "refused", which the server turns down (say, older than 30 days).
+    async function refusedEdit() {
+      acceptAll();
+      await saveWorkout(workout("a", { title: "kept" }));
+      await push();
+      await settlePush();
+      const synced = (await (await db()).get("workouts", "a"))!;
+      expect(synced.seq).toBe(1);
+      net.batch.mockReset();
+      net.batch.mockResolvedValue({ results: [{ id: "a", ok: false, detail: "Sessions older than 30 days go through import" }], outcome: null });
+      await saveWorkout({ ...synced, title: "refused" });
+      await push();
+      await settlePush();
+      expect((await (await db()).get("workouts", "a"))?._error).toBeTruthy();
+      return synced;
+    }
+    const server = workout("a", { title: "kept", seq: 1 } as Partial<Workout>);
+
+    it("puts the server's copy back, not the refused edit", async () => {
+      await refusedEdit();
+      net.changes.mockImplementation(async (path: string) => {
+        if (path === "/workouts/a") return server;
+        throw new Error(`unexpected ${path}`);
+      });
+      await discardFailed("a");
+      const row = await (await db()).get("workouts", "a");
+      expect(row?.title).toBe("kept");
+      expect(row?._pending).toBe(false);
+      expect(row?._error ?? null).toBeNull();
+      expect(await outbox()).toHaveLength(0);
+    });
+
+    it("drops it when the server no longer has it", async () => {
+      await refusedEdit();
+      const { ApiError } = await import("./api");
+      net.changes.mockRejectedValue(new ApiError(404, "Not found"));
+      await discardFailed("a");
+      expect(await (await db()).get("workouts", "a")).toBeUndefined();
+    });
+
+    it("offline, lets the next pull bring the server's copy back", async () => {
+      await kvSet("sync.cursor", 7);
+      await refusedEdit();
+      const { NetworkError } = await import("./api");
+      net.changes.mockImplementation(async (path: string) => {
+        if (path === "/workouts/a") throw new NetworkError();
+        if (path === "/workouts/changes?since=0") return { workouts: [server], cursor: 7, more: false };
+        return { workouts: [], cursor: 7, more: false };
+      });
+      await discardFailed("a");
+      await pull();
+      expect((await (await db()).get("workouts", "a"))?.title).toBe("kept");
+    });
+  });
 });
 
 describe("deleting", () => {

@@ -149,7 +149,9 @@ export async function signInWithPasskey(opts: { conditional?: boolean; signal?: 
   } catch (err) {
     // A passkey the server no longer knows (removed on another device) should
     // be removed from this one too, where the browser supports saying so.
-    if (err instanceof ApiError && err.status === 401) {
+    // Only then: the same 401 also refuses a passkey the account still has
+    // (a deactivated account, a failed check), and that one must stay.
+    if (err instanceof ApiError && err.status === 401 && (err.data as { code?: unknown } | undefined)?.code === "unknown_credential") {
       const pkc = PublicKeyCredential as unknown as { signalUnknownCredential?: (o: { rpId: string; credentialId: string }) => Promise<void> };
       const rpId = (start.options.rpId as string) ?? location.hostname;
       void pkc.signalUnknownCredential?.({ rpId, credentialId: cred.id }).catch(() => {});
