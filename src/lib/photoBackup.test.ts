@@ -11,21 +11,30 @@ vi.stubGlobal("localStorage", {
   clear: () => store.clear(),
 });
 
-const net = vi.hoisted(() => ({ api: vi.fn(), photos: [] as { synced?: boolean }[] }));
+const net = vi.hoisted(() => ({ api: vi.fn(), photos: [] as { id?: string; synced?: boolean }[] }));
 
 vi.mock("./api", () => ({
   api: net.api,
   ApiError: class ApiError extends Error {
-    constructor(public status: number, message: string) {
+    constructor(public status: number, message: string, public data?: unknown) {
       super(message);
     }
   },
 }));
 vi.mock("./db", () => ({
-  db: async () => ({ getAll: async () => net.photos, put: async () => undefined, delete: async () => undefined }),
+  db: async () => ({
+    getAll: async () => [...net.photos],
+    put: async (_: string, row: { id: string }) => {
+      net.photos = [...net.photos.filter((p) => p.id !== row.id), row];
+    },
+    delete: async (_: string, id: string) => {
+      net.photos = net.photos.filter((p) => p.id !== id);
+    },
+  }),
 }));
 
-import { resolveBackup, startPhotoBackup, stopPhotoBackup, syncBackupSetting } from "./photos";
+import { ApiError } from "./api";
+import { resolveBackup, startPhotoBackup, stopPhotoBackup, syncBackupSetting, syncPhotos } from "./photos";
 import { prefs } from "./prefs";
 
 const me = (photo_backup: boolean) => ({ profile: { photo_backup } });
@@ -96,5 +105,44 @@ describe("toggling updates the account", () => {
       ["/me/profile", { photo_backup: false }],
     ]);
     expect(net.api.mock.calls.some(([p, o]) => p === "/body-photos" && o?.method === "DELETE")).toBe(false);
+  });
+});
+
+describe("syncPhotos", () => {
+  const BACKUP_OFF = "Photo backup is off for this account. Turn it on to upload photos.";
+  const FULL = "You have 500 photos backed up. Delete some old ones first.";
+  const local = (id: string, synced = false) => ({ id, date: "2026-11-01", pose: "front", blob: new Blob(["x"]), created_at: "", synced });
+
+  /** The account is on, holds photo `r` only, and refuses uploads of `refuse` with `error`. */
+  function account(refuse: string, error: ApiError) {
+    net.api.mockImplementation(async (path: string, opts?: { method?: string; raw?: boolean }) => {
+      if (path === "/me") return me(true);
+      if (path === "/body-photos") return [{ id: "r", date: "2026-11-02", pose: "side" }];
+      if (path === "/body-photos/r" && opts?.raw) return { blob: async () => new Blob(["r"]) };
+      if (path.startsWith(`/body-photos/${refuse}?`) && opts?.method === "PUT") throw error;
+      if (opts?.method === "PUT") return { ok: true };
+      throw new Error(`unexpected ${path}`);
+    });
+  }
+
+  it("a photo refused at the 500-photo cap leaves backup on, and the rest of the sync still runs", async () => {
+    prefs.setPhotoBackup(true);
+    prefs.setPhotoBackupMigrated();
+    net.photos = [local("full"), local("next"), local("gone", true)];
+    account("full", new ApiError(409, FULL, { detail: FULL }));
+    // The refusal is still reported, once the rest has run.
+    await expect(syncPhotos()).rejects.toThrow(FULL);
+    expect(prefs.photoBackup()).toBe(true);
+    const byId = Object.fromEntries(net.photos.map((p) => [p.id, p.synced]));
+    expect(byId).toEqual({ full: false, next: true, r: true }); // uploaded, downloaded, and "gone" dropped
+  });
+
+  it("the backup-off refusal turns this device's mirror off", async () => {
+    prefs.setPhotoBackup(true);
+    prefs.setPhotoBackupMigrated();
+    net.photos = [local("a")];
+    account("a", new ApiError(409, BACKUP_OFF, { detail: BACKUP_OFF, code: "backup_off" }));
+    await expect(syncPhotos()).rejects.toThrow(BACKUP_OFF);
+    expect(prefs.photoBackup()).toBe(false);
   });
 });

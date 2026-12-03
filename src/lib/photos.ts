@@ -43,12 +43,24 @@ async function upload(photo: Photo) {
   try {
     await api(`/body-photos/${photo.id}?${q}`, { method: "PUT", blob: photo.blob });
   } catch (err) {
-    // 409: the account's backup was turned off elsewhere; this device's mirror was stale.
-    if (err instanceof ApiError && err.status === 409) prefs.setPhotoBackup(false);
+    // The account's backup was turned off elsewhere; this device's mirror was stale. Only that 409 says so: the
+    // 500-photo cap and a taken id are 409s too.
+    if (isBackupOff(err)) prefs.setPhotoBackup(false);
     throw err;
   }
   await (await db()).put("photos", { ...photo, synced: true });
 }
+
+const isBackupOff = (err: unknown) =>
+  err instanceof ApiError && err.status === 409 && (err.data as { code?: unknown } | undefined)?.code === "backup_off";
+
+/**
+ * A refusal of this one photo (the account's photo cap, a taken id, a type or size the API won't take, a date it
+ * won't accept): the other photos can still go. Anything else (offline, signed out, rate-limited, backup turned off,
+ * a server error) would refuse them all.
+ */
+const refusesOnlyThis = (err: unknown) =>
+  err instanceof ApiError && err.status >= 400 && err.status < 500 && ![401, 403, 408, 429].includes(err.status) && !isBackupOff(err);
 
 interface RemotePhoto {
   id: string;
@@ -59,7 +71,9 @@ interface RemotePhoto {
 /**
  * Bring this device and the account level: upload what's only here, fetch
  * what's only there, and drop local copies of photos deleted elsewhere. Only
- * runs with backup on. Returns how many photos moved either way.
+ * runs with backup on. Returns how many photos moved either way. A photo the
+ * API refuses on its own (the account's cap, say) is skipped and the rest
+ * still syncs; the first such refusal is then thrown, so it can be shown.
  */
 export async function syncPhotos(): Promise<number> {
   if (!(await syncBackupSetting())) {
@@ -72,14 +86,21 @@ export async function syncPhotos(): Promise<number> {
   const remoteIds = new Set(remote.map((r) => r.id));
   const localIds = new Set(local.map((p) => p.id));
   let moved = 0;
+  let refused: unknown = null;
   for (const p of local) {
     if (remoteIds.has(p.id)) {
       if (!p.synced) await store.put("photos", { ...p, synced: true });
     } else if (p.synced) {
       await store.delete("photos", p.id); // deleted on another device
     } else {
-      await upload(p);
-      moved++;
+      try {
+        await upload(p);
+        moved++;
+      } catch (err) {
+        // Skip it and finish the sync, downloads included; report it at the end.
+        if (!refusesOnlyThis(err)) throw err;
+        refused ??= err;
+      }
     }
   }
   for (const r of remote) {
@@ -96,6 +117,7 @@ export async function syncPhotos(): Promise<number> {
     await store.put("photos", { id: r.id, date: r.date, pose: r.pose, blob: await res.blob(), created_at: new Date().toISOString(), synced: true });
     moved++;
   }
+  if (refused !== null) throw refused;
   return moved;
 }
 
