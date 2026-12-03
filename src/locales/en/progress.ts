@@ -356,6 +356,7 @@ export default {
   "food.recipe.kcalPer": "{kcal} kcal per {serving}",
   "food.recipe.servingsOf": "Servings of {name}",
   "food.recipe.kcalServing": "{kcal} kcal a serving",
+  "food.recipe.gone": "No longer a saved food, so saving leaves it out: {names}",
   "food.recipe.save": "Save recipe",
   "food.recipe.delete": "Delete recipe",
   // Training plans
