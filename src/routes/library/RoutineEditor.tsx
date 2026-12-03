@@ -25,6 +25,8 @@ export default function RoutineEditor() {
   const [items, setItems] = useState<RoutineItem[]>([]);
   const [picker, setPicker] = useState(false);
   const [busy, setBusy] = useState(false);
+  // The RPE being typed, as typed: a half point ("8.5") passes through "8.", which a number can't hold.
+  const [rpeText, setRpeText] = useState<{ i: number; text: string } | null>(null);
 
   useEffect(() => {
     const r = routines.data?.find((x) => x.id === id);
@@ -115,12 +117,25 @@ export default function RoutineEditor() {
               ).map(([label, key]) => (
                 <label key={key} className="text-xs text-dim">
                   {t(label)}
-                  <input
-                    className="set-input num mt-1"
-                    inputMode="numeric"
-                    value={it[key] ?? ""}
-                    onChange={(e) => patchItem(i, { [key]: key === "sets" ? Math.max(1, num(e.target.value) ?? 1) : num(e.target.value) } as Partial<RoutineItem>)}
-                  />
+                  {key === "target_rpe" ? (
+                    <input
+                      className="set-input num mt-1"
+                      inputMode="decimal"
+                      value={rpeText?.i === i ? rpeText.text : (it.target_rpe ?? "")}
+                      onChange={(e) => {
+                        setRpeText({ i, text: e.target.value });
+                        patchItem(i, { target_rpe: parseNumber(e.target.value) });
+                      }}
+                      onBlur={() => setRpeText(null)}
+                    />
+                  ) : (
+                    <input
+                      className="set-input num mt-1"
+                      inputMode="numeric"
+                      value={it[key] ?? ""}
+                      onChange={(e) => patchItem(i, { [key]: key === "sets" ? Math.max(1, num(e.target.value) ?? 1) : num(e.target.value) } as Partial<RoutineItem>)}
+                    />
+                  )}
                 </label>
               ))}
             </div>
