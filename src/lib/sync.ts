@@ -51,7 +51,14 @@ export function onOutcome(fn: (o: Outcome) => void) {
 }
 
 async function refreshPending() {
-  const ops = await (await db()).getAll("outbox");
+  let ops: OutboxOp[];
+  try {
+    ops = await (await db()).getAll("outbox");
+  } catch {
+    // No IndexedDB (storage disabled, a lost connection to it): nothing is
+    // queued here, and a push or sign-out must not fail over the count.
+    return;
+  }
   set({ pending: ops.length, failed: ops.filter((o) => o.error).map((o) => ({ id: o.id, error: o.error! })) });
 }
 
@@ -172,7 +179,9 @@ export async function finalPush(ms = 5000): Promise<void> {
     await settlePush();
   })();
   let timer: ReturnType<typeof setTimeout> | undefined;
-  await Promise.race([work, new Promise((r) => (timer = setTimeout(r, ms)))]);
+  // A push that fails (no storage, say) leaves it in the outbox all the
+  // same; sign-out goes on to log out either way.
+  await Promise.race([work.catch(() => undefined), new Promise((r) => (timer = setTimeout(r, ms)))]);
   clearTimeout(timer);
   haltSync();
   // An aborted request fails at once; wait for each to let go of the store.
