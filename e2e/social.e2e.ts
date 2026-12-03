@@ -49,3 +49,21 @@ test("a buddy who is leaving stays listed, so the pair can be ended", async ({ p
   const left = await (await fetch(`${API}/buddies`, { headers: auth(ben.token) })).json();
   expect(left).toEqual([]);
 });
+
+test("the feed reaches a friend's session behind a whole page of your own", async ({ page }) => {
+  const ana = await newAccount("feedana");
+  const ben = await newAccount("feedben");
+  await fetch(`${API}/me/profile`, { method: "PATCH", headers: auth(ben.token), body: JSON.stringify({ visibility: "public" }) });
+  expect((await fetch(`${API}/people/${ben.handle}/follow`, { method: "POST", headers: auth(ana.token) })).ok).toBe(true);
+  const now = Date.now();
+  const run = (i: number) => ({ discipline: "run", started_at: new Date(now - (i + 1) * 3_600_000).toISOString(), client_updated_at: new Date(now).toISOString(), duration_sec: 1800, distance_m: 5000 });
+  await fetch(`${API}/workouts/${crypto.randomUUID()}`, { method: "PUT", headers: auth(ben.token), body: JSON.stringify(run(0)) });
+  // Then more of Ana's own sessions than one page of the feed holds, all newer than Ben's.
+  const ops = Array.from({ length: 26 }, (_, i) => ({ op: "put", id: crypto.randomUUID(), client_updated_at: new Date(now).toISOString(), workout: run(i) }));
+  expect((await fetch(`${API}/workouts/batch`, { method: "POST", headers: auth(ana.token), body: JSON.stringify({ ops }) })).ok).toBe(true);
+
+  await signIn(page, ana.email);
+  await page.goto("/feed");
+  await page.getByRole("button", { name: "Older" }).click();
+  await expect(page.getByText(ben.handle).first()).toBeVisible();
+});

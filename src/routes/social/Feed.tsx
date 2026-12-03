@@ -24,7 +24,8 @@ export default function Feed() {
           <ErrorState error={q.error} onRetry={() => void q.refetch()} />
         ) : q.isLoading ? (
           <Loading rows={3} />
-        ) : events.filter((e) => !e.mine).length === 0 ? (
+        ) : events.filter((e) => !e.mine).length === 0 && !q.hasNextPage ? (
+          // Empty only when there is nothing older either: a page of your own events can hide friends' behind it.
           <>
             <Empty
               icon={<UsersThree size={26} />}
