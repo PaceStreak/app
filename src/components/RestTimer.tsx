@@ -38,6 +38,9 @@ export function useRestTimer() {
     setEndsAt(Date.now() + seconds * 1000);
   }, []);
   const add = useCallback((delta: number) => {
+    // The new end is always ahead (a second at least), so it goes off again
+    // then: more time asked for after "Rest's up" still ends in an alert.
+    fired.current = false;
     setEndsAt((e) => (e == null ? e : Math.max(Date.now() + 1000, e + delta * 1000)));
     setTotal((n) => Math.max(1, n + delta));
   }, []);

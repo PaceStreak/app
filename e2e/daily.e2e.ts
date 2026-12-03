@@ -124,3 +124,24 @@ test("a focus timer's Stop whose answer is lost doesn't add the minutes twice", 
   await page.waitForTimeout(2000);
   expect(await dayAmount(token, habit.id)).toBe(25);
 });
+
+test("a rest timer given 15 more seconds after it went off goes off again and closes", async ({ page }) => {
+  const { email } = await newAccount("rest");
+  await signIn(page, email);
+  await page.clock.install();
+  await page.goto("/tools");
+  const minute = page.getByRole("button", { name: "1:00", exact: true });
+  await expect(minute).toBeVisible();
+  await page.clock.pauseAt(new Date(Date.now() + 5_000));
+  await minute.click();
+  const bar = page.getByRole("timer", { name: "Rest timer" });
+  await expect(bar).toBeVisible();
+  await page.clock.runFor(61_000);
+  await expect(bar.getByText("Rest's up")).toBeVisible();
+  await bar.getByRole("button", { name: "15 seconds more" }).click();
+  await expect(bar.getByText("Rest", { exact: true })).toBeVisible();
+  await page.clock.runFor(16_000);
+  await expect(bar.getByText("Rest's up")).toBeVisible();
+  await page.clock.runFor(3_000);
+  await expect(bar).toBeHidden();
+});
