@@ -36,3 +36,42 @@ test("renaming a repeating plan keeps it repeating", async ({ page }) => {
   expect(after.name).toBe("My training week");
   expect(after.repeat).toBe(true);
 });
+
+test("a plan change that fails to save keeps the sheet open with what was typed", async ({ page, context }) => {
+  const { email, token } = await newAccount("planfail");
+  const plan = await (await fetch(`${API}/plans`, { method: "POST", headers: auth(token), body: JSON.stringify({ plan: { name: "My week", weeks: [[]], repeat: true } }) })).json();
+  await signIn(page, email);
+  await page.goto(`/plans/${plan.id}`);
+  await expect(page.getByRole("heading", { name: "My week" })).toBeVisible();
+  // Every save of the plan fails: no signal, or the server refusing it.
+  await context.route(`${new URL(API).origin}/v1/plans/${plan.id}`, (route) =>
+    route.request().method() === "PUT" ? route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "Try again shortly" }) }) : route.fallback(),
+  );
+
+  await page.getByRole("button", { name: "Add session" }).click();
+  const session = page.getByRole("dialog");
+  await session.getByLabel("What").fill("Long run");
+  await session.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("alert").last()).toBeVisible();
+  await page.waitForTimeout(500);
+  await expect(session.getByLabel("What")).toHaveValue("Long run");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Rename plan" }).click();
+  const details = page.getByRole("dialog");
+  await details.getByLabel("Name").fill("Base block");
+  await details.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("alert").last()).toBeVisible();
+  await page.waitForTimeout(500);
+  await expect(details.getByLabel("Name")).toHaveValue("Base block");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  // A week that wasn't added isn't shown.
+  await page.getByRole("button", { name: "Empty week" }).click();
+  await expect(page.getByRole("alert").last()).toBeVisible();
+  await page.waitForTimeout(500);
+  await expect(page.getByRole("tab", { name: /Week 2/ })).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: /Week 1/ })).toHaveAttribute("aria-selected", "true");
+});
