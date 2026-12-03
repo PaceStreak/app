@@ -6,6 +6,7 @@ import { Empty, ErrorState, Loading, PageHeader } from "../components/ui";
 import { api, errorText } from "../lib/api";
 import { fmtMonthDay } from "../lib/dates";
 import { queryClient } from "../lib/queries";
+import { pull } from "../lib/sync";
 import { restore } from "../lib/undo";
 import { t, type MessageKey } from "../lib/i18n";
 
@@ -43,6 +44,13 @@ export default function Trash() {
     } catch (err) {
       toast.error(errorText(err));
     }
+  };
+
+  const bringBack = async (item: TrashItem) => {
+    const ok = await restore(item.id, item.label, KIND[item.kind]?.refresh ?? []);
+    // Sessions are read from this device's store, not a query: fetch the
+    // restored one now rather than at the next background sync.
+    if (ok && item.kind === "workout") await pull();
   };
 
   const empty = async () => {
@@ -88,7 +96,7 @@ export default function Trash() {
               <button type="button" className="btn btn-ghost btn-icon" aria-label={t("trash.forget.label", { label: item.label })} onClick={() => void forget(item)}>
                 <TrashIcon size={18} />
               </button>
-              <button type="button" className="btn btn-sm" onClick={() => void restore(item.id, item.label, KIND[item.kind]?.refresh ?? [])}>
+              <button type="button" className="btn btn-sm" onClick={() => void bringBack(item)}>
                 <ArrowCounterClockwise size={16} /> {t("trash.restore")}
               </button>
             </li>

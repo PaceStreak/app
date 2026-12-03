@@ -170,3 +170,30 @@ test("a readiness check-in the server refuses says so", async ({ page }) => {
   await page.getByRole("region", { name: "Morning check-in" }).getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Readiness is down")).toBeVisible();
 });
+
+test("a session restored from the trash is back in Sessions at once", async ({ page }) => {
+  const { email, token } = await newAccount("trash");
+  const id = crypto.randomUUID();
+  await putWorkout(token, id, "Leg day");
+  await signIn(page, email);
+  await page.goto("/history");
+  await expect(page.getByText("Leg day").first()).toBeVisible({ timeout: 20_000 });
+
+  // Deleted on another device; this one pulls the deletion.
+  const at = new Date().toISOString();
+  const del = await fetch(`${API}/workouts/batch`, { method: "POST", headers: auth(token), body: JSON.stringify({ ops: [{ op: "delete", id, client_updated_at: at }] }) });
+  expect(del.ok).toBe(true);
+  await page.goto("/trash");
+  // The sync on start has taken it off this device.
+  await expect.poll(() => storedWorkout(page, id), { timeout: 20_000 }).toBe(null);
+  await page.getByRole("button", { name: "Restore" }).click();
+  await expect(page.getByText(/^Leg day, .* restored$/)).toBeVisible();
+  // Within the app, not a reload (which pulls on start).
+  await page.evaluate(() => {
+    history.pushState({}, "", "/history");
+    dispatchEvent(new PopStateEvent("popstate"));
+  });
+  await expect(page).toHaveURL(/\/history$/);
+  // In the list, not the "restored" toast.
+  await expect(page.getByRole("main").getByText("Leg day").first()).toBeVisible({ timeout: 10_000 });
+});
