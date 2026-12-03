@@ -26,7 +26,9 @@ export function HabitsToday({ today }: { today: string }) {
   const habits = useHabits();
   const catalog = useHabitCatalog();
   const [adding, setAdding] = useState(false);
-  const [sheet, setSheet] = useState<{ habit: Habit; day: string } | null>(null);
+  // The habit's id, not the object: a toast's "Add a note" runs after the
+  // tick, and the object it closed over still shows the day as not done.
+  const [sheet, setSheet] = useState<{ id: string; day: string } | null>(null);
   const ordered = useMemo(() => orderForToday(habits.data ?? [], partOfDay(new Date().getHours())), [habits.data]);
   if (!habits.data || habits.data.length === 0) return null;
   // "Today" means habits planned for today and not paused; the board still
@@ -47,16 +49,17 @@ export function HabitsToday({ today }: { today: string }) {
     else groups.push({ category: h.category, habits: [h] });
   }
   const grouped = groups.length > 1;
+  const sheetHabit = sheet ? habits.data.find((h) => h.id === sheet.id) : undefined;
 
   const tap = async (h: Habit, day: string, amount: number) => {
     if (day > today) return;
-    if (h.kind !== "check") return setSheet({ habit: h, day });
+    if (h.kind !== "check") return setSheet({ id: h.id, day });
     const next = amount > 0 ? 0 : 1;
     if (next) haptic([10, 30, 14]);
     try {
       const result = await setHabitDay(h, day, next, today);
       if (result === "queued") toast(t("habits.day.queued"));
-      else if (next) toast.success(t("habits.today.crossed", { name: h.name }), { action: { label: t("habits.row.addNote"), onClick: () => setSheet({ habit: h, day }) }, duration: 5000 });
+      else if (next) toast.success(t("habits.today.crossed", { name: h.name }), { action: { label: t("habits.row.addNote"), onClick: () => setSheet({ id: h.id, day }) }, duration: 5000 });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : t("habits.day.notSaved"));
     }
@@ -110,7 +113,7 @@ export function HabitsToday({ today }: { today: string }) {
           </div>
         </div>
       )}
-      {sheet && <HabitDaySheet habit={sheet.habit} day={sheet.day} today={today} onClose={() => setSheet(null)} />}
+      {sheet && sheetHabit && <HabitDaySheet habit={sheetHabit} day={sheet.day} today={today} onClose={() => setSheet(null)} />}
       <AddHabit open={adding} onClose={() => setAdding(false)} />
     </section>
   );
